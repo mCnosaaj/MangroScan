@@ -12,7 +12,7 @@ import { useApp } from "../../context/AppContext";
 import type { MapLayer } from "../../types";
 import { Button } from "../common/Button";
 
-const layers: MapLayer[] = ["Satellite", "NDVI", "LiDAR", "Species"];
+const layers: MapLayer[] = ["Site boundary", "Monitoring plots", "Tree points", "Crown polygons", "Species distribution", "Canopy height", "Tree density", "Orthomosaic"];
 
 interface MapPanelProps {
   compact?: boolean;
@@ -33,7 +33,7 @@ export function MapPanel({ compact = false }: MapPanelProps) {
   return (
     <section className={`map-panel ${compact ? "map-panel--compact" : ""}`}>
       <img alt="Aerial mangrove survey map" src={mangroveAerial} />
-      <div className={`map-panel__tint map-panel__tint--${layer.toLowerCase()}`} />
+      <div className="map-panel__tint map-panel__tint--ecological" />
       <div className="map-panel__grid" />
       <svg
         aria-hidden="true"
@@ -50,7 +50,7 @@ export function MapPanel({ compact = false }: MapPanelProps) {
       <div className="map-panel__status">
         <span className="live-dot" />
         <div>
-          <strong>Alpha-01 active</strong>
+          <strong>MSN-2026-014 · FLT-2026-041</strong>
           <small>RTK fixed · 14 satellites</small>
         </div>
       </div>
@@ -107,7 +107,7 @@ export function MapPanel({ compact = false }: MapPanelProps) {
           <Crosshair size={15} /> Zoom {zoom}
         </span>
         <span>
-          <Route size={15} /> 4.2 ha covered
+          <Route size={15} /> 9.8 ha covered
         </span>
         <strong>64% complete</strong>
       </div>

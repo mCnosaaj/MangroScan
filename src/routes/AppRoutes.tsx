@@ -1,83 +1,31 @@
-import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { MainLayout } from "../layouts/MainLayout";
+import { AccuracyMetricsPage, AIProcessingPage, AuditLogsPage, CapturedDataPage, DashboardPage, FieldValidationPage, FlightSessionsPage, GeospatialMapPage, HardwarePage, HeightAgePage, MissionsPage, ReportsExportsPage, SettingsReferencesPage, SpeciesClassificationPage, SurveySitesPage, TreeObservationsPage, UsersRolesPage } from "../pages/DomainPages";
+import { NotFoundPage } from "../pages/NotFoundPage";
 
-const DashboardPage = lazy(() =>
-  import("../pages/DashboardPage").then((module) => ({
-    default: module.DashboardPage,
-  })),
-);
-const MapExplorerPage = lazy(() =>
-  import("../pages/MapExplorerPage").then((module) => ({
-    default: module.MapExplorerPage,
-  })),
-);
-const SpeciesAnalysisPage = lazy(() =>
-  import("../pages/SpeciesAnalysisPage").then((module) => ({
-    default: module.SpeciesAnalysisPage,
-  })),
-);
-const BiomassDataPage = lazy(() =>
-  import("../pages/BiomassDataPage").then((module) => ({
-    default: module.BiomassDataPage,
-  })),
-);
-const FieldMissionsPage = lazy(() =>
-  import("../pages/FieldMissionsPage").then((module) => ({
-    default: module.FieldMissionsPage,
-  })),
-);
-const FleetManagerPage = lazy(() =>
-  import("../pages/FleetManagerPage").then((module) => ({
-    default: module.FleetManagerPage,
-  })),
-);
-const FrontendWbsPage = lazy(() =>
-  import("../pages/FrontendWbsPage").then((module) => ({
-    default: module.FrontendWbsPage,
-  })),
-);
-const SettingsPage = lazy(() =>
-  import("../pages/SettingsPage").then((module) => ({
-    default: module.SettingsPage,
-  })),
-);
-const SupportPage = lazy(() =>
-  import("../pages/SupportPage").then((module) => ({
-    default: module.SupportPage,
-  })),
-);
-const NotFoundPage = lazy(() =>
-  import("../pages/NotFoundPage").then((module) => ({
-    default: module.NotFoundPage,
-  })),
-);
-
-export function AppRoutes() {
-  return (
-    <Suspense
-      fallback={
-        <div className="route-loading">
-          <span className="live-dot" />
-          Loading MANGROSCAN module...
-        </div>
-      }
-    >
-      <Routes>
-        <Route element={<MainLayout />}>
-          <Route element={<DashboardPage />} index />
-          <Route element={<MapExplorerPage />} path="map-explorer" />
-          <Route element={<SpeciesAnalysisPage />} path="species" />
-          <Route element={<BiomassDataPage />} path="biomass" />
-          <Route element={<FieldMissionsPage />} path="missions" />
-          <Route element={<FleetManagerPage />} path="fleet" />
-          <Route element={<FrontendWbsPage />} path="wbs" />
-          <Route element={<SettingsPage />} path="settings" />
-          <Route element={<SupportPage />} path="support" />
-          <Route element={<NotFoundPage />} path="*" />
-        </Route>
-        <Route element={<Navigate replace to="/" />} path="/dashboard" />
-      </Routes>
-    </Suspense>
-  );
-}
+export function AppRoutes() { return <Routes><Route element={<MainLayout />}>
+  <Route index element={<DashboardPage />} />
+  <Route path="survey-sites" element={<SurveySitesPage />} />
+  <Route path="missions" element={<MissionsPage />} />
+  <Route path="flight-sessions" element={<FlightSessionsPage />} />
+  <Route path="captured-data" element={<CapturedDataPage />} />
+  <Route path="ai-processing" element={<AIProcessingPage />} />
+  <Route path="tree-observations" element={<TreeObservationsPage />} />
+  <Route path="species-classification" element={<SpeciesClassificationPage />} />
+  <Route path="height-age" element={<HeightAgePage />} />
+  <Route path="geospatial-map" element={<GeospatialMapPage />} />
+  <Route path="field-validation" element={<FieldValidationPage />} />
+  <Route path="accuracy-metrics" element={<AccuracyMetricsPage />} />
+  <Route path="reports-exports" element={<ReportsExportsPage />} />
+  <Route path="hardware" element={<HardwarePage />} />
+  <Route path="users-roles" element={<UsersRolesPage />} />
+  <Route path="audit-logs" element={<AuditLogsPage />} />
+  <Route path="settings" element={<SettingsReferencesPage />} />
+  <Route path="map-explorer" element={<Navigate replace to="/geospatial-map" />} />
+  <Route path="species" element={<Navigate replace to="/species-classification" />} />
+  <Route path="biomass" element={<Navigate replace to="/height-age" />} />
+  <Route path="fleet" element={<Navigate replace to="/hardware" />} />
+  <Route path="support" element={<Navigate replace to="/" />} />
+  <Route path="wbs" element={<Navigate replace to="/" />} />
+  <Route path="*" element={<NotFoundPage />} />
+</Route><Route path="/dashboard" element={<Navigate replace to="/" />} /></Routes>; }

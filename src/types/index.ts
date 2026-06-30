@@ -1,114 +1,82 @@
 export type MissionStatus =
-  | "Active"
-  | "Scheduled"
-  | "Completed"
-  | "Maintenance";
+  | "planned"
+  | "in_progress"
+  | "postponed"
+  | "rescheduled"
+  | "completed"
+  | "cancelled"
+  | "failed";
+
+export interface MissionHistory {
+  id: string;
+  status: MissionStatus;
+  changedAt: string;
+  changedBy: string;
+  reason?: string;
+  newPlannedDate?: string;
+}
 
 export interface Mission {
   id: string;
-  name: string;
-  location: string;
-  description: string;
-  pilot: string;
-  droneId: string;
-  date: string;
-  startTime: string;
-  durationMinutes: number;
-  status: MissionStatus;
-  progress: number;
-  priority: "Low" | "Medium" | "High";
-  objective: string;
-}
-
-export type DroneStatus =
-  | "In Flight"
-  | "Standby"
-  | "Charging"
-  | "Maintenance"
-  | "Grounded";
-
-export interface Drone {
-  id: string;
-  model: string;
-  serialNumber: string;
-  status: DroneStatus;
-  battery: number;
-  signal: number;
-  health: number;
-  lastSync: string;
-  flightHours: number;
-  sensor: string;
-}
-
-export interface WeatherData {
-  station: string;
-  temperature: number;
-  windSpeed: number;
-  humidity: number;
-  precipitation: number;
-  condition: string;
-  isFlightSafe: boolean;
-}
-
-export interface FleetHealth {
-  averageBattery: number;
-  signalStrength: number;
-  operational: number;
-  total: number;
-  maintenanceRequired: number;
-}
-
-export interface SpeciesData {
-  id: string;
-  scientificName: string;
-  commonName: string;
-  distribution: number;
-  treeCount: number;
-  averageHeight: number;
-  confidence: number;
-  health: "Optimal" | "Watch" | "Stressed";
-  color: string;
-  description: string;
-}
-
-export interface BiomassRecord {
-  id: string;
-  sector: string;
-  species: string;
-  biomassDensity: number;
-  carbonEstimate: number;
-  medianAge: number;
-  canopyDensity: number;
-  meanHeight: number;
-  surveyedAt: string;
-}
-
-export interface Notification {
-  id: string;
+  code: string;
   title: string;
-  message: string;
-  time: string;
-  type: "info" | "success" | "warning" | "error";
-  read: boolean;
+  siteId: string;
+  siteName: string;
+  objective: string;
+  plannedStart: string;
+  plannedEnd: string;
+  actualStart?: string;
+  actualEnd?: string;
+  status: MissionStatus;
+  coverageTarget: number;
+  coverageCompleted: number;
+  team: string[];
+  droneId: string;
+  sensorIds: string[];
+  approvedBy: string;
+  notes: string;
+  history: MissionHistory[];
 }
 
-export interface WbsTask {
-  id: string;
-  task: string;
-  owner: string;
-  phase: "Foundation" | "Operations" | "AI Results" | "Validation" | "Reporting";
-  status: "Not Started" | "In Progress" | "Review" | "Completed";
-  progress: number;
-  complexity: "Low" | "Medium" | "High";
+export interface SurveySite {
+  id: string; code: string; name: string; barangay: string; city: string;
+  province: string; areaHectares: number; environmentType: string;
+  boundaryDefined: boolean; monitoringPlots: number; accessNotes: string;
+  accessPermission: string; status: "active" | "inactive" | "archived";
 }
 
-export interface DashboardSettings {
-  theme: "light" | "dark";
-  compactMode: boolean;
-  showWeather: boolean;
-  showFleetHealth: boolean;
-  defaultMapLayer: MapLayer;
-  refreshInterval: number;
+export type DroneStatus = "available" | "in_flight" | "charging" | "maintenance" | "retired";
+export interface Drone {
+  id: string; name: string; model: string; serialNumber: string; status: DroneStatus;
+  battery: number; cycleCount: number; availability: string; calibrationStatus: string;
+  sensors: string[]; flightHours: number; lastSync: string;
 }
 
-export type MapLayer = "Satellite" | "NDVI" | "LiDAR" | "Species";
+export interface Sensor { id: string; name: string; type: "RGB camera" | "LiDAR" | "Depth" | "GPS/IMU"; model: string; serialNumber: string; status: string; calibrationStatus: string; lastCalibrated: string; }
+export interface BatteryPack { id: string; serialNumber: string; percentage: number; cycleCount: number; health: number; status: string; lastUsed: string; }
+export type FlightStatus = "planned" | "flying" | "completed" | "aborted" | "failed";
+export type QualityStatus = "pending" | "acceptable" | "rejected" | "needs_recapture";
+export interface FlightSession { id: string; code: string; missionCode: string; droneId: string; pilot: string; takeoff: string; landing: string; plannedAltitude: number; averageAltitude: number; startedAt: string; endedAt?: string; durationMinutes: number; status: FlightStatus; qualityStatus: QualityStatus; waypoints: number; environment: string; notes: string; checklistPassed: boolean; }
+export interface Checklist { id: string; flightCode: string; type: "pre-flight" | "post-flight"; batteryOk: boolean; weatherOk: boolean; gpsOk: boolean; cameraOk: boolean; depthSensorOk: boolean; storageOk: boolean; overallStatus: "passed" | "failed"; remarks: string; checkedBy: string; }
+export interface CapturedAsset { id: string; flightCode: string; entity: "media_assets" | "sensor_datasets" | "photogrammetry_products"; fileType: string; fileName: string; size: string; uploadStatus: "uploaded" | "uploading" | "failed"; location: string; altitude?: number; resolution?: string; qualityStatus: QualityStatus; }
+export type ProcessingStatus = "queued" | "running" | "completed" | "failed";
+export type RunType = "tree_detection" | "species_classification" | "height_estimation" | "age_estimation" | "full_pipeline";
+export interface ProcessingJob { id: string; missionCode: string; jobType: string; status: ProcessingStatus; runType: RunType; modelVersion: string; progress: number; inputSummary: string; outputSummary: string; startedAt: string; completedAt?: string; errorMessage?: string; parameters: string; }
+export interface TreeObservation { id: string; treeCode: string; missionCode: string; flightCode: string; sourceImage: string; location: string; crownPolygon: boolean; boundingBox: string; detectionConfidence: number; finalSpecies: string; commonName: string; finalHeight: number; estimatedAge: number; ageRange: string; validationStatus: string; classificationConfidence: number; }
+export interface HeightAgeEstimate { id: string; treeCode: string; species: string; method: "LiDAR" | "Depth sensor" | "Photogrammetry" | "Manual"; height: number; heightConfidence: number; sourceDataset: string; estimatedAge: number; ageRange: string; growthModel: string; confidence: number; assumptions: string; }
+export interface ValidationSession { id: string; site: string; missionCode: string; plot: string; validatedBy: string; method: string; date: string; groundTruthRecords: number; matched: number; falsePositive: number; falseNegative: number; corrected: number; status: string; }
+export interface AccuracyMetric { id: string; label: string; value: string; sampleSize: number; notes: string; }
+export interface Report { id: string; title: string; type: string; audience: string; missionCode: string; status: string; generatedAt: string; formats: string[]; }
+export interface UserRecord { id: string; name: string; email: string; role: string; organization: string; status: string; lastLogin: string; }
+export interface AuditLog { id: string; user: string; action: string; record: string; entity: string; timestamp: string; ip: string; change: string; }
+export interface SpeciesReference { id: string; scientificName: string; commonName: string; localName: string; growthRate: number; description: string; active: boolean; }
+export interface Notification { id: string; title: string; message: string; time: string; type: "info" | "success" | "warning" | "error"; read: boolean; }
+export type MapLayer = "Site boundary" | "Monitoring plots" | "Tree points" | "Crown polygons" | "Species distribution" | "Canopy height" | "Tree density" | "Orthomosaic";
+export interface DashboardSettings { theme: "light" | "dark"; compactMode: boolean; showWeather: boolean; showFleetHealth: boolean; defaultMapLayer: MapLayer; refreshInterval: number; confidenceThreshold: number; notificationsEnabled: boolean; }
+
+// Retained for compatibility with reusable legacy visualization modules.
+export interface WeatherData { station: string; temperature: number; windSpeed: number; humidity: number; precipitation: number; condition: string; isFlightSafe: boolean; }
+export interface FleetHealth { averageBattery: number; signalStrength: number; operational: number; total: number; maintenanceRequired: number; }
+export interface SpeciesData { id: string; scientificName: string; commonName: string; distribution: number; treeCount: number; averageHeight: number; confidence: number; health: "Optimal" | "Watch" | "Stressed"; color: string; description: string; }
+export interface BiomassRecord { id: string; sector: string; species: string; biomassDensity: number; carbonEstimate: number; medianAge: number; canopyDensity: number; meanHeight: number; surveyedAt: string; }
+export interface WbsTask { id: string; task: string; owner: string; phase: "Foundation" | "Operations" | "AI Results" | "Validation" | "Reporting"; status: "Not Started" | "In Progress" | "Review" | "Completed"; progress: number; complexity: "Low" | "Medium" | "High"; }

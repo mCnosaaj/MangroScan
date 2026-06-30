@@ -1,11 +1,12 @@
-import type { LucideIcon } from "lucide-react";
+import { Activity, type LucideIcon } from "lucide-react";
 
 interface StatCardProps {
   label: string;
   value: string;
-  detail: string;
-  icon: LucideIcon;
+  detail?: string;
+  icon?: LucideIcon;
   accent?: "green" | "cyan" | "gold" | "red";
+  tone?: "green" | "cyan" | "gold" | "red";
   progress?: number;
 }
 
@@ -13,12 +14,13 @@ export function StatCard({
   label,
   value,
   detail,
-  icon: Icon,
+  icon: Icon = Activity,
   accent = "green",
+  tone,
   progress,
 }: StatCardProps) {
   return (
-    <article className={`stat-card stat-card--${accent}`}>
+    <article className={`stat-card stat-card--${tone ?? accent}`}>
       <div className="stat-card__top">
         <span className="eyebrow">{label}</span>
         <span className="stat-card__icon">
