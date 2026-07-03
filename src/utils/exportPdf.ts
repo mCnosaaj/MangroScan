@@ -1,0 +1,49 @@
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
+import type { Mission } from "../types";
+
+interface SpeciesStat {
+  scientificName: string;
+  localName: string;
+  count: number;
+  percent: number;
+}
+
+interface DocWithAutoTable {
+  lastAutoTable: { finalY: number };
+}
+
+export function downloadMissionSummaryPdf(
+  filename: string,
+  data: { missions: Mission[]; speciesStats: SpeciesStat[] },
+): void {
+  const doc = new jsPDF();
+  doc.setFontSize(16);
+  doc.text("MangroScan Monitoring Summary", 14, 18);
+  doc.setFontSize(9);
+  doc.text(`Generated ${new Date().toLocaleString()}`, 14, 24);
+
+  autoTable(doc, {
+    startY: 30,
+    head: [["Mission", "Site", "Status", "Coverage (ha)"]],
+    body: data.missions.map((m) => [m.code, m.siteName, m.status.replaceAll("_", " "), `${m.coverageCompleted}/${m.coverageTarget}`]),
+  });
+
+  const afterMissions = (doc as unknown as DocWithAutoTable).lastAutoTable.finalY + 10;
+  autoTable(doc, {
+    startY: afterMissions,
+    head: [["Species", "Local name", "Classified trees", "Share"]],
+    body: data.speciesStats.map((s) => [s.scientificName, s.localName, s.count.toString(), `${s.percent}%`]),
+  });
+
+  const afterSpecies = (doc as unknown as DocWithAutoTable).lastAutoTable.finalY + 10;
+  doc.setFontSize(8);
+  doc.text(
+    "Species classification results come from an interim general-purpose classifier (Pl@ntNet), not a model trained specifically on mangrove species.",
+    14,
+    afterSpecies,
+    { maxWidth: 180 },
+  );
+
+  doc.save(filename);
+}

@@ -1,9 +1,18 @@
 import { Navigate, Route, Routes } from "react-router-dom";
+import { ProtectedRoute } from "../components/auth/ProtectedRoute";
 import { MainLayout } from "../layouts/MainLayout";
+import { AdminLoginPage } from "../pages/AdminLoginPage";
+import { LoginPage } from "../pages/LoginPage";
+import { SignupPage } from "../pages/SignupPage";
 import { AccuracyMetricsPage, AIProcessingPage, AuditLogsPage, CapturedDataPage, DashboardPage, FieldValidationPage, FlightSessionsPage, GeospatialMapPage, HardwarePage, HeightAgePage, MissionsPage, ReportsExportsPage, SettingsReferencesPage, SpeciesClassificationPage, SurveySitesPage, TreeObservationsPage, UsersRolesPage } from "../pages/DomainPages";
 import { NotFoundPage } from "../pages/NotFoundPage";
 
-export function AppRoutes() { return <Routes><Route element={<MainLayout />}>
+export function AppRoutes() { return <Routes>
+  <Route path="/login" element={<LoginPage />} />
+  <Route path="/signup" element={<SignupPage />} />
+  <Route path="/admin/login" element={<AdminLoginPage />} />
+  <Route element={<ProtectedRoute />}>
+  <Route element={<MainLayout />}>
   <Route index element={<DashboardPage />} />
   <Route path="survey-sites" element={<SurveySitesPage />} />
   <Route path="missions" element={<MissionsPage />} />
@@ -28,4 +37,7 @@ export function AppRoutes() { return <Routes><Route element={<MainLayout />}>
   <Route path="support" element={<Navigate replace to="/" />} />
   <Route path="wbs" element={<Navigate replace to="/" />} />
   <Route path="*" element={<NotFoundPage />} />
-</Route><Route path="/dashboard" element={<Navigate replace to="/" />} /></Routes>; }
+  </Route>
+  <Route path="/dashboard" element={<Navigate replace to="/" />} />
+  </Route>
+</Routes>; }

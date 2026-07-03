@@ -1,7 +1,8 @@
 import { CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, MapPinned, Plane, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { surveySites, sensors, users } from "../../data/mockData";
+import { users } from "../../data/mockData";
 import { useApp } from "../../context/AppContext";
+import { useAuth } from "../../context/AuthContext";
 import type { Mission, MissionStatus } from "../../types";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
@@ -9,9 +10,9 @@ import { Modal } from "../common/Modal";
 const blank = { title:"", code:"", siteId:"", objective:"", plannedStart:"", plannedEnd:"", coverageTarget:"", droneId:"", sensorIds:[] as string[], pilot:"", validator:"", approvedBy:"", priority:"medium", status:"planned" as MissionStatus, weatherRisk:"", scheduleReason:"", notes:"" };
 const steps = [{label:"Mission Details",icon:ClipboardList},{label:"Site & Coverage",icon:MapPinned},{label:"Team & Aircraft",icon:Plane},{label:"Schedule & Risk",icon:CalendarClock}];
 export function MissionFormModal() {
-  const { addMission, closeMissionModal, drones, isMissionModalOpen } = useApp(); const [form,setForm]=useState(blank); const [step,setStep]=useState(0);
+  const { addMission, closeMissionModal, drones, sensors, surveySites, isMissionModalOpen } = useApp(); const { profile } = useAuth(); const [form,setForm]=useState(blank); const [step,setStep]=useState(0);
   const close=()=>{setStep(0);closeMissionModal()};
-  const submit=(event:FormEvent)=>{event.preventDefault(); const site=surveySites.find(s=>s.id===form.siteId); if(!site)return; const code=form.code || `MSN-${new Date().getFullYear()}-${Date.now().toString().slice(-3)}`; const mission:Mission={id:`mission-${Date.now()}`,code,title:form.title,siteId:form.siteId,siteName:site.name,objective:form.objective,plannedStart:form.plannedStart,plannedEnd:form.plannedEnd,status:form.status,coverageTarget:Number(form.coverageTarget),coverageCompleted:0,team:[form.pilot,form.validator].filter(Boolean),droneId:form.droneId,sensorIds:form.sensorIds,approvedBy:form.approvedBy,notes:[`Priority: ${form.priority}`,form.weatherRisk&&`Weather risk: ${form.weatherRisk}`,form.scheduleReason&&`Schedule reason: ${form.scheduleReason}`,form.notes].filter(Boolean).join(" · "),history:[{id:`history-${Date.now()}`,status:form.status,changedAt:new Date().toLocaleString(),changedBy:"Current Administrator",reason:form.scheduleReason||undefined}]}; addMission(mission);setForm(blank);setStep(0)};
+  const submit=(event:FormEvent)=>{event.preventDefault(); const site=surveySites.find(s=>s.id===form.siteId); if(!site)return; const code=form.code || `MSN-${new Date().getFullYear()}-${Date.now().toString().slice(-3)}`; const mission:Mission={id:`mission-${Date.now()}`,code,title:form.title,siteId:form.siteId,siteName:site.name,objective:form.objective,plannedStart:form.plannedStart,plannedEnd:form.plannedEnd,status:form.status,coverageTarget:Number(form.coverageTarget),coverageCompleted:0,team:[form.pilot,form.validator].filter(Boolean),droneId:form.droneId,sensorIds:form.sensorIds,approvedBy:form.approvedBy,notes:[`Priority: ${form.priority}`,form.weatherRisk&&`Weather risk: ${form.weatherRisk}`,form.scheduleReason&&`Schedule reason: ${form.scheduleReason}`,form.notes].filter(Boolean).join(" · "),history:[{id:`history-${Date.now()}`,status:form.status,changedAt:new Date().toLocaleString(),changedBy:profile?.name || "Unknown user",reason:form.scheduleReason||undefined}]}; addMission(mission);setForm(blank);setStep(0)};
   const set=(key:keyof typeof form,value:string)=>setForm({...form,[key]:value});
   return <Modal open={isMissionModalOpen} onClose={close} title="Create Mission" description="Build a traceable survey plan across four focused steps." size="lg"><form className="mission-wizard" onSubmit={submit}>
     <div className="wizard-steps">{steps.map(({label,icon:Icon},i)=><button type="button" key={label} className={`${i===step?"active":""} ${i<step?"complete":""}`} onClick={()=>setStep(i)}><span>{i<step?<Check size={15}/>:<Icon size={15}/>}</span><small>Step {i+1}</small><strong>{label}</strong></button>)}</div>

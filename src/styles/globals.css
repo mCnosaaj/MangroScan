@@ -535,6 +535,15 @@ a {
   padding: 5px 10px;
 }
 
+.system-metrics .system-metrics__item--online {
+  color: var(--green);
+}
+
+.system-metrics .system-metrics__item--offline,
+.system-metrics .system-metrics__item--warning {
+  color: var(--red);
+}
+
 .notification-control {
   position: relative;
 }
@@ -806,68 +815,20 @@ a {
   min-height: 500px;
 }
 
-.map-panel > img {
+.map-panel__leaflet {
   height: 100%;
   inset: 0;
-  object-fit: cover;
   position: absolute;
   width: 100%;
 }
 
-.map-panel__tint {
-  background: rgba(5, 45, 32, 0.08);
-  inset: 0;
-  pointer-events: none;
-  position: absolute;
-}
-
-.map-panel__tint--ndvi {
-  background: color-mix(in srgb, #58e59b 25%, transparent);
-  mix-blend-mode: color;
-}
-
-.map-panel__tint--lidar {
-  background:
-    linear-gradient(110deg, rgba(30, 191, 205, 0.34), transparent 42%),
-    linear-gradient(300deg, rgba(232, 167, 54, 0.32), transparent 55%);
-  mix-blend-mode: color-dodge;
-}
-
-.map-panel__tint--species {
-  background:
-    radial-gradient(circle at 28% 45%, rgba(22, 112, 77, 0.55) 0 9%, transparent 10%),
-    radial-gradient(circle at 65% 64%, rgba(18, 139, 160, 0.5) 0 11%, transparent 12%),
-    radial-gradient(circle at 76% 28%, rgba(228, 183, 91, 0.48) 0 8%, transparent 9%);
-}
-
-.map-panel__grid {
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.1) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.1) 1px, transparent 1px);
-  background-size: 72px 72px;
-  inset: 0;
-  mask-image: linear-gradient(to bottom, transparent, #000 25%, #000);
-  pointer-events: none;
-  position: absolute;
-}
-
-.map-panel__route {
-  inset: 0;
-  position: absolute;
-}
-
-.map-panel__route path {
-  fill: none;
-  stroke: rgba(255, 255, 255, 0.88);
-  stroke-dasharray: 12 9;
-  stroke-width: 3;
-  vector-effect: non-scaling-stroke;
-}
-
-.map-panel__route circle {
-  fill: #b7f5d4;
-  stroke: #073c2b;
-  stroke-width: 3;
+.mangroscan-marker span {
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  display: block;
+  height: 14px;
+  width: 14px;
 }
 
 .map-panel__status,
@@ -2444,5 +2405,19 @@ tbody tr:hover { background: color-mix(in srgb,var(--primary-soft) 34%,var(--sur
 .map-panel { border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow); }
 .map-layer-catalog { border-radius: var(--radius-lg); }
 .map-layer-catalog input { accent-color: var(--green); height: 15px; width: 15px; }
+.map-layer-catalog__disabled { opacity: 0.55; }
+.badge { border-radius: 999px; display: inline-block; font-size: 8px; font-weight: 700; letter-spacing: .04em; margin-top: 3px; padding: 2px 7px; text-transform: uppercase; }
+.badge--muted { background: var(--surface-muted); color: var(--text-muted); }
 .toast { border-radius: 10px; box-shadow: var(--shadow); font-size: 11px; }
+
+.auth-shell { align-items: center; background: linear-gradient(135deg,var(--bg),var(--primary-soft)); display: flex; justify-content: center; min-height: 100vh; padding: 24px; }
+.auth-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow); max-width: 400px; padding: 32px; width: 100%; }
+.auth-card h1 { font-size: 22px; font-weight: 750; letter-spacing: -.02em; margin: 6px 0 4px; }
+.auth-card p.auth-subtitle { font-size: 12px; margin-bottom: 22px; }
+.auth-card form { display: flex; flex-direction: column; gap: 14px; }
+.auth-card .button { justify-content: center; margin-top: 6px; width: 100%; }
+.auth-card__footer { font-size: 12px; margin-top: 18px; text-align: center; }
+.auth-card__footer--muted { color: var(--text-muted); margin-top: 8px; }
+.auth-error { background: var(--red-soft); border: 1px solid color-mix(in srgb,var(--red) 35%,var(--border)); border-radius: 7px; color: var(--red); font-size: 11px; padding: 10px 12px; }
+.auth-card--admin { border-top: 4px solid var(--gold); }
 @media(max-width:700px){.page{padding:16px 12px 84px}.page-header{align-items:stretch;padding:20px}.page-header h1{font-size:25px}.modal__header,.modal__content{padding-left:18px;padding-right:18px}.wizard-steps button{display:flex;justify-content:center}.wizard-steps button small,.wizard-steps button strong{display:none}.wizard-body{min-height:0;padding-top:20px}.select-card-grid{grid-template-columns:1fr}.wizard-actions{grid-template-columns:auto 1fr auto}.wizard-actions .button:last-child{grid-column:1/-1;grid-row:2;width:100%}.prototype-form .choice-card{grid-column:1}.table-panel>.table-meta{align-items:flex-start;flex-direction:column;gap:3px}}
