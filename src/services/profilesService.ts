@@ -10,6 +10,12 @@ export interface Profile {
   lastLogin: string;
 }
 
+export interface ProfileDirectoryEntry {
+  id: string;
+  name: string;
+  role: string;
+}
+
 interface ProfileRow {
   id: string;
   name: string;
@@ -49,6 +55,12 @@ export const profilesService = {
     const { data, error } = await supabase.from("profiles").select(COLUMNS).order("name");
     if (error) throw error;
     return (data ?? []).map(toProfile);
+  },
+
+  async listDirectory(): Promise<ProfileDirectoryEntry[]> {
+    const { data, error } = await supabase.rpc("list_profile_directory");
+    if (error) throw error;
+    return (data ?? []) as ProfileDirectoryEntry[];
   },
 
   async updateRole(id: string, role: string): Promise<void> {

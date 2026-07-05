@@ -7,18 +7,15 @@ import { dronesService } from "../services/dronesService";
 import { droneTelemetryService } from "../services/droneTelemetryService";
 import { flightSessionsService } from "../services/flightSessionsService";
 import { missionsService } from "../services/missionsService";
+import { processingJobsService } from "../services/processingJobsService";
 import { reportsService } from "../services/reportsService";
 import { sensorsService } from "../services/sensorsService";
 import { settingsService } from "../services/settingsService";
 import { growthModelsService, speciesReferencesService } from "../services/speciesReferencesService";
 import { surveySitesService } from "../services/surveySitesService";
+import { treeObservationsService } from "../services/treeObservationsService";
 import { validationSessionsService } from "../services/validationSessionsService";
-import {
-  defaultSettings,
-  initialNotifications,
-  processingJobs as initialProcessingJobs,
-  treeObservations as initialTreeObservations,
-} from "../data/mockData";
+import { defaultSettings, initialNotifications } from "../data/mockData";
 import type {
   BatteryPack,
   CapturedAsset,
@@ -85,8 +82,8 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [missions, setMissions] = useState<Mission[]>([]);
   const [settings, setSettings] = useState<DashboardSettings>(defaultSettings);
   const [notifications, setNotifications] = useState(initialNotifications);
-  const [processingJobs, setProcessingJobs] = useState<ProcessingJob[]>(initialProcessingJobs);
-  const [treeObservations, setTreeObservations] = useState<TreeObservation[]>(initialTreeObservations);
+  const [processingJobs, setProcessingJobs] = useState<ProcessingJob[]>([]);
+  const [treeObservations, setTreeObservations] = useState<TreeObservation[]>([]);
 
   const [surveySites, setSurveySites] = useState<SurveySite[]>([]);
   const [drones, setDrones] = useState<Drone[]>([]);
@@ -136,6 +133,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       setSurveySites([]); setDrones([]); setSensors([]); setBatteryPacks([]);
       setFlightSessions([]); setChecklists([]); setValidationSessions([]);
       setReports([]); setSpeciesReferences([]); setGrowthModels([]); setCapturedAssets([]);
+      setProcessingJobs([]); setTreeObservations([]);
       return;
     }
     surveySitesService.list().then(setSurveySites).catch(() => flash("Could not load survey sites.", "error"));
@@ -149,6 +147,8 @@ export function AppProvider({ children }: PropsWithChildren) {
     speciesReferencesService.list().then(setSpeciesReferences).catch(() => flash("Could not load species references.", "error"));
     growthModelsService.list().then(setGrowthModels).catch(() => flash("Could not load growth models.", "error"));
     capturedAssetsService.list().then(setCapturedAssets).catch(() => flash("Could not load captured assets.", "error"));
+    processingJobsService.list().then(setProcessingJobs).catch(() => flash("Could not load processing jobs.", "error"));
+    treeObservationsService.list().then(setTreeObservations).catch(() => flash("Could not load tree observations.", "error"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
@@ -191,16 +191,41 @@ export function AppProvider({ children }: PropsWithChildren) {
   const runProcessingJob = async (jobId: string, targetTreeCode: string, image: File, organ?: PlantOrgan) => {
     setProcessingJobs((current) => current.map((j) => (j.id === jobId ? { ...j, status: "running", progress: 40 } : j)));
     try {
+      await processingJobsService.update(jobId, { status: "running", progress: 40, errorMessage: null }, actor);
       const result = await classifySpeciesImage(image, { organ });
       const top = result.candidates[0];
       if (!top) throw new AiServiceError("Pl@ntNet returned no species candidates for this image.");
 
+      const commonName = top.commonName ?? "";
+      await treeObservationsService.updateClassification(
+        targetTreeCode,
+        {
+          finalSpecies: top.scientificName,
+          commonName,
+          classificationConfidence: top.confidence,
+        },
+        actor,
+      );
       setTreeObservations((current) =>
         current.map((t) =>
           t.treeCode === targetTreeCode
-            ? { ...t, finalSpecies: top.scientificName, commonName: top.commonName ?? t.commonName, classificationConfidence: top.confidence }
+            ? { ...t, finalSpecies: top.scientificName, commonName: commonName || t.commonName, classificationConfidence: top.confidence }
             : t,
         ),
+      );
+      const completedAt = new Date().toLocaleString();
+      const outputSummary = `${top.scientificName} - ${top.confidence.toFixed(1)}% (Pl@ntNet interim classifier)`;
+      await processingJobsService.update(
+        jobId,
+        {
+          status: "completed",
+          progress: 100,
+          completedAt,
+          outputSummary,
+          provider: result.provider,
+          errorMessage: null,
+        },
+        actor,
       );
       setProcessingJobs((current) =>
         current.map((j) =>
@@ -209,8 +234,8 @@ export function AppProvider({ children }: PropsWithChildren) {
                 ...j,
                 status: "completed",
                 progress: 100,
-                completedAt: new Date().toLocaleString(),
-                outputSummary: `${top.scientificName} · ${top.confidence.toFixed(1)}% (Pl@ntNet interim classifier)`,
+                completedAt,
+                outputSummary,
                 provider: result.provider,
               }
             : j,
@@ -219,6 +244,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       flash(`Classification complete for ${targetTreeCode}.`);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Classification failed.";
+      await processingJobsService.update(jobId, { status: "failed", errorMessage: message }, actor).catch(() => undefined);
       setProcessingJobs((current) => current.map((j) => (j.id === jobId ? { ...j, status: "failed", errorMessage: message } : j)));
       flash(message, "error");
     }
@@ -230,37 +256,30 @@ export function AppProvider({ children }: PropsWithChildren) {
     speciesReferences, growthModels, capturedAssets,
 
     addMission: (mission) => {
-      missionsService.create(mission, user?.id, actor.name).then(reloadMissions).catch(() => flash("Could not create mission.", "error"));
-      setMissionModalOpen(false);
-      flash(`${mission.code} created.`);
+      missionsService.create(mission, user?.id, actor.name).then(() => { setMissionModalOpen(false); flash(`${mission.code} created.`); return reloadMissions(); }).catch(() => flash("Could not create mission.", "error"));
     },
     updateMission: (mission) => {
-      missionsService.update(mission, actor.name).then(reloadMissions).catch(() => flash("Could not update mission.", "error"));
-      flash(`${mission.code} updated.`);
+      missionsService.update(mission, actor.name).then(() => { flash(`${mission.code} updated.`); return reloadMissions(); }).catch(() => flash("Could not update mission.", "error"));
     },
     deleteMission: (id) => {
       const mission = missions.find((m) => m.id === id);
       missionsService
         .remove(id, mission?.code ?? id, actor.name)
-        .then(() => setMissions((current) => current.filter((m) => m.id !== id)))
+        .then(() => { setMissions((current) => current.filter((m) => m.id !== id)); flash(`${mission?.code ?? "Mission"} deleted.`); })
         .catch(() => flash("Could not delete mission.", "error"));
-      flash(`${mission?.code ?? "Mission"} deleted.`);
     },
     transitionMission: (id, status, reason, newDate) => {
       missionsService
         .transition(id, status, reason, profile?.name || "Unknown user", newDate)
-        .then(reloadMissions)
+        .then(() => { flash(`Mission marked ${status.replaceAll("_", " ")}.`, status === "failed" || status === "cancelled" ? "error" : "success"); return reloadMissions(); })
         .catch(() => flash("Could not update mission status.", "error"));
-      flash(`Mission marked ${status.replaceAll("_", " ")}.`, status === "failed" || status === "cancelled" ? "error" : "success");
     },
 
     addSite: (site) => {
-      surveySitesService.create(site, actor).then(() => surveySitesService.list().then(setSurveySites)).catch(() => flash("Could not create survey site.", "error"));
-      flash(`${site.code} created.`);
+      surveySitesService.create(site, actor).then(() => surveySitesService.list().then((items) => { setSurveySites(items); flash(`${site.code} created.`); })).catch(() => flash("Could not create survey site.", "error"));
     },
     addDrone: (drone) => {
-      dronesService.create(drone, actor).then(() => dronesService.list().then(setDrones)).catch(() => flash("Could not register drone.", "error"));
-      flash(`${drone.name} registered.`);
+      dronesService.create(drone, actor).then(() => dronesService.list().then((items) => { setDrones(items); flash(`${drone.name} registered.`); })).catch(() => flash("Could not register drone.", "error"));
     },
     toggleDroneMaintenance: (id) => {
       const drone = drones.find((d) => d.id === id);
@@ -271,42 +290,42 @@ export function AppProvider({ children }: PropsWithChildren) {
         availability: drone.status === "maintenance" ? "Mission-ready" : "Unavailable",
       };
       setDrones((current) => current.map((d) => (d.id === id ? updated : d)));
-      dronesService.update(updated, actor).catch(() => flash("Could not update drone status.", "error"));
-      flash("Equipment availability updated.");
+      dronesService.update(updated, actor).then(() => flash("Equipment availability updated.")).catch(() => {
+        setDrones((current) => current.map((d) => (d.id === id ? drone : d)));
+        flash("Could not update drone status.", "error");
+      });
     },
     addSensor: (sensor) => {
-      sensorsService.create(sensor, actor).then(() => sensorsService.list().then(setSensors)).catch(() => flash("Could not register sensor.", "error"));
-      flash(`${sensor.name} registered.`);
+      sensorsService.create(sensor, actor).then(() => sensorsService.list().then((items) => { setSensors(items); flash(`${sensor.name} registered.`); })).catch(() => flash("Could not register sensor.", "error"));
     },
     addFlightSession: (session) => {
-      flightSessionsService.create(session, actor).then(() => flightSessionsService.list().then(setFlightSessions)).catch(() => flash("Could not create flight session.", "error"));
-      flash(`${session.code} created.`);
+      flightSessionsService.create(session, actor).then(() => flightSessionsService.list().then((items) => { setFlightSessions(items); flash(`${session.code} created.`); })).catch(() => flash("Could not create flight session.", "error"));
     },
     resolveChecklistIssue: (checklistId, notes) => {
       flightSessionsService
         .resolveChecklistIssue(checklistId, notes, actor)
-        .then(() => flightSessionsService.listChecklists().then(setChecklists))
+        .then(() => flightSessionsService.listChecklists().then((items) => { setChecklists(items); flash("Issue resolution recorded; checklist must be repeated.", "info"); }))
         .catch(() => flash("Could not record issue resolution.", "error"));
-      flash("Issue resolution recorded; checklist must be repeated.", "info");
     },
     addValidationSession: (session) => {
-      validationSessionsService.create(session, actor).then(() => validationSessionsService.list().then(setValidationSessions)).catch(() => flash("Could not create validation session.", "error"));
-      flash(`${session.id} created.`);
+      validationSessionsService.create(session, actor).then(() => validationSessionsService.list().then((items) => { setValidationSessions(items); flash(`${session.id} created.`); })).catch(() => flash("Could not create validation session.", "error"));
     },
     correctTreeValidation: (treeId, status) => {
+      const previous = treeObservations.find((t) => t.id === treeId)?.validationStatus;
       setTreeObservations((current) => current.map((t) => (t.id === treeId ? { ...t, validationStatus: status } : t)));
+      treeObservationsService.updateValidationStatus(treeId, status, actor).catch(() => {
+        if (previous) setTreeObservations((current) => current.map((t) => (t.id === treeId ? { ...t, validationStatus: previous } : t)));
+        flash("Could not update tree validation status.", "error");
+      });
     },
     addReport: (report) => {
-      reportsService.create(report, actor).then(() => reportsService.list().then(setReports)).catch(() => flash("Could not create report.", "error"));
-      flash(`${report.title} queued.`);
+      reportsService.create(report, actor).then(() => reportsService.list().then((items) => { setReports(items); flash(`${report.title} queued.`); })).catch(() => flash("Could not create report.", "error"));
     },
     addSpecies: (species) => {
-      speciesReferencesService.create(species, actor).then(() => speciesReferencesService.list().then(setSpeciesReferences)).catch(() => flash("Could not add species reference.", "error"));
-      flash(`${species.scientificName} added.`);
+      speciesReferencesService.create(species, actor).then(() => speciesReferencesService.list().then((items) => { setSpeciesReferences(items); flash(`${species.scientificName} added.`); })).catch(() => flash("Could not add species reference.", "error"));
     },
     addGrowthModel: (model) => {
-      growthModelsService.create(model, actor).then(() => growthModelsService.list().then(setGrowthModels)).catch(() => flash("Could not add growth model.", "error"));
-      flash(`${model.name} added.`);
+      growthModelsService.create(model, actor).then(() => growthModelsService.list().then((items) => { setGrowthModels(items); flash(`${model.name} added.`); })).catch(() => flash("Could not add growth model.", "error"));
     },
     uploadCapturedAsset: (input) => {
       capturedAssetsService
@@ -335,14 +354,22 @@ export function AppProvider({ children }: PropsWithChildren) {
         .catch(() => flash("Retry failed.", "error"));
     },
     updateCapturedAssetQuality: (id, quality) => {
+      const previous = capturedAssets.find((asset) => asset.id === id)?.qualityStatus;
       setCapturedAssets((current) => current.map((a) => (a.id === id ? { ...a, qualityStatus: quality } : a)));
-      capturedAssetsService.updateQuality(id, quality, actor).catch(() => flash("Could not update quality status.", "error"));
+      capturedAssetsService.updateQuality(id, quality, actor).then(() => flash("Quality status updated.")).catch(() => {
+        if (previous) setCapturedAssets((current) => current.map((a) => (a.id === id ? { ...a, qualityStatus: previous } : a)));
+        flash("Could not update quality status.", "error");
+      });
     },
 
     updateSettings: (next) => {
+      const previous = settings;
       setSettings(next);
-      if (user) settingsService.upsert(user.id, next).catch(() => flash("Could not save settings.", "error"));
-      flash("MangroScan settings saved.");
+      if (user) settingsService.upsert(user.id, next).then(() => flash("MangroScan settings saved.")).catch(() => {
+        setSettings(previous);
+        flash("Could not save settings.", "error");
+      });
+      else flash("MangroScan settings saved.");
     },
     markNotificationsRead: () => setNotifications((current) => current.map((n) => ({ ...n, read: true }))),
     showToast: flash, closeToast: () => setToast(null), openMissionModal: () => setMissionModalOpen(true), closeMissionModal: () => setMissionModalOpen(false),
@@ -363,9 +390,14 @@ export function AppProvider({ children }: PropsWithChildren) {
         targetTreeCode,
         provider: "plantnet",
       };
-      pendingImages.set(id, { image, organ });
-      setProcessingJobs((current) => [job, ...current]);
-      runProcessingJob(id, targetTreeCode, image, organ);
+      processingJobsService
+        .create(job, actor)
+        .then(() => {
+          pendingImages.set(id, { image, organ });
+          setProcessingJobs((current) => [job, ...current]);
+          runProcessingJob(id, targetTreeCode, image, organ);
+        })
+        .catch(() => flash("Could not create processing job.", "error"));
     },
     retryProcessingJob: (id) => {
       const job = processingJobs.find((j) => j.id === id);
@@ -374,8 +406,14 @@ export function AppProvider({ children }: PropsWithChildren) {
         flash("The original image for this job is no longer available -- start a new processing job instead.", "error");
         return;
       }
-      setProcessingJobs((current) => current.map((j) => (j.id === id ? { ...j, status: "queued", progress: 0, errorMessage: undefined } : j)));
-      runProcessingJob(id, job.targetTreeCode, pending.image, pending.organ);
+      const targetTreeCode = job.targetTreeCode;
+      processingJobsService
+        .update(id, { status: "queued", progress: 0, errorMessage: null }, actor)
+        .then(() => {
+          setProcessingJobs((current) => current.map((j) => (j.id === id ? { ...j, status: "queued", progress: 0, errorMessage: undefined } : j)));
+          runProcessingJob(id, targetTreeCode, pending.image, pending.organ);
+        })
+        .catch(() => flash("Could not retry processing job.", "error"));
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [

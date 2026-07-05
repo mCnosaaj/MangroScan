@@ -132,6 +132,25 @@ their own copy. Restart `npm run dev` after changing environment variables.
 If signup shows a Supabase configuration error, the local `.env.local` file is
 missing or still has placeholder values.
 
+## Supabase Security
+
+For an existing Supabase project, run these SQL files in order from the
+Supabase SQL editor:
+
+```text
+supabase/schema.sql
+supabase/schema-v2.sql
+supabase/drone-telemetry.sql
+supabase/security-hardening.sql
+supabase/ai-results-persistence.sql
+```
+
+`security-hardening.sql` makes Viewer / Guest accounts read-only, gates writes
+by assigned role, prevents client-side owner spoofing, derives audit actors from
+`auth.uid()`, and limits account/audit listings to administrators.
+`ai-results-persistence.sql` adds database tables for AI processing jobs and
+tree observations so those pages do not fall back to in-memory demo data.
+
 Create a production build:
 
 ```bash

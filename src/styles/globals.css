@@ -1913,7 +1913,6 @@ tbody tr:last-child td {
   align-items: center;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-left: 4px solid var(--green);
   border-radius: 6px;
   bottom: 22px;
   box-shadow: var(--shadow);
@@ -1922,18 +1921,10 @@ tbody tr:last-child td {
   gap: 9px;
   left: 50%;
   max-width: min(440px, calc(100vw - 24px));
-  padding: 9px 9px 9px 13px;
+  padding: 9px 13px;
   position: fixed;
   transform: translateX(-50%);
   z-index: 120;
-}
-
-.toast--error {
-  border-left-color: var(--red);
-}
-
-.toast--info {
-  border-left-color: var(--cyan);
 }
 
 .toast > span {

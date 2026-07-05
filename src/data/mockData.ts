@@ -47,31 +47,14 @@ export const capturedAssets: CapturedAsset[] = [
   { id: "SDS-0442", flightCode: "FLT-2026-032", entity: "sensor_datasets", fileType: "GPS/IMU log", fileName: "dauin_gps_imu_032.csv", size: "38 MB", uploadStatus: "failed", location: "Partial geotag stream", qualityStatus: "rejected" },
   { id: "PGP-0108", flightCode: "FLT-2026-038", entity: "photogrammetry_products", fileType: "Orthomosaic", fileName: "okiot_plot_orthomosaic.tif", size: "2.1 GB", uploadStatus: "uploaded", location: "EPSG:32651", resolution: "2.6 cm GSD", qualityStatus: "acceptable" },
 ];
-export const processingJobs: ProcessingJob[] = [
-  { id: "JOB-0842", missionCode: "MSN-2026-009", jobType: "Full mangrove analysis", status: "completed", runType: "full_pipeline", modelVersion: "MangroVision 2.4.1", progress: 100, inputSummary: "684 RGB images + 1 LiDAR strip", outputSummary: "3,842 trees · 4 species · height and age estimates", startedAt: "2026-06-20 11:08", completedAt: "2026-06-20 12:46", parameters: "confidence ≥ 0.70; NMS 0.45" },
-  { id: "JOB-0848", missionCode: "MSN-2026-014", jobType: "Tree detection and counting", status: "running", runType: "tree_detection", modelVersion: "MangroDetect 3.1.0", progress: 62, inputSummary: "412 accepted RGB images", outputSummary: "1,964 candidate crowns so far", startedAt: "2026-07-02 08:12", parameters: "tile 1024px; overlap 20%" },
-  { id: "JOB-0831", missionCode: "MSN-2026-007", jobType: "Georeferencing pipeline", status: "failed", runType: "full_pipeline", modelVersion: "GeoAlign 1.8.2", progress: 31, inputSummary: "96 RGB images + degraded GPS log", outputSummary: "No usable georeferenced output", startedAt: "2026-06-12 09:02", completedAt: "2026-06-12 09:19", errorMessage: "GPS/IMU timestamps could not be reconciled.", parameters: "RTK required; max drift 0.8m" },
-  { id: "JOB-0850", missionCode: "MSN-2026-014", jobType: "Mangrove species prediction", status: "queued", runType: "species_classification", modelVersion: "MangroClass 2.2.0", progress: 0, inputSummary: "Waiting for tree detection output", outputSummary: "Pending", startedAt: "Queued 2026-07-02 08:14", parameters: "top-3 predictions; low confidence < 0.75" },
-];
-export const treeObservations: TreeObservation[] = [
-  { id: "obs-01", treeCode: "TREE-NBB-000184", missionCode: "MSN-2026-009", flightCode: "FLT-2026-038", sourceImage: "DJI_20260620_0184.JPG", location: "9.59718, 123.11842", crownPolygon: true, boundingBox: "x:318 y:206 w:142 h:157", detectionConfidence: 96.4, finalSpecies: "Rhizophora apiculata", commonName: "Bakawan lalaki", finalHeight: 12.4, estimatedAge: 18, ageRange: "15–22 years", validationStatus: "matched", classificationConfidence: 94.2 },
-  { id: "obs-02", treeCode: "TREE-NBB-000185", missionCode: "MSN-2026-009", flightCode: "FLT-2026-038", sourceImage: "DJI_20260620_0185.JPG", location: "9.59723, 123.11851", crownPolygon: true, boundingBox: "x:510 y:190 w:128 h:139", detectionConfidence: 91.8, finalSpecies: "Avicennia marina", commonName: "Bungalon", finalHeight: 8.2, estimatedAge: 13, ageRange: "10–17 years", validationStatus: "corrected", classificationConfidence: 68.3 },
-  { id: "obs-03", treeCode: "TREE-NBB-000186", missionCode: "MSN-2026-009", flightCode: "FLT-2026-038", sourceImage: "DJI_20260620_0186.JPG", location: "9.59729, 123.11867", crownPolygon: true, boundingBox: "x:112 y:266 w:177 h:181", detectionConfidence: 88.6, finalSpecies: "Sonneratia alba", commonName: "Pagatpat", finalHeight: 15.1, estimatedAge: 21, ageRange: "17–26 years", validationStatus: "unvalidated", classificationConfidence: 72.1 },
-  { id: "obs-04", treeCode: "TREE-NBB-000187", missionCode: "MSN-2026-009", flightCode: "FLT-2026-038", sourceImage: "DJI_20260620_0187.JPG", location: "9.59734, 123.11873", crownPolygon: false, boundingBox: "x:672 y:308 w:96 h:101", detectionConfidence: 74.5, finalSpecies: "Bruguiera gymnorhiza", commonName: "Pototan", finalHeight: 9.7, estimatedAge: 16, ageRange: "12–21 years", validationStatus: "needs_validation", classificationConfidence: 61.7 },
-];
-export const heightAgeEstimates: HeightAgeEstimate[] = treeObservations.map((tree, index) => ({ id: `EST-${index + 1}`, treeCode: tree.treeCode, species: tree.finalSpecies, method: index === 2 ? "Photogrammetry" : "LiDAR", height: tree.finalHeight, heightConfidence: [93, 87, 89, 76][index], sourceDataset: index === 2 ? "PGP-0108" : "SDS-0441", estimatedAge: tree.estimatedAge, ageRange: tree.ageRange, growthModel: `${tree.finalSpecies.split(" ")[0]} regional height-growth v1.2`, confidence: [84, 71, 78, 64][index], assumptions: "Species-specific regional growth rate, normal tidal exposure, and no major crown damage." }));
+export const processingJobs: ProcessingJob[] = [];
+export const treeObservations: TreeObservation[] = [];
+export const heightAgeEstimates: HeightAgeEstimate[] = [];
 export const validationSessions: ValidationSession[] = [
   { id: "VAL-2026-018", site: "North Bais Bay Mangrove Reserve", missionCode: "MSN-2026-009", plot: "NBB-P03", validatedBy: "Ana Lim", method: "Transect and GNSS matching", date: "2026-06-24", groundTruthRecords: 126, matched: 112, falsePositive: 5, falseNegative: 7, corrected: 14, status: "in_review" },
   { id: "VAL-2026-015", site: "Dauin Coastal Monitoring Site", missionCode: "MSN-2026-007", plot: "DCM-P02", validatedBy: "Josefina Uy", method: "Plot census", date: "2026-06-15", groundTruthRecords: 84, matched: 69, falsePositive: 8, falseNegative: 7, corrected: 11, status: "completed" },
 ];
-export const accuracyMetrics: AccuracyMetric[] = [
-  { id: "MET-01", label: "Species accuracy", value: "89.6%", sampleSize: 210, notes: "Top-1 classification against confirmed ground truth." },
-  { id: "MET-02", label: "Count precision", value: "93.2%", sampleSize: 210, notes: "Detected crowns matching a field-recorded tree." },
-  { id: "MET-03", label: "Height RMSE", value: "0.82 m", sampleSize: 148, notes: "LiDAR estimates compared with field measurements." },
-  { id: "MET-04", label: "Age MAE", value: "2.9 years", sampleSize: 112, notes: "Approximation error based on growth-model reference ages." },
-  { id: "MET-05", label: "Precision / Recall", value: "0.93 / 0.90", sampleSize: 210, notes: "Tree detection evaluation." },
-  { id: "MET-06", label: "F1-score", value: "0.915", sampleSize: 210, notes: "Harmonic mean for tree detection precision and recall." },
-];
+export const accuracyMetrics: AccuracyMetric[] = [];
 export const reports: Report[] = [
   { id: "RPT-026", title: "North Bais Q2 Mangrove Monitoring Summary", type: "Monitoring summary report", audience: "LGU / DENR", missionCode: "MSN-2026-009", status: "approved", generatedAt: "2026-06-26", formats: ["PDF", "Excel", "GeoJSON"] },
   { id: "RPT-024", title: "Okiot Species Classification and Confidence Review", type: "Species classification report", audience: "Research / Capstone", missionCode: "MSN-2026-009", status: "draft", generatedAt: "2026-06-23", formats: ["PDF", "CSV"] },
@@ -95,11 +78,7 @@ export const speciesReferences: SpeciesReference[] = [
   { id: "SP-03", scientificName: "Sonneratia alba", commonName: "Mangrove apple", localName: "Pagatpat", growthRate: 71, description: "Fast-growing seaward species with pneumatophores.", active: true },
   { id: "SP-04", scientificName: "Bruguiera gymnorhiza", commonName: "Large-leafed orange mangrove", localName: "Pototan", growthRate: 53, description: "Back-mangrove species found in less frequently inundated plots.", active: true },
 ];
-export const initialNotifications: Notification[] = [
-  { id: "n1", title: "Low-confidence results", message: "18 species predictions require validation.", time: "8 min ago", type: "warning", read: false },
-  { id: "n2", title: "Processing completed", message: "JOB-0842 produced 3,842 tree observations.", time: "1 hour ago", type: "success", read: false },
-  { id: "n3", title: "Calibration overdue", message: "VTOL GPS/IMU calibration requires attention.", time: "3 hours ago", type: "error", read: false },
-];
+export const initialNotifications: Notification[] = [];
 export const defaultSettings: DashboardSettings = { theme: "light", compactMode: false, showWeather: true, showFleetHealth: true, defaultMapLayer: "Tree points", refreshInterval: 5, confidenceThreshold: 75, notificationsEnabled: true };
 
 export const weatherData: WeatherData = { station: "North Bais field station", temperature: 29, windSpeed: 9, humidity: 82, precipitation: 8, condition: "Partly cloudy", isFlightSafe: true };

@@ -25,11 +25,8 @@ function toAuditLog(row: AuditLogRow): AuditLog {
 }
 
 export const auditService = {
-  async log(entity: string, action: string, record: string, changedBy: string, change: string): Promise<void> {
-    const { error } = await supabase
-      .from("audit_logs")
-      .insert({ entity, action, record, changed_by: changedBy, change });
-    if (error) console.error("Audit log failed:", error);
+  async log(..._args: unknown[]): Promise<void> {
+    // Audit rows are written by Supabase triggers so the actor comes from auth.uid().
   },
 
   async list(): Promise<AuditLog[]> {
