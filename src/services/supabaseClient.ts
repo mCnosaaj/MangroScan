@@ -1,14 +1,23 @@
 import { createClient } from "@supabase/supabase-js";
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? "").trim();
+const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? "").trim();
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
+const missingSupabaseKeys = [
+  !supabaseUrl || supabaseUrl === "https://placeholder.supabase.co" ? "VITE_SUPABASE_URL" : "",
+  !supabaseAnonKey || supabaseAnonKey === "placeholder-anon-key" ? "VITE_SUPABASE_ANON_KEY" : "",
+].filter(Boolean);
+
+export const supabaseConfigError = missingSupabaseKeys.length
+  ? `Supabase is not configured. Copy .env.example to .env.local, set ${missingSupabaseKeys.join(
+      " and ",
+    )}, then restart npm run dev.`
+  : null;
+
+export const isSupabaseConfigured = !supabaseConfigError;
 
 if (!isSupabaseConfigured) {
-  console.warn(
-    "Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env.local — see .env.example.",
-  );
+  console.warn(supabaseConfigError);
 }
 
 export const supabase = createClient(

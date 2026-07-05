@@ -109,6 +109,29 @@ npm run dev
 Open the local URL displayed by Vite, normally
 `http://127.0.0.1:5173`.
 
+## Environment Setup
+
+The app uses Supabase for authentication and database access. After cloning the
+repo, create a local environment file before registering or signing in:
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+Then open `.env.local` and fill in these values from Supabase
+`Project Settings -> API`:
+
+```env
+VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-public-key
+```
+
+Keep `.env.local` private. It is ignored by git, so each developer must create
+their own copy. Restart `npm run dev` after changing environment variables.
+
+If signup shows a Supabase configuration error, the local `.env.local` file is
+missing or still has placeholder values.
+
 Create a production build:
 
 ```bash

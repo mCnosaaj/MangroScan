@@ -24,6 +24,15 @@ textarea {
   letter-spacing: 0;
 }
 
+/* Native <select> dropdown popups are a separate rendering surface from the
+   (often transparent) closed box, so they need an explicit background/color
+   or the browser falls back to a near-white popup with barely-visible text
+   in dark theme. */
+option {
+  background-color: var(--surface);
+  color: var(--text);
+}
+
 button,
 a {
   -webkit-tap-highlight-color: transparent;
@@ -808,6 +817,11 @@ a {
   min-height: 410px;
   overflow: hidden;
   position: relative;
+  /* Leaflet's internal panes/controls use z-index values up to 800 (see its
+     default stylesheet). Without isolation, those values leak out of this
+     container and compete directly with page-level UI like modals (z-index
+     100) instead of staying contained inside the map. */
+  isolation: isolate;
 }
 
 .map-panel--compact {

@@ -7,7 +7,11 @@ import {
   type PropsWithChildren,
 } from "react";
 import { profilesService, type Profile } from "../services/profilesService";
-import { supabase } from "../services/supabaseClient";
+import {
+  isSupabaseConfigured,
+  supabase,
+  supabaseConfigError,
+} from "../services/supabaseClient";
 
 export type { Profile };
 
@@ -25,6 +29,16 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+const AUTH_CONNECTION_ERROR =
+  "Could not connect to Supabase. Check VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, and your network connection.";
+
+function formatAuthError(message: string | null | undefined) {
+  if (!message) return null;
+  if (message.toLowerCase().includes("failed to fetch")) {
+    return AUTH_CONNECTION_ERROR;
+  }
+  return message;
+}
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<User | null>(null);
@@ -32,6 +46,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!isSupabaseConfigured) {
+      setLoading(false);
+      return;
+    }
+
     const loadProfile = async (userId: string) => {
       setProfile(await profilesService.getById(userId));
     };
@@ -55,17 +74,37 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   const signIn = async (email: string, password: string): Promise<AuthResult> => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return { error: error?.message ?? null };
+    if (!isSupabaseConfigured) {
+      return { error: supabaseConfigError ?? "Supabase is not configured." };
+    }
+
+    try {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      return { error: formatAuthError(error?.message) };
+    } catch (error) {
+      return {
+        error: formatAuthError(error instanceof Error ? error.message : "Authentication failed."),
+      };
+    }
   };
 
   const signUp = async (email: string, password: string, name: string): Promise<AuthResult> => {
-    const { error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { name } },
-    });
-    return { error: error?.message ?? null };
+    if (!isSupabaseConfigured) {
+      return { error: supabaseConfigError ?? "Supabase is not configured." };
+    }
+
+    try {
+      const { error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: { data: { name } },
+      });
+      return { error: formatAuthError(error?.message) };
+    } catch (error) {
+      return {
+        error: formatAuthError(error instanceof Error ? error.message : "Account registration failed."),
+      };
+    }
   };
 
   const signOut = async () => {
