@@ -1,7 +1,8 @@
 import { Upload } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useApp } from "../../context/AppContext";
 import type { CapturedAsset } from "../../types";
+import { parseLatLng } from "../../utils/geo";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
 
@@ -26,6 +27,11 @@ export function StartUploadModal({ open, onClose, defaultEntity }: StartUploadMo
   const [altitude, setAltitude] = useState("");
   const [files, setFiles] = useState<FileList | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (open && defaultEntity) setEntity(defaultEntity);
+  }, [defaultEntity, open]);
 
   const close = () => {
     setFlightCode("");
@@ -33,12 +39,17 @@ export function StartUploadModal({ open, onClose, defaultEntity }: StartUploadMo
     setLocation("");
     setAltitude("");
     setFiles(null);
+    setError(null);
     onClose();
   };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!files?.length) return;
+    if (location.trim() && !parseLatLng(location)) {
+      setError("Location must use valid latitude, longitude values.");
+      return;
+    }
     setSubmitting(true);
     for (const file of Array.from(files)) {
       uploadCapturedAsset({
@@ -57,6 +68,7 @@ export function StartUploadModal({ open, onClose, defaultEntity }: StartUploadMo
   return (
     <Modal description="Attach captured evidence to a flight session and record its metadata." onClose={close} open={open} title="Upload Dataset">
       <form className="form-grid" onSubmit={submit}>
+        {error && <p className="auth-error field--wide">{error}</p>}
         <label className="field field--wide">
           <span>Flight session <b>*</b></span>
           <select required value={flightCode} onChange={(e) => setFlightCode(e.target.value)}>
@@ -84,7 +96,15 @@ export function StartUploadModal({ open, onClose, defaultEntity }: StartUploadMo
         </label>
         <label className="field">
           <span>Location</span>
-          <input placeholder="lat, lng" value={location} onChange={(e) => setLocation(e.target.value)} />
+          <input
+            placeholder="9.596900, 123.118200"
+            value={location}
+            onChange={(e) => {
+              setLocation(e.target.value);
+              setError(null);
+            }}
+          />
+          <small className="field__helper">Optional WGS84 latitude, longitude.</small>
         </label>
         <label className="field">
           <span>Capture altitude (m)</span>

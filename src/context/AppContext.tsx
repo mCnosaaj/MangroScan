@@ -1,6 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";
 import { AiServiceError, classifySpeciesImage, type PlantOrgan } from "../services/aiService";
-import { batteryPacksService } from "../services/batteryPacksService";
 import { capturedAssetsService } from "../services/capturedAssetsService";
 import type { Actor } from "../services/crudService";
 import { dronesService } from "../services/dronesService";
@@ -16,6 +15,7 @@ import { surveySitesService } from "../services/surveySitesService";
 import { treeObservationsService } from "../services/treeObservationsService";
 import { validationSessionsService } from "../services/validationSessionsService";
 import { defaultSettings, initialNotifications } from "../data/mockData";
+import { emptyWorkspaceData, loadWorkspaceData, type WorkspaceData } from "./workspaceData";
 import type {
   BatteryPack,
   CapturedAsset,
@@ -36,6 +36,7 @@ import type {
   TreeObservation,
   ValidationSession,
 } from "../types";
+import { nowIso } from "../utils/date";
 import { useAuth } from "./AuthContext";
 
 interface ToastMessage { id: number; message: string; type: "success" | "error" | "info"; }
@@ -108,6 +109,22 @@ export function AppProvider({ children }: PropsWithChildren) {
   const actor: Actor = { id: user?.id, name: profile?.name || "Unknown user" };
 
   const flash = (message: string, type: ToastMessage["type"] = "success") => setToast({ id: Date.now(), message, type });
+  const applyWorkspaceData = (data: WorkspaceData) => {
+    setMissions(data.missions);
+    setSurveySites(data.surveySites);
+    setDrones(data.drones);
+    setSensors(data.sensors);
+    setBatteryPacks(data.batteryPacks);
+    setFlightSessions(data.flightSessions);
+    setChecklists(data.checklists);
+    setValidationSessions(data.validationSessions);
+    setReports(data.reports);
+    setSpeciesReferences(data.speciesReferences);
+    setGrowthModels(data.growthModels);
+    setCapturedAssets(data.capturedAssets);
+    setProcessingJobs(data.processingJobs);
+    setTreeObservations(data.treeObservations);
+  };
 
   useEffect(() => { document.documentElement.dataset.theme = settings.theme; document.documentElement.dataset.compact = String(settings.compactMode); }, [settings]);
   useEffect(() => { if (!toast) return; const timeout = window.setTimeout(() => setToast(null), 3500); return () => window.clearTimeout(timeout); }, [toast]);
@@ -126,41 +143,22 @@ export function AppProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     if (!user) {
-      setSurveySites([]); setDrones([]); setSensors([]); setBatteryPacks([]);
-      setFlightSessions([]); setChecklists([]); setValidationSessions([]);
-      setReports([]); setSpeciesReferences([]); setGrowthModels([]); setCapturedAssets([]);
-      setProcessingJobs([]); setTreeObservations([]); setMissions([]); setDataLoading(false);
+      applyWorkspaceData(emptyWorkspaceData());
+      setDataLoading(false);
       return;
     }
     let cancelled = false;
-    const load = <T,>(request: Promise<T>, apply: (value: T) => void, message: string) =>
-      request
-        .then((value) => {
-          if (!cancelled) apply(value);
-        })
-        .catch(() => {
-          if (!cancelled) flash(message, "error");
-        });
 
     setDataLoading(true);
-    Promise.allSettled([
-      load(missionsService.list(), setMissions, "Could not load missions from Supabase."),
-      load(surveySitesService.list(), setSurveySites, "Could not load survey sites."),
-      load(dronesService.list(), setDrones, "Could not load drones."),
-      load(sensorsService.list(), setSensors, "Could not load sensors."),
-      load(batteryPacksService.list(), setBatteryPacks, "Could not load battery packs."),
-      load(flightSessionsService.list(), setFlightSessions, "Could not load flight sessions."),
-      load(flightSessionsService.listChecklists(), setChecklists, "Could not load checklists."),
-      load(validationSessionsService.list(), setValidationSessions, "Could not load validation sessions."),
-      load(reportsService.list(), setReports, "Could not load reports."),
-      load(speciesReferencesService.list(), setSpeciesReferences, "Could not load species references."),
-      load(growthModelsService.list(), setGrowthModels, "Could not load growth models."),
-      load(capturedAssetsService.list(), setCapturedAssets, "Could not load captured assets."),
-      load(processingJobsService.list(), setProcessingJobs, "Could not load processing jobs."),
-      load(treeObservationsService.list(), setTreeObservations, "Could not load tree observations."),
-    ]).finally(() => {
-      if (!cancelled) setDataLoading(false);
-    });
+    loadWorkspaceData()
+      .then(({ data, errors }) => {
+        if (cancelled) return;
+        applyWorkspaceData(data);
+        errors.forEach((message) => flash(message, "error"));
+      })
+      .finally(() => {
+        if (!cancelled) setDataLoading(false);
+      });
 
     return () => {
       cancelled = true;
@@ -204,6 +202,14 @@ export function AppProvider({ children }: PropsWithChildren) {
   const reloadMissions = () =>
     missionsService.list().then(setMissions).catch(() => flash("Could not refresh missions.", "error"));
 
+  const summarizeCandidates = (candidates: { scientificName: string; commonName?: string; confidence: number }[]) =>
+    candidates.slice(0, 5).map((candidate, index) => ({
+      rank: index + 1,
+      scientificName: candidate.scientificName,
+      commonName: candidate.commonName,
+      confidence: candidate.confidence,
+    }));
+
   const runProcessingJob = async (jobId: string, targetTreeCode: string, image: File, organ?: PlantOrgan) => {
     setProcessingJobs((current) => current.map((j) => (j.id === jobId ? { ...j, status: "running", progress: 40 } : j)));
     try {
@@ -229,8 +235,12 @@ export function AppProvider({ children }: PropsWithChildren) {
             : t,
         ),
       );
-      const completedAt = new Date().toLocaleString();
-      const outputSummary = `${top.scientificName} - ${top.confidence.toFixed(1)}% (Pl@ntNet interim classifier)`;
+      const completedAt = nowIso();
+      const candidateSummary = summarizeCandidates(result.candidates);
+      const candidateText = candidateSummary
+        .map((candidate) => `#${candidate.rank} ${candidate.scientificName} ${candidate.confidence.toFixed(1)}%`)
+        .join("; ");
+      const outputSummary = `${top.scientificName} - ${top.confidence.toFixed(1)}% (Pl@ntNet interim classifier). Top candidates: ${candidateText}`;
       await processingJobsService.update(
         jobId,
         {
@@ -239,6 +249,7 @@ export function AppProvider({ children }: PropsWithChildren) {
           completedAt,
           outputSummary,
           provider: result.provider,
+          candidateSummary,
           errorMessage: null,
         },
         actor,
@@ -253,6 +264,7 @@ export function AppProvider({ children }: PropsWithChildren) {
                 completedAt,
                 outputSummary,
                 provider: result.provider,
+                candidateSummary,
               }
             : j,
         ),
@@ -358,7 +370,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       const asset = capturedAssets.find((a) => a.id === id);
       const file = pendingUploads.get(id);
       if (!asset || !file) {
-        flash("The original file is no longer available -- start a new upload instead.", "error");
+        flash("The original browser file is no longer available. Open Upload Dataset and choose the file again.", "error");
         return;
       }
       capturedAssetsService
@@ -399,12 +411,13 @@ export function AppProvider({ children }: PropsWithChildren) {
         runType: "species_classification",
         modelVersion: "plantnet-interim",
         progress: 0,
-        inputSummary: `Target tree ${targetTreeCode} · organ: ${organ ?? "leaf"}`,
+        inputSummary: `Target tree ${targetTreeCode} - organ: ${organ ?? "leaf"}`,
         outputSummary: "Awaiting classification",
-        startedAt: new Date().toLocaleString(),
+        startedAt: nowIso(),
         parameters: `organ=${organ ?? "leaf"}`,
         targetTreeCode,
         provider: "plantnet",
+        candidateSummary: [],
       };
       processingJobsService
         .create(job, actor)
@@ -419,14 +432,14 @@ export function AppProvider({ children }: PropsWithChildren) {
       const job = processingJobs.find((j) => j.id === id);
       const pending = pendingImages.get(id);
       if (!job?.targetTreeCode || !pending) {
-        flash("The original image for this job is no longer available -- start a new processing job instead.", "error");
+        flash("The original browser image is no longer available. Start a new processing job and select the image again.", "error");
         return;
       }
       const targetTreeCode = job.targetTreeCode;
       processingJobsService
-        .update(id, { status: "queued", progress: 0, errorMessage: null }, actor)
+        .update(id, { status: "queued", progress: 0, errorMessage: null, candidateSummary: [] }, actor)
         .then(() => {
-          setProcessingJobs((current) => current.map((j) => (j.id === id ? { ...j, status: "queued", progress: 0, errorMessage: undefined } : j)));
+          setProcessingJobs((current) => current.map((j) => (j.id === id ? { ...j, status: "queued", progress: 0, errorMessage: undefined, candidateSummary: [] } : j)));
           runProcessingJob(id, targetTreeCode, pending.image, pending.organ);
         })
         .catch(() => flash("Could not retry processing job.", "error"));

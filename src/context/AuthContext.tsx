@@ -54,19 +54,23 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
 
     const loadProfile = async (userId: string) => {
-      setProfile(await profilesService.getById(userId));
+      const loadedProfile = await profilesService.getById(userId);
+      setProfile(loadedProfile);
+      return loadedProfile;
     };
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
       setUser(session?.user ?? null);
-      if (session?.user) loadProfile(session.user.id);
+      if (session?.user) {
+        await loadProfile(session.user.id).catch(() => setProfile(null));
+      }
       setLoading(false);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
       setUser(session?.user ?? null);
       if (session?.user) {
-        loadProfile(session.user.id);
+        await loadProfile(session.user.id).catch(() => setProfile(null));
       } else {
         setProfile(null);
       }

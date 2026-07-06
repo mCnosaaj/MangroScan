@@ -10,7 +10,8 @@ export function ReportsExportsPage() {
       .filter((s) => s.latitude != null && s.longitude != null)
       .map((s) => ({ id: s.id, label: s.name, description: s.environmentType, position: [s.latitude as number, s.longitude as number] }));
     const treePoints: GeoPoint[] = treeObservations.flatMap((t) => {
-      const position = parseLatLng(t.location);
+      const position: [number, number] | null =
+        t.latitude != null && t.longitude != null ? [t.latitude, t.longitude] : parseLatLng(t.location);
       return position ? [{ id: t.id, label: t.treeCode, description: t.finalSpecies, position }] : [];
     });
     return [...sitePoints, ...treePoints];
@@ -24,7 +25,14 @@ export function ReportsExportsPage() {
 
   const exportFormat = (format: string) => {
     if (format === "CSV") {
-      downloadCsv("mangroscan-tree-observations.csv", ["tree_code", "species", "latitude", "longitude"], treeObservations.map((t) => [t.treeCode, t.finalSpecies, ...t.location.split(", ").map(String)]));
+      downloadCsv(
+        "mangroscan-tree-observations.csv",
+        ["tree_code", "species", "latitude", "longitude"],
+        treeObservations.map((tree) => {
+          const position = tree.latitude != null && tree.longitude != null ? [tree.latitude, tree.longitude] : parseLatLng(tree.location);
+          return [tree.treeCode, tree.finalSpecies, position?.[0] ?? "", position?.[1] ?? ""];
+        }),
+      );
       showToast("CSV exported.");
     } else if (format === "GeoJSON" || format === "Map layers") {
       downloadGeoJson(format === "Map layers" ? "mangroscan-map-layers.geojson" : "mangroscan-tree-observations.geojson", toFeatureCollection(buildGeoPoints()));

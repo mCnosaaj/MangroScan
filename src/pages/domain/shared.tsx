@@ -96,7 +96,10 @@ export const pct = (value: number) => `${value.toFixed(1)}%`;
 export function Toolbar({ query, setQuery, placeholder, children }: { query: string; setQuery: (value: string) => void; placeholder: string; children?: ReactNode }) {
   return <section className="panel toolbar"><div className="toolbar__search"><Search size={17} /><input aria-label={placeholder} placeholder={placeholder} value={query} onChange={(e) => setQuery(e.target.value)} /></div>{children}</section>;
 }
-export function Progress({ value }: { value: number }) { return <span className="table-progress"><span className="progress"><span style={{ width: `${value}%` }} /></span>{value}%</span>; }
+export function Progress({ value }: { value: number }) {
+  const safeValue = Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0;
+  return <span className="table-progress"><span className="progress"><span style={{ width: `${safeValue}%` }} /></span>{safeValue}%</span>;
+}
 export function Empty({ show }: { show: boolean }) { return show ? <div className="empty-state">No records match this view.</div> : null; }
 
 export const MISSION_SORTS = { date: "Planned date", status: "Status", site: "Survey site" } as const;

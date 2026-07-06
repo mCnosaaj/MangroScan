@@ -2272,6 +2272,9 @@ tbody tr:last-child td {
 .job-card dl>div,.hardware-card dl>div,.validation-session-grid dl>div { background: var(--surface-raised); border-radius: 5px; padding: 9px; }
 .job-card dt,.hardware-card dt,.validation-session-grid dt { color: var(--text-muted); font-size: 8px; text-transform: uppercase; }
 .job-card dd,.hardware-card dd,.validation-session-grid dd { font-size: 10px; font-weight: 700; margin: 4px 0 0; }
+.candidate-list { display: flex; flex-wrap: wrap; gap: 7px; }
+.candidate-list span { background: var(--surface-raised); border: 1px solid var(--border); border-radius: 999px; color: var(--text-muted); font-size: 10px; padding: 6px 9px; }
+.candidate-list em { color: var(--text); font-style: italic; }
 .error-message { align-items: center; background: var(--red-soft); color: var(--red); display: flex; font-size: 10px; gap: 7px; padding: 10px; }
 
 .auth-loading,
@@ -2336,7 +2339,7 @@ tbody tr:last-child td {
 .status-badge--in-progress,.status-badge--flying,.status-badge--running,.status-badge--active,.status-badge--approved,.status-badge--acceptable,.status-badge--uploaded,.status-badge--current,.status-badge--matched { background: var(--primary-soft); color: var(--green); }
 .status-badge--planned,.status-badge--queued,.status-badge--pending,.status-badge--in-review,.status-badge--available { background: var(--cyan-soft); color: var(--cyan); }
 .status-badge--postponed,.status-badge--rescheduled,.status-badge--needs-validation,.status-badge--needs-recapture,.status-badge--maintenance,.status-badge--overdue { background: var(--gold-soft); color: var(--gold); }
-.status-badge--failed,.status-badge--cancelled,.status-badge--rejected,.status-badge--false-positive,.status-badge--false-negative { background: var(--red-soft); color: var(--red); }
+.status-badge--failed,.status-badge--cancelled,.status-badge--rejected,.status-badge--false-positive,.status-badge--false-negative,.status-badge--disabled,.status-badge--suspended { background: var(--red-soft); color: var(--red); }
 
 @media(max-width:1250px){.stats-grid--dashboard{grid-template-columns:repeat(3,1fr)}.export-formats{grid-template-columns:repeat(3,1fr)}.species-summary{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:1000px){.dashboard-grid,.dashboard-grid--lower,.map-layout,.module-split{grid-template-columns:1fr}.hardware-grid,.metric-grid{grid-template-columns:repeat(2,1fr)}.status-summary{grid-template-columns:repeat(4,1fr)}}
@@ -2368,6 +2371,7 @@ body { font-size: 14px; letter-spacing: -.005em; line-height: 1.55; }
 .status-badge--rescheduled,.status-badge--corrected { background: var(--purple-soft); border-color: color-mix(in srgb,var(--purple) 20%,transparent); color: var(--purple); }
 .status-badge--completed,.status-badge--acceptable,.status-badge--validated,.status-badge--matched,.status-badge--approved { background: var(--primary-soft); border-color: color-mix(in srgb,var(--green) 18%,transparent); color: var(--green); }
 .status-badge--cancelled,.status-badge--pending,.status-badge--queued,.status-badge--unvalidated { background: var(--surface-muted); border-color: var(--border); color: var(--text-muted); }
+.status-badge--disabled,.status-badge--suspended { background: var(--red-soft); border-color: color-mix(in srgb,var(--red) 20%,transparent); color: var(--red); }
 .modal-backdrop { backdrop-filter: blur(5px); background: rgba(4,23,17,.64); }
 .modal { border: 0; border-radius: var(--radius-lg); box-shadow: 0 30px 90px rgba(0,0,0,.26); }
 .modal--lg { width: min(900px,100%); }

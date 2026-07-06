@@ -318,6 +318,7 @@ create table if not exists public.processing_jobs (
   parameters text not null default '',
   target_tree_code text,
   provider text,
+  candidate_summary jsonb not null default '[]'::jsonb,
   created_by uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now()
 );
@@ -340,6 +341,8 @@ create table if not exists public.tree_observations (
   flight_code text not null default '',
   source_image text not null default '',
   location text not null default '',
+  latitude numeric,
+  longitude numeric,
   crown_polygon boolean not null default false,
   bounding_box text not null default '',
   detection_confidence numeric not null default 0,
@@ -379,6 +382,8 @@ create table if not exists public.captured_assets (
   size_bytes bigint,
   upload_status text not null default 'uploading',
   location text not null default '',
+  latitude numeric,
+  longitude numeric,
   altitude numeric,
   resolution text,
   quality_status text not null default 'pending',

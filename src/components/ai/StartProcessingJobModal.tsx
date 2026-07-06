@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useApp } from "../../context/AppContext";
-import { isAiConfigured, type PlantOrgan } from "../../services/aiService";
+import { isAiConfigured, PLANT_ORGANS, validatePlantImage, type PlantOrgan } from "../../services/aiService";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
 
@@ -9,25 +9,30 @@ interface StartProcessingJobModalProps {
   onClose: () => void;
 }
 
-const ORGANS: PlantOrgan[] = ["leaf", "flower", "fruit", "bark", "habit", "other"];
-
 export function StartProcessingJobModal({ open, onClose }: StartProcessingJobModalProps) {
   const { missions, treeObservations, startProcessingJob } = useApp();
   const [missionCode, setMissionCode] = useState("");
   const [targetTreeCode, setTargetTreeCode] = useState("");
   const [organ, setOrgan] = useState<PlantOrgan>("leaf");
   const [image, setImage] = useState<File | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const close = () => {
     setMissionCode("");
     setTargetTreeCode("");
     setImage(null);
+    setError(null);
     onClose();
   };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!missionCode || !targetTreeCode || !image) return;
+    const validationError = validatePlantImage(image, organ);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
     startProcessingJob({ missionCode, targetTreeCode, image, organ });
     close();
   };
@@ -44,6 +49,7 @@ export function StartProcessingJobModal({ open, onClose }: StartProcessingJobMod
           Supabase is not configured. Deploy the plantnet-classify Edge Function before starting a job.
         </p>
       )}
+      {error && <p className="auth-error">{error}</p>}
       <form className="form-grid" onSubmit={submit}>
         <label className="field field--wide">
           <span>Mission <b>*</b></span>
@@ -74,8 +80,16 @@ export function StartProcessingJobModal({ open, onClose }: StartProcessingJobMod
         </label>
         <label className="field">
           <span>Photographed organ</span>
-          <select aria-label="Photographed organ" value={organ} onChange={(e) => setOrgan(e.target.value as PlantOrgan)}>
-            {ORGANS.map((organOption) => (
+          <select
+            aria-label="Photographed organ"
+            value={organ}
+            onChange={(e) => {
+              const nextOrgan = e.target.value as PlantOrgan;
+              setOrgan(nextOrgan);
+              setError(image ? validatePlantImage(image, nextOrgan) : null);
+            }}
+          >
+            {PLANT_ORGANS.map((organOption) => (
               <option key={organOption} value={organOption}>
                 {organOption[0].toUpperCase() + organOption.slice(1)}
               </option>
@@ -89,8 +103,13 @@ export function StartProcessingJobModal({ open, onClose }: StartProcessingJobMod
             aria-label="Plant photo"
             required
             type="file"
-            onChange={(e) => setImage(e.target.files?.[0] ?? null)}
+            onChange={(e) => {
+              const nextImage = e.target.files?.[0] ?? null;
+              setImage(nextImage);
+              setError(nextImage ? validatePlantImage(nextImage, organ) : null);
+            }}
           />
+          <small className="field__helper">JPEG, PNG, or another browser-supported image up to 10 MB.</small>
         </label>
         <div className="modal-actions field--wide">
           <Button type="button" variant="ghost" onClick={close}>

@@ -2,6 +2,7 @@ import { auditService } from "./auditService";
 import { supabase } from "./supabaseClient";
 import type { Actor } from "./crudService";
 import type { TreeObservation } from "../types";
+import { formatLatLng, parseLatLng } from "../utils/geo";
 
 interface TreeObservationRow {
   id: string;
@@ -10,6 +11,8 @@ interface TreeObservationRow {
   flight_code: string;
   source_image: string;
   location: string;
+  latitude: number | null;
+  longitude: number | null;
   crown_polygon: boolean;
   bounding_box: string;
   detection_confidence: number;
@@ -23,16 +26,21 @@ interface TreeObservationRow {
 }
 
 const COLUMNS =
-  "id, tree_code, mission_code, flight_code, source_image, location, crown_polygon, bounding_box, detection_confidence, final_species, common_name, final_height, estimated_age, age_range, validation_status, classification_confidence";
+  "id, tree_code, mission_code, flight_code, source_image, location, latitude, longitude, crown_polygon, bounding_box, detection_confidence, final_species, common_name, final_height, estimated_age, age_range, validation_status, classification_confidence";
 
 function toTreeObservation(row: TreeObservationRow): TreeObservation {
+  const parsedLocation = parseLatLng(row.location);
+  const latitude = row.latitude ?? parsedLocation?.[0];
+  const longitude = row.longitude ?? parsedLocation?.[1];
   return {
     id: row.id,
     treeCode: row.tree_code,
     missionCode: row.mission_code,
     flightCode: row.flight_code,
     sourceImage: row.source_image,
-    location: row.location,
+    location: row.location || formatLatLng(latitude, longitude),
+    latitude,
+    longitude,
     crownPolygon: row.crown_polygon,
     boundingBox: row.bounding_box,
     detectionConfidence: row.detection_confidence,

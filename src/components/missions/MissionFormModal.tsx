@@ -4,6 +4,7 @@ import { useApp } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
 import { profilesService, type ProfileDirectoryEntry } from "../../services/profilesService";
 import type { Mission, MissionStatus } from "../../types";
+import { nowIso } from "../../utils/date";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
 
@@ -17,7 +18,7 @@ export function MissionFormModal() {
     profilesService.listDirectory().then(setPeople).catch(() => setPeople([]));
   }, [isMissionModalOpen]);
   const close=()=>{setStep(0);closeMissionModal()};
-  const submit=(event:FormEvent)=>{event.preventDefault(); const site=surveySites.find(s=>s.id===form.siteId); if(!site)return; const code=form.code || `MSN-${new Date().getFullYear()}-${Date.now().toString().slice(-3)}`; const mission:Mission={id:`mission-${Date.now()}`,code,title:form.title,siteId:form.siteId,siteName:site.name,objective:form.objective,plannedStart:form.plannedStart,plannedEnd:form.plannedEnd,status:form.status,coverageTarget:Number(form.coverageTarget),coverageCompleted:0,team:[form.pilot,form.validator].filter(Boolean),droneId:form.droneId,sensorIds:form.sensorIds,approvedBy:form.approvedBy,notes:[`Priority: ${form.priority}`,form.weatherRisk&&`Weather risk: ${form.weatherRisk}`,form.scheduleReason&&`Schedule reason: ${form.scheduleReason}`,form.notes].filter(Boolean).join(" · "),history:[{id:`history-${Date.now()}`,status:form.status,changedAt:new Date().toLocaleString(),changedBy:profile?.name || "Unknown user",reason:form.scheduleReason||undefined}]}; addMission(mission);setForm(blank);setStep(0)};
+  const submit=(event:FormEvent)=>{event.preventDefault(); const site=surveySites.find(s=>s.id===form.siteId); if(!site)return; const code=form.code || `MSN-${new Date().getFullYear()}-${Date.now().toString().slice(-3)}`; const mission:Mission={id:`mission-${Date.now()}`,code,title:form.title,siteId:form.siteId,siteName:site.name,objective:form.objective,plannedStart:form.plannedStart,plannedEnd:form.plannedEnd,status:form.status,coverageTarget:Number(form.coverageTarget),coverageCompleted:0,team:[form.pilot,form.validator].filter(Boolean),droneId:form.droneId,sensorIds:form.sensorIds,approvedBy:form.approvedBy,notes:[`Priority: ${form.priority}`,form.weatherRisk&&`Weather risk: ${form.weatherRisk}`,form.scheduleReason&&`Schedule reason: ${form.scheduleReason}`,form.notes].filter(Boolean).join(" - "),history:[{id:`history-${Date.now()}`,status:form.status,changedAt:nowIso(),changedBy:profile?.name || "Unknown user",reason:form.scheduleReason||undefined}]}; addMission(mission);setForm(blank);setStep(0)};
   const set=(key:keyof typeof form,value:string)=>setForm({...form,[key]:value});
   return <Modal open={isMissionModalOpen} onClose={close} title="Create Mission" description="Build a traceable survey plan across four focused steps." size="lg"><form className="mission-wizard" onSubmit={submit}>
     <div className="wizard-steps">{steps.map(({label,icon:Icon},i)=><button type="button" key={label} className={`${i===step?"active":""} ${i<step?"complete":""}`} onClick={()=>setStep(i)}><span>{i<step?<Check size={15}/>:<Icon size={15}/>}</span><small>Step {i+1}</small><strong>{label}</strong></button>)}</div>

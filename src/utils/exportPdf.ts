@@ -1,4 +1,5 @@
 import type { Mission } from "../types";
+import { formatDateTime, nowIso } from "./date";
 
 interface SpeciesStat {
   scientificName: string;
@@ -31,7 +32,7 @@ async function buildMissionSummaryPdf(
   doc.setFontSize(16);
   doc.text("MangroScan Monitoring Summary", 14, 18);
   doc.setFontSize(9);
-  doc.text(`Generated ${new Date().toLocaleString()}`, 14, 24);
+  doc.text(`Generated ${formatDateTime(nowIso())}`, 14, 24);
 
   autoTable(doc, {
     startY: 30,

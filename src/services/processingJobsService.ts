@@ -1,7 +1,7 @@
 import { auditService } from "./auditService";
 import { supabase } from "./supabaseClient";
 import type { Actor } from "./crudService";
-import type { ProcessingJob, ProcessingStatus } from "../types";
+import type { ProcessingCandidate, ProcessingJob, ProcessingStatus } from "../types";
 
 interface ProcessingJobRow {
   id: string;
@@ -19,10 +19,11 @@ interface ProcessingJobRow {
   parameters: string;
   target_tree_code: string | null;
   provider: string | null;
+  candidate_summary: ProcessingCandidate[] | null;
 }
 
 const COLUMNS =
-  "id, mission_code, job_type, status, run_type, model_version, progress, input_summary, output_summary, started_at, completed_at, error_message, parameters, target_tree_code, provider";
+  "id, mission_code, job_type, status, run_type, model_version, progress, input_summary, output_summary, started_at, completed_at, error_message, parameters, target_tree_code, provider, candidate_summary";
 
 type ProcessingJobPatch = Partial<Omit<ProcessingJob, "errorMessage">> & {
   errorMessage?: string | null;
@@ -45,6 +46,7 @@ function toProcessingJob(row: ProcessingJobRow): ProcessingJob {
     parameters: row.parameters,
     targetTreeCode: row.target_tree_code ?? undefined,
     provider: row.provider ?? undefined,
+    candidateSummary: Array.isArray(row.candidate_summary) ? row.candidate_summary : [],
   };
 }
 
@@ -65,6 +67,7 @@ function toRow(job: ProcessingJob, actor?: Actor): Record<string, unknown> {
     parameters: job.parameters,
     target_tree_code: job.targetTreeCode ?? null,
     provider: job.provider ?? null,
+    candidate_summary: job.candidateSummary ?? [],
     ...(actor ? { created_by: actor.id ?? null } : {}),
   };
 }
@@ -93,6 +96,7 @@ export const processingJobsService = {
     if (patch.completedAt != null) row.completed_at = patch.completedAt;
     if (patch.errorMessage !== undefined) row.error_message = patch.errorMessage ?? null;
     if (patch.provider !== undefined) row.provider = patch.provider ?? null;
+    if (patch.candidateSummary !== undefined) row.candidate_summary = patch.candidateSummary ?? [];
 
     const { error } = await supabase.from("processing_jobs").update(row).eq("id", id);
     if (error) throw error;

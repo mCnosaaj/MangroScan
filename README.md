@@ -48,6 +48,7 @@ supabase/schema-v2.sql
 supabase/drone-telemetry.sql
 supabase/security-hardening.sql
 supabase/ai-results-persistence.sql
+supabase/migrations/20260706000100_capstone_hardening.sql
 supabase/seed.sql
 supabase/seed-v2.sql
 ```
@@ -97,10 +98,12 @@ npm run build
 
 `npm run test` is a Playwright smoke test for the current auth-gated app. It
 checks protected-route redirect, the admin-managed signup flow, mobile auth
-layout overflow, and browser console errors.
+layout overflow, browser console errors, and capstone hardening markers.
 
 ## Notes For Reviewers
 
 Dashboard numbers are derived from Supabase records. Demo tree observations and
 AI jobs come from `supabase/seed-v2.sql`, so a fresh project has visible data
 without hardcoded dashboard fiction.
+
+For defense walkthroughs, see `docs/capstone/defense-evidence.md`.

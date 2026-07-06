@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "npm run typecheck && vite build",
     "lint": "eslint .",
-    "test": "npm run build && node scripts/verify-app.mjs",
+    "test": "npm run build && node scripts/verify-app.mjs && node scripts/verify-capstone-hardening.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
     "preview": "vite preview"
   },

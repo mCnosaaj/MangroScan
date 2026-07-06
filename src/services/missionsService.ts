@@ -1,6 +1,7 @@
 import { auditService } from "./auditService";
 import { supabase } from "./supabaseClient";
 import type { Mission, MissionHistory, MissionStatus } from "../types";
+import { nowIso } from "../utils/date";
 
 interface MissionRow {
   id: string;
@@ -177,7 +178,7 @@ export const missionsService = {
     const { error: historyError } = await supabase.from("mission_history").insert({
       mission_id: id,
       status,
-      changed_at: new Date().toLocaleString(),
+      changed_at: nowIso(),
       changed_by: changedBy,
       reason: reason || null,
       new_planned_date: newDate ?? null,

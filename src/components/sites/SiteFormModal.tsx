@@ -106,11 +106,11 @@ export function SiteFormModal({ open, onClose }: SiteFormModalProps) {
         </label>
         <label className="field">
           <span>Latitude</span>
-          <input step="any" type="number" value={form.latitude} onChange={(e) => set("latitude", e.target.value)} />
+          <input max="90" min="-90" step="any" type="number" value={form.latitude} onChange={(e) => set("latitude", e.target.value)} />
         </label>
         <label className="field">
           <span>Longitude</span>
-          <input step="any" type="number" value={form.longitude} onChange={(e) => set("longitude", e.target.value)} />
+          <input max="180" min="-180" step="any" type="number" value={form.longitude} onChange={(e) => set("longitude", e.target.value)} />
         </label>
         <label className="field">
           <span>Access permission</span>

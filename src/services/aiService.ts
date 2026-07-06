@@ -1,6 +1,8 @@
 import { isSupabaseConfigured, supabase, supabaseConfigError } from "./supabaseClient";
 
 export type PlantOrgan = "leaf" | "flower" | "fruit" | "bark" | "habit" | "other";
+export const PLANT_ORGANS: PlantOrgan[] = ["leaf", "flower", "fruit", "bark", "habit", "other"];
+export const MAX_PLANT_IMAGE_BYTES = 10 * 1024 * 1024;
 
 export interface ClassificationCandidate {
   scientificName: string;
@@ -19,6 +21,15 @@ export function isAiConfigured(): boolean {
   return isSupabaseConfigured;
 }
 
+export function validatePlantImage(image: File | Blob, organ: PlantOrgan): string | null {
+  if (!PLANT_ORGANS.includes(organ)) return "Select a supported photographed organ.";
+  if (image.size > MAX_PLANT_IMAGE_BYTES) return "Plant photo must be 10 MB or smaller.";
+  if (image instanceof File && image.type && !image.type.startsWith("image/")) {
+    return "Plant photo must be an image file.";
+  }
+  return null;
+}
+
 export async function classifySpeciesImage(
   image: File | Blob,
   options: { organ?: PlantOrgan } = {},
@@ -26,6 +37,8 @@ export async function classifySpeciesImage(
   if (!isSupabaseConfigured) {
     throw new AiServiceError(supabaseConfigError ?? "Supabase is not configured.");
   }
+  const validationError = validatePlantImage(image, options.organ ?? "leaf");
+  if (validationError) throw new AiServiceError(validationError);
 
   const { data: { session } } = await supabase.auth.getSession();
   if (!session?.access_token) {

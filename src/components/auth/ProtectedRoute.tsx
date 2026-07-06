@@ -11,7 +11,7 @@ if (typeof window !== "undefined" && /type=(invite|recovery)/.test(window.locati
 }
 
 export function ProtectedRoute() {
-  const { user, loading } = useAuth();
+  const { user, profile, loading, signOut } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -23,6 +23,17 @@ export function ProtectedRoute() {
     );
   }
   if (!user) return <Navigate replace to="/login" />;
+  if (profile && profile.status !== "active") {
+    return (
+      <div className="auth-loading" role="alert">
+        <strong>Account is {profile.status}</strong>
+        <span>Ask a System Administrator to reactivate your MangroScan access.</span>
+        <button className="button button--primary button--md" type="button" onClick={() => void signOut()}>
+          Sign out
+        </button>
+      </div>
+    );
+  }
 
   const needsPassword = window.sessionStorage.getItem(SET_PASSWORD_PENDING_KEY) === "1";
   if (needsPassword && location.pathname !== "/set-password") {

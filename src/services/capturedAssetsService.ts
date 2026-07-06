@@ -2,6 +2,7 @@ import { auditService } from "./auditService";
 import { supabase } from "./supabaseClient";
 import type { Actor } from "./crudService";
 import type { CapturedAsset } from "../types";
+import { formatLatLng, parseLatLng } from "../utils/geo";
 
 export const CAPTURED_ASSETS_BUCKET = "captured-assets";
 
@@ -15,6 +16,8 @@ interface CapturedAssetRow {
   size_bytes: number | null;
   upload_status: CapturedAsset["uploadStatus"];
   location: string;
+  latitude: number | null;
+  longitude: number | null;
   altitude: number | null;
   resolution: string | null;
   quality_status: CapturedAsset["qualityStatus"];
@@ -22,7 +25,7 @@ interface CapturedAssetRow {
 }
 
 const COLUMNS =
-  "id, flight_code, entity, file_type, file_name, storage_path, size_bytes, upload_status, location, altitude, resolution, quality_status, created_by";
+  "id, flight_code, entity, file_type, file_name, storage_path, size_bytes, upload_status, location, latitude, longitude, altitude, resolution, quality_status, created_by";
 
 function formatBytes(bytes: number | null): string {
   if (!bytes) return "—";
@@ -37,6 +40,9 @@ function formatBytes(bytes: number | null): string {
 }
 
 function toEntity(row: CapturedAssetRow): CapturedAsset {
+  const parsedLocation = parseLatLng(row.location);
+  const latitude = row.latitude ?? parsedLocation?.[0];
+  const longitude = row.longitude ?? parsedLocation?.[1];
   return {
     id: row.id,
     flightCode: row.flight_code,
@@ -46,12 +52,18 @@ function toEntity(row: CapturedAssetRow): CapturedAsset {
     storagePath: row.storage_path ?? undefined,
     size: formatBytes(row.size_bytes),
     uploadStatus: row.upload_status,
-    location: row.location,
+    location: row.location || formatLatLng(latitude, longitude),
+    latitude,
+    longitude,
     altitude: row.altitude ?? undefined,
     resolution: row.resolution ?? undefined,
     qualityStatus: row.quality_status,
     createdBy: row.created_by ?? undefined,
   };
+}
+
+function sanitizeFileName(fileName: string): string {
+  return fileName.replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "") || "dataset";
 }
 
 export const capturedAssetsService = {
@@ -73,7 +85,8 @@ export const capturedAssetsService = {
     },
     actor: Actor,
   ): Promise<{ id: string; failed: boolean }> {
-    const path = `${input.entity}/${input.flightCode || "unassigned"}/${crypto.randomUUID()}-${input.file.name}`;
+    const parsedLocation = parseLatLng(input.location);
+    const path = `${input.entity}/${input.flightCode || "unassigned"}/${crypto.randomUUID()}-${sanitizeFileName(input.file.name)}`;
     const { data: inserted, error: insertError } = await supabase
       .from("captured_assets")
       .insert({
@@ -85,6 +98,8 @@ export const capturedAssetsService = {
         size_bytes: input.file.size,
         upload_status: "uploading",
         location: input.location,
+        latitude: parsedLocation?.[0] ?? null,
+        longitude: parsedLocation?.[1] ?? null,
         altitude: input.altitude ?? null,
         resolution: input.resolution ?? null,
         quality_status: "pending",

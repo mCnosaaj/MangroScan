@@ -1,7 +1,14 @@
 export function parseLatLng(value: string): [number, number] | null {
   const parts = value.split(",").map((part) => Number(part.trim()));
   if (parts.length !== 2 || parts.some((part) => Number.isNaN(part))) return null;
-  return [parts[0], parts[1]];
+  const [latitude, longitude] = parts;
+  if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
+  return [latitude, longitude];
+}
+
+export function formatLatLng(latitude?: number, longitude?: number): string {
+  if (latitude == null || longitude == null) return "";
+  return `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
 }
 
 export interface GeoPoint {

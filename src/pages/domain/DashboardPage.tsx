@@ -1,4 +1,5 @@
 import { AlertTriangle, Battery, CheckCircle2, Plus, XCircle, Button, PageHeader, StatCard, StatusBadge, MapPanel, useApp, useAuth, MissionStatus, parseLatLng, canManageSitesMissions, label } from "./shared";
+import { formatDate } from "../../utils/date";
 
 export function DashboardPage() {
   const { missions, openMissionModal, treeObservations, surveySites, reports, capturedAssets, processingJobs, drones, flightSessions } = useApp();
@@ -29,7 +30,7 @@ export function DashboardPage() {
     <section className="dashboard-grid">
       <div className="panel mission-timeline"><div className="panel__header"><div><span className="eyebrow">Mission timeline</span><h3>Operational status</h3></div></div><div className="status-summary">
         {(["planned","in_progress","postponed","rescheduled","completed","cancelled","failed"] as MissionStatus[]).map((status) => <div key={status}><StatusBadge status={status} /><strong>{statusCount(status)}</strong><small>{label(status)}</small></div>)}
-      </div><div className="timeline-list">{missions.slice(0,5).map((m) => <div className="timeline-item" key={m.id}><i className={`timeline-dot timeline-dot--${m.status}`} /><div><strong>{m.title}</strong><small>{m.code} · {m.siteName}</small></div><span>{new Date(m.plannedStart).toLocaleDateString()}</span><StatusBadge status={m.status} /></div>)}</div></div>
+      </div><div className="timeline-list">{missions.slice(0,5).map((m) => <div className="timeline-item" key={m.id}><i className={`timeline-dot timeline-dot--${m.status}`} /><div><strong>{m.title}</strong><small>{m.code} - {m.siteName}</small></div><span>{formatDate(m.plannedStart)}</span><StatusBadge status={m.status} /></div>)}</div></div>
       <MapPanel compact />
     </section>
     <section className="dashboard-grid dashboard-grid--lower">

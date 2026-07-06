@@ -1,8 +1,13 @@
+/// <reference path="../deno.d.ts" />
+
 const corsHeaders = {
   "access-control-allow-origin": "*",
   "access-control-allow-headers": "authorization, x-client-info, apikey, content-type",
   "access-control-allow-methods": "POST, OPTIONS",
 };
+
+const allowedOrgans = new Set(["leaf", "flower", "fruit", "bark", "habit", "other"]);
+const maxImageBytes = 10 * 1024 * 1024;
 
 interface PlantNetSpecies {
   scientificNameWithoutAuthor?: string;
@@ -50,8 +55,17 @@ Deno.serve(async (request) => {
   if (!(image instanceof Blob)) {
     return json({ error: "An image file is required." }, 400);
   }
+  if (image.size > maxImageBytes) {
+    return json({ error: "Image file must be 10 MB or smaller." }, 413);
+  }
+  if (image.type && !image.type.startsWith("image/")) {
+    return json({ error: "Uploaded file must be an image." }, 400);
+  }
 
   const organ = String(form.get("organs") ?? "leaf");
+  if (!allowedOrgans.has(organ)) {
+    return json({ error: "Photographed organ is not supported." }, 400);
+  }
   const outbound = new FormData();
   outbound.append("images", image);
   outbound.append("organs", organ);
@@ -69,12 +83,14 @@ Deno.serve(async (request) => {
   }
 
   const data = await response.json() as PlantNetResponse;
-  const candidates = (data.results ?? []).map((result) => ({
-    scientificName:
-      result.species?.scientificNameWithoutAuthor ?? result.species?.scientificName ?? "Unknown species",
-    commonName: result.species?.commonNames?.[0],
-    confidence: Math.round((result.score ?? 0) * 1000) / 10,
-  }));
+  const candidates = (data.results ?? [])
+    .slice(0, 5)
+    .map((result) => ({
+      scientificName:
+        result.species?.scientificNameWithoutAuthor ?? result.species?.scientificName ?? "Unknown species",
+      commonName: result.species?.commonNames?.[0],
+      confidence: Math.round((result.score ?? 0) * 1000) / 10,
+    }));
 
   return json({ provider: "plantnet", candidates });
 });
