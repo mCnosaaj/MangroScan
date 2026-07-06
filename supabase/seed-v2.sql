@@ -69,3 +69,22 @@ values
   ('Sonneratia alba','Mangrove apple','Pagatpat',71,'Fast-growing seaward species with pneumatophores.',true),
   ('Bruguiera gymnorhiza','Large-leafed orange mangrove','Pototan',53,'Back-mangrove species found in less frequently inundated plots.',true)
 on conflict (scientific_name) do nothing;
+
+insert into public.tree_observations
+  (id, tree_code, mission_code, flight_code, source_image, location, crown_polygon, bounding_box, detection_confidence, final_species, common_name, final_height, estimated_age, age_range, validation_status, classification_confidence)
+values
+  ('tree-demo-001','TREE-NBB-0001','MSN-2026-009','FLT-2026-038','okiot_sortie_01_rgb.zip','9.59691, 123.11821',true,'x:421 y:188 w:74 h:69',93.4,'Rhizophora apiculata','Tall-stilt mangrove',11.8,19,'17-21 years','matched',91.2),
+  ('tree-demo-002','TREE-NBB-0002','MSN-2026-009','FLT-2026-038','okiot_sortie_01_rgb.zip','9.59695, 123.11825',true,'x:508 y:210 w:69 h:64',88.9,'Avicennia marina','Grey mangrove',8.6,18,'16-20 years','unvalidated',78.4),
+  ('tree-demo-003','TREE-NBB-0003','MSN-2026-009','FLT-2026-038','okiot_sortie_01_rgb.zip','9.59702, 123.11832',true,'x:613 y:244 w:83 h:77',95.1,'Sonneratia alba','Mangrove apple',13.4,19,'18-21 years','matched',89.8),
+  ('tree-demo-004','TREE-NBB-0004','MSN-2026-009','FLT-2026-038','okiot_sortie_01_rgb.zip','9.59708, 123.11837',false,'x:704 y:309 w:58 h:54',72.6,'Bruguiera gymnorhiza','Large-leafed orange mangrove',7.9,15,'13-17 years','needs_validation',66.7),
+  ('tree-demo-005','TREE-DAU-0001','MSN-2026-007','FLT-2026-032','dauin_post_storm_rgb.zip','9.18410, 123.27100',true,'x:322 y:176 w:66 h:61',82.3,'Avicennia marina','Grey mangrove',6.4,13,'11-15 years','corrected',74.1),
+  ('tree-demo-006','TREE-DAU-0002','MSN-2026-007','FLT-2026-032','dauin_post_storm_rgb.zip','9.18417, 123.27109',false,'x:379 y:226 w:52 h:49',69.5,'Rhizophora apiculata','Tall-stilt mangrove',5.8,9,'8-11 years','false_positive',61.9)
+on conflict (tree_code) do nothing;
+
+insert into public.processing_jobs
+  (id, mission_code, job_type, status, run_type, model_version, progress, input_summary, output_summary, started_at, completed_at, parameters, target_tree_code, provider)
+values
+  ('job-demo-001','MSN-2026-009','Species classification','completed','species_classification','plantnet-interim',100,'Target tree TREE-NBB-0001 · organ: leaf','Rhizophora apiculata - 91.2% (Pl@ntNet interim classifier)','2026-06-20 12:31','2026-06-20 12:33','organ=leaf','TREE-NBB-0001','plantnet'),
+  ('job-demo-002','MSN-2026-009','Species classification','completed','species_classification','plantnet-interim',100,'Target tree TREE-NBB-0004 · organ: leaf','Bruguiera gymnorhiza - 66.7% (Pl@ntNet interim classifier)','2026-06-20 12:42','2026-06-20 12:44','organ=leaf','TREE-NBB-0004','plantnet'),
+  ('job-demo-003','MSN-2026-007','Species classification','failed','species_classification','plantnet-interim',40,'Target tree TREE-DAU-0002 · organ: leaf','Awaiting retry','2026-06-12 09:12',null,'organ=leaf','TREE-DAU-0002','plantnet')
+on conflict (id) do nothing;

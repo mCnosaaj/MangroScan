@@ -72,4 +72,33 @@ export const profilesService = {
     const { error } = await supabase.from("profiles").update({ status }).eq("id", id);
     if (error) throw error;
   },
+
+  async inviteUser(input: { email: string; name: string; organization: string; role: string }): Promise<{ warning?: string }> {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (!session?.access_token) throw new Error("Sign in again before inviting users.");
+
+    const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? "").trim().replace(/\/$/, "");
+    const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? "").trim();
+
+    let response: Response;
+    try {
+      response = await fetch(`${supabaseUrl}/functions/v1/invite-user`, {
+        method: "POST",
+        headers: {
+          apikey: anonKey,
+          authorization: `Bearer ${session.access_token}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(input),
+      });
+    } catch {
+      throw new Error("Could not reach the invite function. Is it deployed?");
+    }
+
+    const data = await response.json().catch(() => null) as { error?: string; warning?: string } | null;
+    if (!response.ok) {
+      throw new Error(data?.error ?? `Invite request failed (HTTP ${response.status}).`);
+    }
+    return { warning: data?.warning };
+  },
 };

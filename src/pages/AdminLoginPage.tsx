@@ -1,6 +1,7 @@
 import { ShieldCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
+import { PasswordField } from "../components/auth/PasswordField";
 import { Button } from "../components/common/Button";
 import { useAuth } from "../context/AuthContext";
 import { profilesService } from "../services/profilesService";
@@ -59,16 +60,7 @@ export function AdminLoginPage() {
               onChange={(e) => setEmail(e.target.value)}
             />
           </label>
-          <label className="field">
-            <span>Password</span>
-            <input
-              autoComplete="current-password"
-              required
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
+          <PasswordField value={password} onChange={setPassword} />
           <Button disabled={submitting} icon={<ShieldCheck size={16} />} type="submit">
             {submitting ? "Verifying..." : "Sign in as administrator"}
           </Button>

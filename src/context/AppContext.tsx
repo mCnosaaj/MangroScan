@@ -43,6 +43,7 @@ interface StartProcessingJobInput { missionCode: string; targetTreeCode: string;
 interface StartUploadInput { file: File; flightCode: string; entity: CapturedAsset["entity"]; fileType: string; location: string; altitude?: number; resolution?: string; }
 
 interface AppContextValue {
+  dataLoading: boolean;
   missions: Mission[]; drones: Drone[]; droneTelemetry: DroneTelemetry[]; notifications: Notification[]; settings: DashboardSettings;
   processingJobs: ProcessingJob[]; treeObservations: TreeObservation[];
   surveySites: SurveySite[]; sensors: Sensor[]; batteryPacks: BatteryPack[];
@@ -97,6 +98,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [speciesReferences, setSpeciesReferences] = useState<SpeciesReference[]>([]);
   const [growthModels, setGrowthModels] = useState<GrowthModel[]>([]);
   const [capturedAssets, setCapturedAssets] = useState<CapturedAsset[]>([]);
+  const [dataLoading, setDataLoading] = useState(false);
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const [isMissionModalOpen, setMissionModalOpen] = useState(false);
@@ -109,12 +111,6 @@ export function AppProvider({ children }: PropsWithChildren) {
 
   useEffect(() => { document.documentElement.dataset.theme = settings.theme; document.documentElement.dataset.compact = String(settings.compactMode); }, [settings]);
   useEffect(() => { if (!toast) return; const timeout = window.setTimeout(() => setToast(null), 3500); return () => window.clearTimeout(timeout); }, [toast]);
-
-  useEffect(() => {
-    if (!user) { setMissions([]); return; }
-    missionsService.list().then(setMissions).catch(() => flash("Could not load missions from Supabase.", "error"));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
 
   useEffect(() => {
     if (!user) { setSettings(defaultSettings); return; }
@@ -133,22 +129,42 @@ export function AppProvider({ children }: PropsWithChildren) {
       setSurveySites([]); setDrones([]); setSensors([]); setBatteryPacks([]);
       setFlightSessions([]); setChecklists([]); setValidationSessions([]);
       setReports([]); setSpeciesReferences([]); setGrowthModels([]); setCapturedAssets([]);
-      setProcessingJobs([]); setTreeObservations([]);
+      setProcessingJobs([]); setTreeObservations([]); setMissions([]); setDataLoading(false);
       return;
     }
-    surveySitesService.list().then(setSurveySites).catch(() => flash("Could not load survey sites.", "error"));
-    dronesService.list().then(setDrones).catch(() => flash("Could not load drones.", "error"));
-    sensorsService.list().then(setSensors).catch(() => flash("Could not load sensors.", "error"));
-    batteryPacksService.list().then(setBatteryPacks).catch(() => flash("Could not load battery packs.", "error"));
-    flightSessionsService.list().then(setFlightSessions).catch(() => flash("Could not load flight sessions.", "error"));
-    flightSessionsService.listChecklists().then(setChecklists).catch(() => flash("Could not load checklists.", "error"));
-    validationSessionsService.list().then(setValidationSessions).catch(() => flash("Could not load validation sessions.", "error"));
-    reportsService.list().then(setReports).catch(() => flash("Could not load reports.", "error"));
-    speciesReferencesService.list().then(setSpeciesReferences).catch(() => flash("Could not load species references.", "error"));
-    growthModelsService.list().then(setGrowthModels).catch(() => flash("Could not load growth models.", "error"));
-    capturedAssetsService.list().then(setCapturedAssets).catch(() => flash("Could not load captured assets.", "error"));
-    processingJobsService.list().then(setProcessingJobs).catch(() => flash("Could not load processing jobs.", "error"));
-    treeObservationsService.list().then(setTreeObservations).catch(() => flash("Could not load tree observations.", "error"));
+    let cancelled = false;
+    const load = <T,>(request: Promise<T>, apply: (value: T) => void, message: string) =>
+      request
+        .then((value) => {
+          if (!cancelled) apply(value);
+        })
+        .catch(() => {
+          if (!cancelled) flash(message, "error");
+        });
+
+    setDataLoading(true);
+    Promise.allSettled([
+      load(missionsService.list(), setMissions, "Could not load missions from Supabase."),
+      load(surveySitesService.list(), setSurveySites, "Could not load survey sites."),
+      load(dronesService.list(), setDrones, "Could not load drones."),
+      load(sensorsService.list(), setSensors, "Could not load sensors."),
+      load(batteryPacksService.list(), setBatteryPacks, "Could not load battery packs."),
+      load(flightSessionsService.list(), setFlightSessions, "Could not load flight sessions."),
+      load(flightSessionsService.listChecklists(), setChecklists, "Could not load checklists."),
+      load(validationSessionsService.list(), setValidationSessions, "Could not load validation sessions."),
+      load(reportsService.list(), setReports, "Could not load reports."),
+      load(speciesReferencesService.list(), setSpeciesReferences, "Could not load species references."),
+      load(growthModelsService.list(), setGrowthModels, "Could not load growth models."),
+      load(capturedAssetsService.list(), setCapturedAssets, "Could not load captured assets."),
+      load(processingJobsService.list(), setProcessingJobs, "Could not load processing jobs."),
+      load(treeObservationsService.list(), setTreeObservations, "Could not load tree observations."),
+    ]).finally(() => {
+      if (!cancelled) setDataLoading(false);
+    });
+
+    return () => {
+      cancelled = true;
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
@@ -251,7 +267,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   };
 
   const value = useMemo<AppContextValue>(() => ({
-    missions, drones, droneTelemetry, notifications, settings, processingJobs, treeObservations, toast, isMissionModalOpen,
+    dataLoading, missions, drones, droneTelemetry, notifications, settings, processingJobs, treeObservations, toast, isMissionModalOpen,
     surveySites, sensors, batteryPacks, flightSessions, checklists, validationSessions, reports,
     speciesReferences, growthModels, capturedAssets,
 
@@ -417,7 +433,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [
-    drones, droneTelemetry, isMissionModalOpen, missions, notifications, processingJobs, profile, settings, toast, treeObservations, user,
+    dataLoading, drones, droneTelemetry, isMissionModalOpen, missions, notifications, processingJobs, profile, settings, toast, treeObservations, user,
     surveySites, sensors, batteryPacks, flightSessions, checklists, validationSessions, reports, speciesReferences, growthModels, capturedAssets,
   ]);
 

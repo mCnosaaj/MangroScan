@@ -1,5 +1,3 @@
-import ExcelJS from "exceljs";
-
 export interface WorkbookSheet {
   name: string;
   columns: string[];
@@ -7,6 +5,7 @@ export interface WorkbookSheet {
 }
 
 export async function downloadWorkbook(filename: string, sheets: WorkbookSheet[]): Promise<void> {
+  const ExcelJS = await import("exceljs");
   const workbook = new ExcelJS.Workbook();
   for (const sheet of sheets) {
     const worksheet = workbook.addWorksheet(sheet.name);

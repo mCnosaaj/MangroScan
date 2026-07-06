@@ -41,7 +41,7 @@ export function StartProcessingJobModal({ open, onClose }: StartProcessingJobMod
     >
       {!isAiConfigured() && (
         <p className="auth-error">
-          VITE_PLANTNET_API_KEY is not set -- add it to .env.local before starting a job. See .env.example.
+          Supabase is not configured. Deploy the plantnet-classify Edge Function before starting a job.
         </p>
       )}
       <form className="form-grid" onSubmit={submit}>

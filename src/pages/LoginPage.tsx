@@ -1,8 +1,9 @@
 import { LogIn } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
+import { PasswordField } from "../components/auth/PasswordField";
 import { Button } from "../components/common/Button";
-import { useAuth } from "../context/AuthContext";
+import { isPublicSignupEnabled, useAuth } from "../context/AuthContext";
 
 export function LoginPage() {
   const { user, signIn } = useAuth();
@@ -46,23 +47,18 @@ export function LoginPage() {
               onChange={(e) => setEmail(e.target.value)}
             />
           </label>
-          <label className="field">
-            <span>Password</span>
-            <input
-              autoComplete="current-password"
-              required
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
+          <PasswordField value={password} onChange={setPassword} />
           <Button disabled={submitting} icon={<LogIn size={16} />} type="submit">
             {submitting ? "Signing in..." : "Sign in"}
           </Button>
         </form>
-        <p className="auth-card__footer">
-          Don't have an account? <Link to="/signup">Create one</Link>
-        </p>
+        {isPublicSignupEnabled ? (
+          <p className="auth-card__footer">
+            Don't have an account? <Link to="/signup">Create one</Link>
+          </p>
+        ) : (
+          <p className="auth-card__footer">Need access? Ask a System Administrator for an account.</p>
+        )}
         <p className="auth-card__footer auth-card__footer--muted">
           Administrator? <Link to="/admin/login">Sign in here</Link>
         </p>

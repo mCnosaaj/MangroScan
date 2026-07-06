@@ -1,5 +1,3 @@
-import { jsPDF } from "jspdf";
-import autoTable from "jspdf-autotable";
 import type { Mission } from "../types";
 
 interface SpeciesStat {
@@ -16,7 +14,19 @@ interface DocWithAutoTable {
 export function downloadMissionSummaryPdf(
   filename: string,
   data: { missions: Mission[]; speciesStats: SpeciesStat[] },
-): void {
+): Promise<void> {
+  return buildMissionSummaryPdf(filename, data);
+}
+
+async function buildMissionSummaryPdf(
+  filename: string,
+  data: { missions: Mission[]; speciesStats: SpeciesStat[] },
+): Promise<void> {
+  const [{ jsPDF }, autoTableModule] = await Promise.all([
+    import("jspdf"),
+    import("jspdf-autotable"),
+  ]);
+  const autoTable = autoTableModule.default;
   const doc = new jsPDF();
   doc.setFontSize(16);
   doc.text("MangroScan Monitoring Summary", 14, 18);

@@ -3,6 +3,7 @@ import { ProtectedRoute } from "../components/auth/ProtectedRoute";
 import { MainLayout } from "../layouts/MainLayout";
 import { AdminLoginPage } from "../pages/AdminLoginPage";
 import { LoginPage } from "../pages/LoginPage";
+import { SetPasswordPage } from "../pages/SetPasswordPage";
 import { SignupPage } from "../pages/SignupPage";
 import { AccuracyMetricsPage, AIProcessingPage, AuditLogsPage, CapturedDataPage, DashboardPage, FieldValidationPage, FlightSessionsPage, GeospatialMapPage, HardwarePage, HeightAgePage, MissionsPage, ReportsExportsPage, SettingsReferencesPage, SpeciesClassificationPage, SurveySitesPage, TreeObservationsPage, UsersRolesPage } from "../pages/DomainPages";
 import { NotFoundPage } from "../pages/NotFoundPage";
@@ -12,6 +13,7 @@ export function AppRoutes() { return <Routes>
   <Route path="/signup" element={<SignupPage />} />
   <Route path="/admin/login" element={<AdminLoginPage />} />
   <Route element={<ProtectedRoute />}>
+  <Route path="/set-password" element={<SetPasswordPage />} />
   <Route element={<MainLayout />}>
   <Route index element={<DashboardPage />} />
   <Route path="survey-sites" element={<SurveySitesPage />} />

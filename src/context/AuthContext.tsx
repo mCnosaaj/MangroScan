@@ -32,6 +32,8 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 const AUTH_CONNECTION_ERROR =
   "Could not connect to Supabase. Check VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, and your network connection.";
 
+export const isPublicSignupEnabled = import.meta.env.VITE_ENABLE_PUBLIC_SIGNUP === "true";
+
 function formatAuthError(message: string | null | undefined) {
   if (!message) return null;
   if (message.toLowerCase().includes("failed to fetch")) {
@@ -89,6 +91,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
   };
 
   const signUp = async (email: string, password: string, name: string): Promise<AuthResult> => {
+    if (!isPublicSignupEnabled) {
+      return { error: "Public registration is disabled. Ask a System Administrator to create or invite your account." };
+    }
+
     if (!isSupabaseConfigured) {
       return { error: supabaseConfigError ?? "Supabase is not configured." };
     }

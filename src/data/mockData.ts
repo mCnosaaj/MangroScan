@@ -1,88 +1,14 @@
-import type { AccuracyMetric, AuditLog, BatteryPack, BiomassRecord, CapturedAsset, Checklist, DashboardSettings, Drone, FleetHealth, FlightSession, HeightAgeEstimate, Mission, Notification, ProcessingJob, Report, Sensor, SpeciesData, SpeciesReference, SurveySite, TreeObservation, UserRecord, ValidationSession, WbsTask, WeatherData } from "../types";
+import type { DashboardSettings, Notification } from "../types";
 
-export const surveySites: SurveySite[] = [
-  { id: "site-01", code: "SIT-NBD-01", name: "North Bais Bay Mangrove Reserve", barangay: "Okiot", city: "Bais City", province: "Negros Oriental", areaHectares: 42.8, environmentType: "Estuarine mangrove", boundaryDefined: true, monitoringPlots: 8, accessNotes: "Coordinate boat access with the coastal resource office.", accessPermission: "LGU research permit active", status: "active", latitude: 9.59718, longitude: 123.11842 },
-  { id: "site-02", code: "SIT-DPL-02", name: "Dauin Coastal Monitoring Site", barangay: "Masaplod Norte", city: "Dauin", province: "Negros Oriental", areaHectares: 18.4, environmentType: "Fringing mangrove", boundaryDefined: true, monitoringPlots: 5, accessNotes: "Low tide access preferred; shallow mudflat on eastern edge.", accessPermission: "DENR endorsement recorded", status: "active", latitude: 9.1798, longitude: 123.2674 },
-  { id: "site-03", code: "SIT-MNJ-03", name: "Manjuyod Restoration Block", barangay: "Campuyo", city: "Manjuyod", province: "Negros Oriental", areaHectares: 27.6, environmentType: "Restoration plantation", boundaryDefined: false, monitoringPlots: 4, accessNotes: "Boundary confirmation pending with barangay environment officer.", accessPermission: "Provisional site access", status: "inactive", latitude: 9.7995, longitude: 123.1965 },
-];
-
-export const initialMissions: Mission[] = [
-  { id: "mission-01", code: "MSN-2026-014", title: "North Bais Quarterly Canopy Survey", siteId: "site-01", siteName: "North Bais Bay Mangrove Reserve", objective: "Detect trees, classify species, and estimate canopy height", plannedStart: "2026-07-02T06:30", plannedEnd: "2026-07-02T11:30", actualStart: "2026-07-02T06:42", status: "in_progress", coverageTarget: 16, coverageCompleted: 9.8, team: ["Dr. Mara Villanueva", "Paolo Reyes", "Ana Lim"], droneId: "DRN-M350-01", sensorIds: ["SNS-L2-01", "SNS-RGB-01"], approvedBy: "Engr. Rina Flores", notes: "Prioritize plots P-03 and P-04 after recent tidal disturbance.", history: [{ id: "mh-01", status: "planned", changedAt: "2026-06-18 09:20", changedBy: "Dr. Mara Villanueva" }, { id: "mh-02", status: "in_progress", changedAt: "2026-07-02 06:42", changedBy: "Paolo Reyes" }] },
-  { id: "mission-02", code: "MSN-2026-015", title: "Dauin Species Ground-Truth Flyover", siteId: "site-02", siteName: "Dauin Coastal Monitoring Site", objective: "Generate species distribution records for field validation", plannedStart: "2026-07-05T07:00", plannedEnd: "2026-07-05T10:00", status: "planned", coverageTarget: 12, coverageCompleted: 0, team: ["Leah Ramos", "Miguel Santos"], droneId: "DRN-M3E-02", sensorIds: ["SNS-RGB-02", "SNS-GPS-02"], approvedBy: "Dr. Mara Villanueva", notes: "Coordinate validation markers with field team.", history: [{ id: "mh-03", status: "planned", changedAt: "2026-06-22 14:05", changedBy: "Leah Ramos" }] },
-  { id: "mission-03", code: "MSN-2026-011", title: "Manjuyod Restoration Baseline", siteId: "site-03", siteName: "Manjuyod Restoration Block", objective: "Baseline automated tree count and height approximation", plannedStart: "2026-06-28T06:00", plannedEnd: "2026-06-28T09:00", status: "postponed", coverageTarget: 10, coverageCompleted: 0, team: ["Paolo Reyes", "Carlo Dizon"], droneId: "DRN-M350-01", sensorIds: ["SNS-L2-01"], approvedBy: "Engr. Rina Flores", notes: "Awaiting safe wind conditions and boundary confirmation.", history: [{ id: "mh-04", status: "planned", changedAt: "2026-06-12 11:30", changedBy: "Dr. Mara Villanueva" }, { id: "mh-05", status: "postponed", changedAt: "2026-06-27 16:40", changedBy: "Paolo Reyes", reason: "Wind forecast exceeds operational threshold", newPlannedDate: "2026-07-08" }] },
-  { id: "mission-04", code: "MSN-2026-009", title: "Okiot Validation Dataset Capture", siteId: "site-01", siteName: "North Bais Bay Mangrove Reserve", objective: "Capture RGB and LiDAR validation dataset", plannedStart: "2026-06-20T06:00", plannedEnd: "2026-06-20T10:00", actualStart: "2026-06-20T06:10", actualEnd: "2026-06-20T09:44", status: "completed", coverageTarget: 14, coverageCompleted: 14, team: ["Miguel Santos", "Ana Lim"], droneId: "DRN-M350-01", sensorIds: ["SNS-L2-01", "SNS-RGB-01"], approvedBy: "Dr. Mara Villanueva", notes: "All target plots captured.", history: [{ id: "mh-06", status: "completed", changedAt: "2026-06-20 09:44", changedBy: "Miguel Santos" }] },
-  { id: "mission-05", code: "MSN-2026-007", title: "Dauin Post-Storm Rapid Assessment", siteId: "site-02", siteName: "Dauin Coastal Monitoring Site", objective: "Assess canopy disturbance after severe weather", plannedStart: "2026-06-12T07:00", plannedEnd: "2026-06-12T09:30", actualStart: "2026-06-12T07:11", actualEnd: "2026-06-12T07:29", status: "failed", coverageTarget: 8, coverageCompleted: 1.1, team: ["Carlo Dizon"], droneId: "DRN-M3E-02", sensorIds: ["SNS-RGB-02"], approvedBy: "Engr. Rina Flores", notes: "Flight failed after GPS/IMU inconsistency.", history: [{ id: "mh-07", status: "failed", changedAt: "2026-06-12 07:29", changedBy: "Carlo Dizon", reason: "GPS/IMU inconsistency" }] },
-  { id: "mission-06", code: "MSN-2026-006", title: "Campuyo Tidal Channel Survey", siteId: "site-03", siteName: "Manjuyod Restoration Block", objective: "Map young stands beside the tidal channel", plannedStart: "2026-06-10T06:30", plannedEnd: "2026-06-10T08:30", status: "cancelled", coverageTarget: 6, coverageCompleted: 0, team: ["Paolo Reyes"], droneId: "DRN-M3E-02", sensorIds: ["SNS-RGB-02"], approvedBy: "Dr. Mara Villanueva", notes: "Access permission withdrawn for scheduled date.", history: [{ id: "mh-08", status: "cancelled", changedAt: "2026-06-09 13:10", changedBy: "Dr. Mara Villanueva", reason: "Temporary access restriction" }] },
-  { id: "mission-07", code: "MSN-2026-012", title: "Dauin Monitoring Plot Reflight", siteId: "site-02", siteName: "Dauin Coastal Monitoring Site", objective: "Recapture rejected imagery from plot DP-04", plannedStart: "2026-07-01T06:30", plannedEnd: "2026-07-01T08:00", status: "rescheduled", coverageTarget: 3.5, coverageCompleted: 0, team: ["Leah Ramos", "Carlo Dizon"], droneId: "DRN-M3E-02", sensorIds: ["SNS-RGB-02"], approvedBy: "Engr. Rina Flores", notes: "Moved to July 6 due to spring tide.", history: [{ id: "mh-09", status: "rescheduled", changedAt: "2026-06-30 10:15", changedBy: "Leah Ramos", reason: "Unsafe spring tide access", newPlannedDate: "2026-07-06" }] },
-];
-
-export const initialDrones: Drone[] = [
-  { id: "DRN-M350-01", name: "Bakawan One", model: "Matrice 350 RTK", serialNumber: "M350-8821-X", status: "in_flight", battery: 78, cycleCount: 64, availability: "Assigned to MSN-2026-014", calibrationStatus: "current", sensors: ["Zenmuse L2 LiDAR", "RGB mapping camera"], flightHours: 184, lastSync: "2 min ago" },
-  { id: "DRN-M3E-02", name: "Pagatpat Two", model: "Mavic 3 Enterprise", serialNumber: "M3E-7740-P", status: "available", battery: 96, cycleCount: 41, availability: "Mission-ready", calibrationStatus: "current", sensors: ["Mechanical shutter RGB", "RTK GPS/IMU"], flightHours: 138, lastSync: "8 min ago" },
-  { id: "DRN-VTOL-03", name: "Bungalon VTOL", model: "Custom Coastal VTOL", serialNumber: "VTOL-0012-A", status: "maintenance", battery: 22, cycleCount: 112, availability: "Unavailable", calibrationStatus: "overdue", sensors: ["Depth module", "GPS/IMU"], flightHours: 311, lastSync: "3 days ago" },
-];
-export const sensors: Sensor[] = [
-  { id: "SNS-L2-01", name: "Canopy LiDAR L2", type: "LiDAR", model: "Zenmuse L2", serialNumber: "L2-0922", status: "active", calibrationStatus: "current", lastCalibrated: "2026-06-03" },
-  { id: "SNS-RGB-01", name: "Mapping RGB P1", type: "RGB camera", model: "Zenmuse P1", serialNumber: "P1-4418", status: "active", calibrationStatus: "current", lastCalibrated: "2026-05-29" },
-  { id: "SNS-RGB-02", name: "M3E RGB Camera", type: "RGB camera", model: "M3E Wide", serialNumber: "RGB-7740", status: "active", calibrationStatus: "current", lastCalibrated: "2026-06-15" },
-  { id: "SNS-GPS-03", name: "VTOL GPS/IMU", type: "GPS/IMU", model: "Cube Orange+", serialNumber: "GPS-2210", status: "maintenance", calibrationStatus: "overdue", lastCalibrated: "2026-02-18" },
-];
-export const batteryPacks: BatteryPack[] = [
-  { id: "BAT-TB65-01", serialNumber: "TB65-A103", percentage: 92, cycleCount: 64, health: 96, status: "available", lastUsed: "MSN-2026-014" },
-  { id: "BAT-TB65-02", serialNumber: "TB65-A104", percentage: 78, cycleCount: 67, health: 94, status: "in_use", lastUsed: "MSN-2026-014" },
-  { id: "BAT-M3-03", serialNumber: "M3E-B209", percentage: 100, cycleCount: 41, health: 98, status: "available", lastUsed: "MSN-2026-009" },
-];
-export const flightSessions: FlightSession[] = [
-  { id: "flight-01", code: "FLT-2026-041", missionCode: "MSN-2026-014", droneId: "DRN-M350-01", pilot: "Paolo Reyes", takeoff: "9.5969, 123.1182", landing: "9.5971, 123.1185", plannedAltitude: 80, averageAltitude: 78.6, startedAt: "2026-07-02 06:42", durationMinutes: 46, status: "flying", qualityStatus: "pending", waypoints: 38, environment: "Wind 9 km/h · 29°C · visibility good", notes: "RTK fixed; sortie 2 of 3.", checklistPassed: true },
-  { id: "flight-02", code: "FLT-2026-038", missionCode: "MSN-2026-009", droneId: "DRN-M350-01", pilot: "Miguel Santos", takeoff: "9.5970, 123.1180", landing: "9.5968, 123.1181", plannedAltitude: 85, averageAltitude: 84.2, startedAt: "2026-06-20 06:10", endedAt: "2026-06-20 07:02", durationMinutes: 52, status: "completed", qualityStatus: "acceptable", waypoints: 44, environment: "Wind 7 km/h · 28°C · humidity 82%", notes: "RGB and LiDAR synchronized.", checklistPassed: true },
-  { id: "flight-03", code: "FLT-2026-032", missionCode: "MSN-2026-007", droneId: "DRN-M3E-02", pilot: "Carlo Dizon", takeoff: "9.1841, 123.2710", landing: "9.1840, 123.2708", plannedAltitude: 70, averageAltitude: 31.4, startedAt: "2026-06-12 07:11", endedAt: "2026-06-12 07:29", durationMinutes: 18, status: "failed", qualityStatus: "needs_recapture", waypoints: 6, environment: "Wind 14 km/h · GPS degraded", notes: "Return-to-home triggered by IMU disagreement.", checklistPassed: true },
-];
-export const checklists: Checklist[] = [
-  { id: "chk-01", flightId: "flight-01", flightCode: "FLT-2026-041", type: "pre-flight", batteryOk: true, weatherOk: true, gpsOk: true, cameraOk: true, depthSensorOk: true, storageOk: true, overallStatus: "passed", remarks: "All systems mission-ready.", checkedBy: "Paolo Reyes" },
-  { id: "chk-02", flightId: "flight-04", flightCode: "FLT-2026-043", type: "pre-flight", batteryOk: true, weatherOk: false, gpsOk: true, cameraOk: true, depthSensorOk: true, storageOk: true, overallStatus: "failed", remarks: "Wind gusts exceed 25 km/h. Flight cannot proceed.", checkedBy: "Carlo Dizon" },
-];
-export const capturedAssets: CapturedAsset[] = [
-  { id: "MED-1042", flightCode: "FLT-2026-038", entity: "media_assets", fileType: "RGB images", fileName: "okiot_sortie_01_rgb.zip", size: "8.4 GB", uploadStatus: "uploaded", location: "9.5969, 123.1182", altitude: 84, resolution: "8192 × 5460", qualityStatus: "acceptable" },
-  { id: "SDS-0441", flightCode: "FLT-2026-038", entity: "sensor_datasets", fileType: "LiDAR point cloud", fileName: "okiot_l2_strip_01.laz", size: "4.8 GB", uploadStatus: "uploaded", location: "EPSG:4326 / RTK fixed", altitude: 84, qualityStatus: "acceptable" },
-  { id: "SDS-0442", flightCode: "FLT-2026-032", entity: "sensor_datasets", fileType: "GPS/IMU log", fileName: "dauin_gps_imu_032.csv", size: "38 MB", uploadStatus: "failed", location: "Partial geotag stream", qualityStatus: "rejected" },
-  { id: "PGP-0108", flightCode: "FLT-2026-038", entity: "photogrammetry_products", fileType: "Orthomosaic", fileName: "okiot_plot_orthomosaic.tif", size: "2.1 GB", uploadStatus: "uploaded", location: "EPSG:32651", resolution: "2.6 cm GSD", qualityStatus: "acceptable" },
-];
-export const processingJobs: ProcessingJob[] = [];
-export const treeObservations: TreeObservation[] = [];
-export const heightAgeEstimates: HeightAgeEstimate[] = [];
-export const validationSessions: ValidationSession[] = [
-  { id: "VAL-2026-018", site: "North Bais Bay Mangrove Reserve", missionCode: "MSN-2026-009", plot: "NBB-P03", validatedBy: "Ana Lim", method: "Transect and GNSS matching", date: "2026-06-24", groundTruthRecords: 126, matched: 112, falsePositive: 5, falseNegative: 7, corrected: 14, status: "in_review" },
-  { id: "VAL-2026-015", site: "Dauin Coastal Monitoring Site", missionCode: "MSN-2026-007", plot: "DCM-P02", validatedBy: "Josefina Uy", method: "Plot census", date: "2026-06-15", groundTruthRecords: 84, matched: 69, falsePositive: 8, falseNegative: 7, corrected: 11, status: "completed" },
-];
-export const accuracyMetrics: AccuracyMetric[] = [];
-export const reports: Report[] = [
-  { id: "RPT-026", title: "North Bais Q2 Mangrove Monitoring Summary", type: "Monitoring summary report", audience: "LGU / DENR", missionCode: "MSN-2026-009", status: "approved", generatedAt: "2026-06-26", formats: ["PDF", "Excel", "GeoJSON"] },
-  { id: "RPT-024", title: "Okiot Species Classification and Confidence Review", type: "Species classification report", audience: "Research / Capstone", missionCode: "MSN-2026-009", status: "draft", generatedAt: "2026-06-23", formats: ["PDF", "CSV"] },
-  { id: "RPT-021", title: "Dauin Post-Storm Mission Summary", type: "Mission summary report", audience: "Project monitoring", missionCode: "MSN-2026-007", status: "approved", generatedAt: "2026-06-14", formats: ["PDF", "KML"] },
-];
-export const users: UserRecord[] = [
-  { id: "USR-01", name: "Dr. Mara Villanueva", email: "mara.v@mangroscan.ph", role: "Researcher / Project Leader", organization: "Foundation University", status: "active", lastLogin: "2026-06-30 08:12" },
-  { id: "USR-02", name: "Paolo Reyes", email: "paolo.r@mangroscan.ph", role: "Drone Operator", organization: "MangroScan Field Team", status: "active", lastLogin: "2026-06-30 06:18" },
-  { id: "USR-03", name: "Ana Lim", email: "ana.l@mangroscan.ph", role: "Field Validator", organization: "MangroScan Field Team", status: "active", lastLogin: "2026-06-29 16:41" },
-  { id: "USR-04", name: "Engr. Rina Flores", email: "rina.f@denr.gov.ph", role: "Environmental Specialist", organization: "DENR", status: "active", lastLogin: "2026-06-28 11:22" },
-];
-export const auditLogs: AuditLog[] = [
-  { id: "AUD-901", user: "Paolo Reyes", action: "Mission postponement", record: "MSN-2026-011", entity: "survey_missions", timestamp: "2026-06-27 16:40:12", ip: "10.40.2.18 · Chrome/Windows", change: "planned → postponed; wind threshold reason added" },
-  { id: "AUD-900", user: "Ana Lim", action: "Validation correction", record: "TREE-NBB-000185", entity: "tree_observations", timestamp: "2026-06-27 14:06:33", ip: "10.40.2.31 · Safari/iPadOS", change: "Species changed to Avicennia marina" },
-  { id: "AUD-899", user: "System AI Worker", action: "AI processing", record: "JOB-0842", entity: "processing_jobs", timestamp: "2026-06-20 12:46:08", ip: "internal-worker-02", change: "running → completed" },
-  { id: "AUD-898", user: "Miguel Santos", action: "File upload", record: "SDS-0441", entity: "sensor_datasets", timestamp: "2026-06-20 10:31:44", ip: "10.40.2.22 · Chrome/Android", change: "LiDAR dataset accepted" },
-];
-export const speciesReferences: SpeciesReference[] = [
-  { id: "SP-01", scientificName: "Rhizophora apiculata", commonName: "Tall-stilt mangrove", localName: "Bakawan lalaki", growthRate: 62, description: "Dominant stilt-root species in protected tidal channels.", active: true },
-  { id: "SP-02", scientificName: "Avicennia marina", commonName: "Grey mangrove", localName: "Bungalon", growthRate: 48, description: "Salt-tolerant pioneer species common on seaward margins.", active: true },
-  { id: "SP-03", scientificName: "Sonneratia alba", commonName: "Mangrove apple", localName: "Pagatpat", growthRate: 71, description: "Fast-growing seaward species with pneumatophores.", active: true },
-  { id: "SP-04", scientificName: "Bruguiera gymnorhiza", commonName: "Large-leafed orange mangrove", localName: "Pototan", growthRate: 53, description: "Back-mangrove species found in less frequently inundated plots.", active: true },
-];
 export const initialNotifications: Notification[] = [];
-export const defaultSettings: DashboardSettings = { theme: "light", compactMode: false, showWeather: true, showFleetHealth: true, defaultMapLayer: "Tree points", refreshInterval: 5, confidenceThreshold: 75, notificationsEnabled: true };
 
-export const weatherData: WeatherData = { station: "North Bais field station", temperature: 29, windSpeed: 9, humidity: 82, precipitation: 8, condition: "Partly cloudy", isFlightSafe: true };
-export const fleetHealth: FleetHealth = { averageBattery: 72, signalStrength: -58, operational: 2, total: 3, maintenanceRequired: 1 };
-export const speciesData: SpeciesData[] = speciesReferences.map((s, i) => ({ id: s.id, scientificName: s.scientificName, commonName: s.localName, distribution: [42,28,18,12][i], treeCount: [1624,1079,694,445][i], averageHeight: [12.4,8.2,15.1,9.7][i], confidence: [94,88,91,81][i], health: i === 3 ? "Watch" : "Optimal", color: ["#16704d","#128ba0","#e4b75b","#8d6e63"][i], description: s.description }));
-export const biomassRecords: BiomassRecord[] = heightAgeEstimates.map((e, i) => ({ id: e.id, sector: `NBB-P0${i+1}`, species: e.species, biomassDensity: 0, carbonEstimate: 0, medianAge: e.estimatedAge, canopyDensity: [82,74,69,62][i], meanHeight: e.height, surveyedAt: "2026-06-20" }));
-export const wbsTasks: WbsTask[] = [];
+export const defaultSettings: DashboardSettings = {
+  theme: "light",
+  compactMode: false,
+  showWeather: true,
+  showFleetHealth: true,
+  defaultMapLayer: "Tree points",
+  refreshInterval: 5,
+  confidenceThreshold: 75,
+  notificationsEnabled: true,
+};

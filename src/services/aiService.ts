@@ -1,3 +1,5 @@
+import { isSupabaseConfigured, supabase, supabaseConfigError } from "./supabaseClient";
+
 export type PlantOrgan = "leaf" | "flower" | "fruit" | "bark" | "habit" | "other";
 
 export interface ClassificationCandidate {
@@ -13,65 +15,52 @@ export interface ClassificationResult {
 
 export class AiServiceError extends Error {}
 
-interface PlantNetSpecies {
-  scientificNameWithoutAuthor?: string;
-  scientificName?: string;
-  commonNames?: string[];
-}
-
-interface PlantNetResult {
-  score?: number;
-  species?: PlantNetSpecies;
-}
-
-interface PlantNetResponse {
-  results?: PlantNetResult[];
-}
-
-// "all" covers the broadest flora reference set Pl@ntNet offers, since it has
-// no mangrove-specific project -- see the disclaimer surfaced alongside every
-// result in the UI.
-const PLANTNET_PROJECT = "all";
-
 export function isAiConfigured(): boolean {
-  return Boolean(import.meta.env.VITE_PLANTNET_API_KEY);
+  return isSupabaseConfigured;
 }
 
 export async function classifySpeciesImage(
   image: File | Blob,
   options: { organ?: PlantOrgan } = {},
 ): Promise<ClassificationResult> {
-  const apiKey = import.meta.env.VITE_PLANTNET_API_KEY;
-  if (!apiKey) {
-    throw new AiServiceError(
-      "Pl@ntNet API key is not configured. Set VITE_PLANTNET_API_KEY in .env.local — see .env.example.",
-    );
+  if (!isSupabaseConfigured) {
+    throw new AiServiceError(supabaseConfigError ?? "Supabase is not configured.");
   }
 
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.access_token) {
+    throw new AiServiceError("Sign in again before starting an AI processing job.");
+  }
+
+  const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? "").trim().replace(/\/$/, "");
+  const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? "").trim();
   const formData = new FormData();
   formData.append("images", image);
   formData.append("organs", options.organ ?? "leaf");
 
-  const url = `https://my-api.plantnet.org/v2/identify/${PLANTNET_PROJECT}?api-key=${encodeURIComponent(apiKey)}`;
-
   let response: Response;
   try {
-    response = await fetch(url, { method: "POST", body: formData });
+    response = await fetch(`${supabaseUrl}/functions/v1/plantnet-classify`, {
+      method: "POST",
+      headers: {
+        apikey: anonKey,
+        authorization: `Bearer ${session.access_token}`,
+      },
+      body: formData,
+    });
   } catch {
-    throw new AiServiceError("Could not reach the Pl@ntNet classification service.");
+    throw new AiServiceError("Could not reach the PlantNet classification function.");
   }
 
+  const data = await response.json().catch(() => null) as ClassificationResult | { error?: string } | null;
   if (!response.ok) {
-    throw new AiServiceError(`Pl@ntNet request failed (HTTP ${response.status}).`);
+    throw new AiServiceError(
+      data && "error" in data && data.error ? data.error : `PlantNet request failed (HTTP ${response.status}).`,
+    );
+  }
+  if (!data || !("candidates" in data)) {
+    throw new AiServiceError("PlantNet classification returned an unexpected response.");
   }
 
-  const data = (await response.json()) as PlantNetResponse;
-  const candidates: ClassificationCandidate[] = (data.results ?? []).map((result) => ({
-    scientificName:
-      result.species?.scientificNameWithoutAuthor ?? result.species?.scientificName ?? "Unknown species",
-    commonName: result.species?.commonNames?.[0],
-    confidence: Math.round((result.score ?? 0) * 1000) / 10,
-  }));
-
-  return { provider: "plantnet", candidates };
+  return data;
 }

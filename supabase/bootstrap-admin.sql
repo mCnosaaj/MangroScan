@@ -8,4 +8,4 @@
 
 update public.profiles
 set role = 'System Administrator'
-where email = 'jason.benabente@foundationu.com';
+where email = 'admin@example.com';
