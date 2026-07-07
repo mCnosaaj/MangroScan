@@ -2457,3 +2457,33 @@ tbody tr:hover { background: color-mix(in srgb,var(--primary-soft) 34%,var(--sur
 .password-field__toggle { align-items: center; background: transparent; border: 0; border-radius: 6px; color: var(--text-muted); cursor: pointer; display: flex; height: calc(100% - 8px); justify-content: center; position: absolute; right: 5px; top: 4px; width: 38px; }
 .password-field__toggle:hover { background: var(--surface-muted); color: var(--text); }
 @media(max-width:700px){.page{padding:16px 12px 84px}.page-header{align-items:stretch;padding:20px}.page-header h1{font-size:25px}.modal__header,.modal__content{padding-left:18px;padding-right:18px}.wizard-steps button{display:flex;justify-content:center}.wizard-steps button small,.wizard-steps button strong{display:none}.wizard-body{min-height:0;padding-top:20px}.select-card-grid{grid-template-columns:1fr}.wizard-actions{grid-template-columns:auto 1fr auto}.wizard-actions .button:last-child{grid-column:1/-1;grid-row:2;width:100%}.prototype-form .choice-card{grid-column:1}.table-panel>.table-meta{align-items:flex-start;flex-direction:column;gap:3px}}
+
+/* Live Mangrove Detection demo (AI Processing page) */
+.detect-panel { display: flex; flex-direction: column; gap: 16px; margin-bottom: 20px; }
+.detect-panel__header h3 { font-size: 18px; font-weight: 700; margin: 4px 0 6px; }
+.detect-panel__hint { color: var(--text-muted); font-size: 13px; line-height: 1.5; max-width: 74ch; }
+.detect-panel__controls { align-items: center; display: flex; flex-wrap: wrap; gap: 10px; }
+.detect-panel__filename { color: var(--text-muted); font-size: 12px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.detect-panel__saved { color: var(--primary); font-size: 12px; font-weight: 650; }
+.detect-stage { align-items: start; display: grid; gap: 16px; grid-template-columns: minmax(0, 2fr) minmax(190px, 1fr); }
+@media (max-width: 760px) { .detect-stage { grid-template-columns: 1fr; } }
+.detect-canvas { border: 1px solid var(--border); border-radius: 10px; display: inline-block; justify-self: start; line-height: 0; max-width: 100%; overflow: hidden; position: relative; width: fit-content; }
+.detect-canvas img { display: block; height: auto; max-width: 100%; }
+.detect-box { border: 2px solid var(--primary); border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .35); pointer-events: none; position: absolute; }
+.detect-box__label { border-radius: 0 0 3px 0; color: #0b1120; font-size: 10px; font-weight: 700; left: 0; line-height: 1.3; padding: 1px 5px; position: absolute; top: 0; white-space: nowrap; }
+.detect-total { align-items: baseline; display: flex; flex-wrap: wrap; gap: 6px; }
+.detect-total__value { color: var(--primary); font-size: 34px; font-weight: 800; letter-spacing: -.02em; line-height: 1; }
+.detect-total__label { color: var(--text); font-size: 14px; font-weight: 650; }
+.detect-total__sub { color: var(--text-muted); font-size: 12px; margin: 4px 0 12px; }
+.detect-results h4 { font-size: 14px; font-weight: 700; margin-bottom: 10px; }
+.detect-legend { display: flex; flex-direction: column; gap: 7px; list-style: none; }
+.detect-legend li { align-items: center; color: var(--text); display: flex; font-size: 13px; gap: 8px; }
+.detect-legend__swatch { border-radius: 3px; display: inline-block; height: 12px; width: 12px; }
+.detect-species-note { background: var(--surface-muted); border-radius: 8px; color: var(--text-muted); font-size: 12px; line-height: 1.45; margin-top: 12px; padding: 8px 10px; }
+.detect-species-note b { color: var(--text); }
+.detect-estimates { border-top: 1px solid var(--border); margin-top: 14px; padding-top: 12px; }
+.detect-estimates__row { align-items: baseline; display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.detect-estimates__k { color: var(--text-muted); font-size: 12px; min-width: 68px; }
+.detect-estimates__v { color: var(--text); font-size: 15px; font-weight: 700; }
+.detect-estimates__row small { color: var(--text-muted); font-size: 11px; }
+.detect-estimates__note { color: var(--text-muted); font-size: 11px; line-height: 1.45; margin-top: 8px; }

@@ -1,6 +1,7 @@
 import { AlertTriangle, ArrowUpDown, Battery, CheckCircle2, Download, Eye, FileArchive, Filter, Play, Plus, RefreshCw, Search, ShieldCheck, Trash2, Upload, XCircle } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { ClassifierDisclaimer } from "../../components/ai/ClassifierDisclaimer";
+import { MangroveDetectionPanel } from "../../components/ai/MangroveDetectionPanel";
 import { StartProcessingJobModal } from "../../components/ai/StartProcessingJobModal";
 import { InviteUserModal } from "../../components/auth/InviteUserModal";
 import { StartUploadModal } from "../../components/captured/StartUploadModal";
@@ -49,6 +50,7 @@ export {
   useEffect,
   useState,
   ClassifierDisclaimer,
+  MangroveDetectionPanel,
   StartProcessingJobModal,
   StartUploadModal,
   InviteUserModal,

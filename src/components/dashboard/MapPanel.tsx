@@ -64,6 +64,7 @@ export function MapPanel({ compact = false, hiddenCategories, onHiddenCategories
   const { missions, surveySites, treeObservations, showToast } = useApp();
   const mapRef = useRef<L.Map | null>(null);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
+  const [mapReady, setMapReady] = useState(false);
   const [internalHidden, setInternalHidden] = useState<Set<MapMarkerCategory>>(new Set());
   const hidden = hiddenCategories ?? internalHidden;
   const setHidden = onHiddenCategoriesChange ?? setInternalHidden;
@@ -109,6 +110,16 @@ export function MapPanel({ compact = false, hiddenCategories, onHiddenCategories
 
   const visibleMarkers = markers.filter((m) => !hidden.has(m.category));
 
+  // Every registered site/mission/tree should be visible without manual
+  // panning -- fit the view to all markers whenever the map mounts or the
+  // underlying data changes (e.g. a new survey site is added).
+  useEffect(() => {
+    if (!mapReady || !mapRef.current || !markers.length) return;
+    const bounds = L.latLngBounds(markers.map((marker) => marker.position));
+    mapRef.current.fitBounds(bounds, { padding: [32, 32], maxZoom: 14 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mapReady, markers]);
+
   const cycleLayer = () => {
     const next = LAYER_CYCLE[(layerIndex + 1) % LAYER_CYCLE.length];
     setHidden(new Set(next.hidden));
@@ -116,7 +127,12 @@ export function MapPanel({ compact = false, hiddenCategories, onHiddenCategories
   };
 
   const recenter = () => {
-    mapRef.current?.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+    if (markers.length) {
+      const bounds = L.latLngBounds(markers.map((marker) => marker.position));
+      mapRef.current?.fitBounds(bounds, { padding: [32, 32], maxZoom: 14 });
+    } else {
+      mapRef.current?.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+    }
     showToast("Map recentered on all survey sites.", "info");
   };
 
@@ -129,7 +145,7 @@ export function MapPanel({ compact = false, hiddenCategories, onHiddenCategories
         zoom={DEFAULT_ZOOM}
         zoomControl={false}
       >
-        <MapReadyBridge onReady={(map) => { mapRef.current = map; }} />
+        <MapReadyBridge onReady={(map) => { mapRef.current = map; setMapReady(true); }} />
         <ZoomWatcher onZoom={setZoom} />
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'

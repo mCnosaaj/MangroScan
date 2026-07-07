@@ -5,7 +5,8 @@ insert into public.survey_sites (id, code, name, barangay, city, province, area_
 values
   ('site-01','SIT-NBD-01','North Bais Bay Mangrove Reserve','Okiot','Bais City','Negros Oriental',42.8,'Estuarine mangrove',true,8,'Coordinate boat access with the coastal resource office.','LGU research permit active','active',9.59718,123.11842),
   ('site-02','SIT-DPL-02','Dauin Coastal Monitoring Site','Masaplod Norte','Dauin','Negros Oriental',18.4,'Fringing mangrove',true,5,'Low tide access preferred; shallow mudflat on eastern edge.','DENR endorsement recorded','active',9.1798,123.2674),
-  ('site-03','SIT-MNJ-03','Manjuyod Restoration Block','Campuyo','Manjuyod','Negros Oriental',27.6,'Restoration plantation',false,4,'Boundary confirmation pending with barangay environment officer.','Provisional site access','inactive',9.7995,123.1965)
+  ('site-03','SIT-MNJ-03','Manjuyod Restoration Block','Campuyo','Manjuyod','Negros Oriental',27.6,'Restoration plantation',false,4,'Boundary confirmation pending with barangay environment officer.','Provisional site access','inactive',9.7995,123.1965),
+  ('site-04','SIT-STN-04','Siit Mangrove Ecopark','Bonbonon','Siaton','Negros Oriental',15.2,'Ecotourism mangrove boardwalk',true,3,'Coordinate with the ecopark caretakers before flights; boardwalk stays open to visitors.','LGU tourism office endorsement','active',9.1346,123.2378)
 on conflict (id) do nothing;
 
 insert into public.drones (id, name, model, serial_number, status, battery, cycle_count, availability, calibration_status, sensors, flight_hours, last_sync)

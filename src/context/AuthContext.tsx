@@ -1,8 +1,9 @@
-import type { User } from "@supabase/supabase-js";
+import type { Session, User } from "@supabase/supabase-js";
 import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type PropsWithChildren,
 } from "react";
@@ -46,6 +47,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const currentUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -59,21 +61,31 @@ export function AuthProvider({ children }: PropsWithChildren) {
       return loadedProfile;
     };
 
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        await loadProfile(session.user.id).catch(() => setProfile(null));
-      }
-      setLoading(false);
-    });
-
-    const { data: listener } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        await loadProfile(session.user.id).catch(() => setProfile(null));
+    // Supabase re-emits auth events on token refresh and whenever the tab regains
+    // focus, each time with a fresh user object. Only react when the signed-in
+    // identity actually changes -- otherwise `user` churns, which re-runs the
+    // workspace data load and unmounts the current page, wiping in-progress UI
+    // state (e.g. a detection result).
+    const syncSession = async (session: Session | null) => {
+      const nextUser = session?.user ?? null;
+      const nextUserId = nextUser?.id ?? null;
+      if (nextUserId === currentUserIdRef.current) return;
+      currentUserIdRef.current = nextUserId;
+      setUser(nextUser);
+      if (nextUser) {
+        await loadProfile(nextUser.id).catch(() => setProfile(null));
       } else {
         setProfile(null);
       }
+    };
+
+    supabase.auth.getSession().then(async ({ data: { session } }) => {
+      await syncSession(session);
+      setLoading(false);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      void syncSession(session);
     });
 
     return () => listener.subscription.unsubscribe();

@@ -3,6 +3,7 @@ import {
   Button,
   ClassifierDisclaimer,
   Empty,
+  MangroveDetectionPanel,
   PageHeader,
   Play,
   Progress,
@@ -33,6 +34,7 @@ export function AIProcessingPage() {
         title="AI Processing Job Monitor"
       />
       <ClassifierDisclaimer />
+      <MangroveDetectionPanel />
       <section className="stats-grid">
         <StatCard label="Queued" value={jobs.filter((j) => j.status === "queued").length.toString()} />
         <StatCard label="Running" value={jobs.filter((j) => j.status === "running").length.toString()} tone="cyan" />
