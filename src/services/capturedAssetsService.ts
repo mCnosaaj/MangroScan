@@ -84,7 +84,7 @@ export const capturedAssetsService = {
       resolution?: string;
     },
     actor: Actor,
-  ): Promise<{ id: string; failed: boolean }> {
+  ): Promise<{ id: string; failed: boolean; asset?: CapturedAsset }> {
     const parsedLocation = parseLatLng(input.location);
     const path = `${input.entity}/${input.flightCode || "unassigned"}/${crypto.randomUUID()}-${sanitizeFileName(input.file.name)}`;
     const { data: inserted, error: insertError } = await supabase
@@ -114,6 +114,11 @@ export const capturedAssetsService = {
       .from("captured_assets")
       .update({ upload_status: uploadError ? "failed" : "uploaded" })
       .eq("id", inserted.id);
+    const { data: assetRow } = await supabase
+      .from("captured_assets")
+      .select(COLUMNS)
+      .eq("id", inserted.id)
+      .maybeSingle();
     await auditService.log(
       "captured_assets",
       "create",
@@ -121,7 +126,7 @@ export const capturedAssetsService = {
       actor.name,
       uploadError ? "Upload failed" : "Uploaded dataset",
     );
-    return { id: inserted.id, failed: Boolean(uploadError) };
+    return { id: inserted.id, failed: Boolean(uploadError), asset: assetRow ? toEntity(assetRow as CapturedAssetRow) : undefined };
   },
 
   async retryUpload(asset: CapturedAsset, file: File, actor: Actor): Promise<{ failed: boolean }> {

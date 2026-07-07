@@ -28,7 +28,7 @@ import { downloadCsv, downloadGeoJson, downloadKml } from "../../utils/download"
 import { downloadWorkbook } from "../../utils/exportExcel";
 import { downloadMissionSummaryPdf } from "../../utils/exportPdf";
 import { parseLatLng, toFeatureCollection, toKml, type GeoPoint } from "../../utils/geo";
-import { canManageAccounts, canManageAiResults, canManageFlightsUploads, canManageReferences, canManageReports, canManageSitesMissions, canManageValidation } from "../../utils/permissions";
+import { canAnnotateAnnotations, canDeployModels, canManageAccounts, canManageAiResults, canManageAnnotations, canManageFlightsUploads, canManageReferences, canManageReports, canManageSitesMissions, canManageValidation, canReviewAnnotations, canTrainModels, canValidateGroundTruth } from "../../utils/permissions";
 
 export {
   AlertTriangle,
@@ -82,16 +82,22 @@ export {
   toKml,
   canManageAccounts,
   canManageAiResults,
+  canManageAnnotations,
+  canAnnotateAnnotations,
   canManageFlightsUploads,
   canManageReferences,
   canManageReports,
   canManageSitesMissions,
   canManageValidation,
+  canReviewAnnotations,
+  canTrainModels,
+  canDeployModels,
+  canValidateGroundTruth,
 };
 
 export type { ReactNode, Profile, AuditLog, CapturedAsset, Checklist, Mission, MissionStatus, MapMarkerCategory, SurveySite, TreeObservation, GeoPoint };
 
-export const ASSIGNABLE_ROLES = ["System Administrator", "Researcher / Project Leader", "Drone Operator", "Field Validator", "Environmental Specialist", "Viewer / Guest"];
+export const ASSIGNABLE_ROLES = ["System Administrator", "Researcher / Project Leader", "Drone Operator", "Field Validator", "Environmental Specialist", "Annotator", "Reviewer", "Viewer / Guest"];
 
 export const label = (value: string) => value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 export const pct = (value: number) => `${value.toFixed(1)}%`;

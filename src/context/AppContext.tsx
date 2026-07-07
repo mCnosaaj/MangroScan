@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";
 import { AiServiceError, classifySpeciesImage, type PlantOrgan } from "../services/aiService";
+import { annotationService } from "../services/annotationService";
 import { capturedAssetsService } from "../services/capturedAssetsService";
 import type { Actor } from "../services/crudService";
 import { dronesService } from "../services/dronesService";
@@ -17,6 +18,12 @@ import { validationSessionsService } from "../services/validationSessionsService
 import { defaultSettings, initialNotifications } from "../data/mockData";
 import { emptyWorkspaceData, loadWorkspaceData, type WorkspaceData } from "./workspaceData";
 import type {
+  AnnotationExportFormat,
+  AnnotationExportRecord,
+  AnnotationItem,
+  AnnotationObject,
+  AnnotationProject,
+  AnnotationReview,
   BatteryPack,
   CapturedAsset,
   Checklist,
@@ -25,6 +32,7 @@ import type {
   DroneTelemetry,
   FlightSession,
   GrowthModel,
+  GroundTruthRecord,
   Mission,
   MissionStatus,
   Notification,
@@ -42,6 +50,11 @@ import { useAuth } from "./AuthContext";
 interface ToastMessage { id: number; message: string; type: "success" | "error" | "info"; }
 interface StartProcessingJobInput { missionCode: string; targetTreeCode: string; image: File; organ?: PlantOrgan; }
 interface StartUploadInput { file: File; flightCode: string; entity: CapturedAsset["entity"]; fileType: string; location: string; altitude?: number; resolution?: string; }
+interface AnnotationImageUploadInput { file: File; flightCode: string; fileType: string; location: string; resolution: string; altitude?: number; }
+type NewAnnotationProject = Omit<AnnotationProject, "id" | "createdBy">;
+type NewAnnotationItem = Omit<AnnotationItem, "id" | "createdBy">;
+type NewAnnotationObject = Omit<AnnotationObject, "id" | "createdBy">;
+type NewGroundTruthRecord = Omit<GroundTruthRecord, "id" | "createdBy">;
 
 interface AppContextValue {
   dataLoading: boolean;
@@ -52,6 +65,8 @@ interface AppContextValue {
   validationSessions: ValidationSession[]; reports: Report[];
   speciesReferences: SpeciesReference[]; growthModels: GrowthModel[];
   capturedAssets: CapturedAsset[];
+  annotationProjects: AnnotationProject[]; annotationItems: AnnotationItem[]; annotationObjects: AnnotationObject[];
+  annotationReviews: AnnotationReview[]; groundTruthRecords: GroundTruthRecord[]; annotationExports: AnnotationExportRecord[];
   toast: ToastMessage | null; isMissionModalOpen: boolean;
 
   addMission: (mission: Mission) => void; updateMission: (mission: Mission) => void;
@@ -69,8 +84,18 @@ interface AppContextValue {
   addSpecies: (species: Omit<SpeciesReference, "id">) => void;
   addGrowthModel: (model: Omit<GrowthModel, "id">) => void;
   uploadCapturedAsset: (input: StartUploadInput) => void;
+  uploadAnnotationImage: (input: AnnotationImageUploadInput) => Promise<CapturedAsset>;
   retryCapturedAssetUpload: (id: string) => void;
   updateCapturedAssetQuality: (id: string, quality: CapturedAsset["qualityStatus"]) => void;
+  createAnnotationProject: (project: NewAnnotationProject) => Promise<AnnotationProject | null>;
+  createAnnotationItem: (item: NewAnnotationItem) => Promise<AnnotationItem | null>;
+  updateAnnotationItem: (id: string, patch: Partial<Omit<AnnotationItem, "id" | "projectId" | "createdBy">>) => Promise<void>;
+  createAnnotationObject: (object: NewAnnotationObject) => Promise<AnnotationObject | null>;
+  updateAnnotationObject: (id: string, patch: Partial<Omit<AnnotationObject, "id" | "itemId" | "createdBy">>) => Promise<void>;
+  deleteAnnotationObject: (id: string) => Promise<void>;
+  reviewAnnotationObject: (objectId: string, decision: AnnotationReview["decision"], notes: string, correctedLabel?: string) => Promise<void>;
+  createGroundTruthRecord: (record: NewGroundTruthRecord) => Promise<GroundTruthRecord | null>;
+  recordAnnotationExport: (input: { projectId: string; format: AnnotationExportFormat; itemCount: number; objectCount: number; manifest: Record<string, unknown> }) => Promise<AnnotationExportRecord | null>;
 
   updateSettings: (settings: DashboardSettings) => void;
   markNotificationsRead: () => void; showToast: (message: string, type?: ToastMessage["type"]) => void;
@@ -99,6 +124,12 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [speciesReferences, setSpeciesReferences] = useState<SpeciesReference[]>([]);
   const [growthModels, setGrowthModels] = useState<GrowthModel[]>([]);
   const [capturedAssets, setCapturedAssets] = useState<CapturedAsset[]>([]);
+  const [annotationProjects, setAnnotationProjects] = useState<AnnotationProject[]>([]);
+  const [annotationItems, setAnnotationItems] = useState<AnnotationItem[]>([]);
+  const [annotationObjects, setAnnotationObjects] = useState<AnnotationObject[]>([]);
+  const [annotationReviews, setAnnotationReviews] = useState<AnnotationReview[]>([]);
+  const [groundTruthRecords, setGroundTruthRecords] = useState<GroundTruthRecord[]>([]);
+  const [annotationExports, setAnnotationExports] = useState<AnnotationExportRecord[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
@@ -122,6 +153,12 @@ export function AppProvider({ children }: PropsWithChildren) {
     setSpeciesReferences(data.speciesReferences);
     setGrowthModels(data.growthModels);
     setCapturedAssets(data.capturedAssets);
+    setAnnotationProjects(data.annotationProjects);
+    setAnnotationItems(data.annotationItems);
+    setAnnotationObjects(data.annotationObjects);
+    setAnnotationReviews(data.annotationReviews);
+    setGroundTruthRecords(data.groundTruthRecords);
+    setAnnotationExports(data.annotationExports);
     setProcessingJobs(data.processingJobs);
     setTreeObservations(data.treeObservations);
   };
@@ -201,6 +238,18 @@ export function AppProvider({ children }: PropsWithChildren) {
 
   const reloadMissions = () =>
     missionsService.list().then(setMissions).catch(() => flash("Could not refresh missions.", "error"));
+  const reloadAnnotations = () =>
+    annotationService
+      .listAll()
+      .then((workspace) => {
+        setAnnotationProjects(workspace.annotationProjects);
+        setAnnotationItems(workspace.annotationItems);
+        setAnnotationObjects(workspace.annotationObjects);
+        setAnnotationReviews(workspace.annotationReviews);
+        setGroundTruthRecords(workspace.groundTruthRecords);
+        setAnnotationExports(workspace.annotationExports);
+      })
+      .catch(() => flash("Could not refresh annotation workspace.", "error"));
 
   const summarizeCandidates = (candidates: { scientificName: string; commonName?: string; confidence: number }[]) =>
     candidates.slice(0, 5).map((candidate, index) => ({
@@ -282,6 +331,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     dataLoading, missions, drones, droneTelemetry, notifications, settings, processingJobs, treeObservations, toast, isMissionModalOpen,
     surveySites, sensors, batteryPacks, flightSessions, checklists, validationSessions, reports,
     speciesReferences, growthModels, capturedAssets,
+    annotationProjects, annotationItems, annotationObjects, annotationReviews, groundTruthRecords, annotationExports,
 
     addMission: (mission) => {
       missionsService.create(mission, user?.id, actor.name).then(() => { setMissionModalOpen(false); flash(`${mission.code} created.`); return reloadMissions(); }).catch(() => flash("Could not create mission.", "error"));
@@ -366,6 +416,31 @@ export function AppProvider({ children }: PropsWithChildren) {
         .catch(() => flash("Could not start upload.", "error"));
       flash(`Uploading ${input.file.name}...`, "info");
     },
+    uploadAnnotationImage: async (input) => {
+      flash(`Uploading ${input.file.name}...`, "info");
+      const { id, failed, asset } = await capturedAssetsService.upload(
+        {
+          file: input.file,
+          flightCode: input.flightCode,
+          entity: "media_assets",
+          fileType: input.fileType,
+          location: input.location,
+          altitude: input.altitude,
+          resolution: input.resolution,
+        },
+        actor,
+      );
+      pendingUploads.set(id, input.file);
+      const nextAsset = asset ?? (await capturedAssetsService.list()).find((candidate) => candidate.id === id);
+      if (!nextAsset) throw new Error("The image was uploaded, but its metadata could not be loaded.");
+      setCapturedAssets((current) => [nextAsset, ...current.filter((candidate) => candidate.id !== nextAsset.id)]);
+      if (failed) {
+        flash(`${input.file.name} failed to upload.`, "error");
+        throw new Error("Supabase Storage rejected the upload.");
+      }
+      flash(`${input.file.name} uploaded.`);
+      return nextAsset;
+    },
     retryCapturedAssetUpload: (id) => {
       const asset = capturedAssets.find((a) => a.id === id);
       const file = pendingUploads.get(id);
@@ -388,6 +463,134 @@ export function AppProvider({ children }: PropsWithChildren) {
         if (previous) setCapturedAssets((current) => current.map((a) => (a.id === id ? { ...a, qualityStatus: previous } : a)));
         flash("Could not update quality status.", "error");
       });
+    },
+    createAnnotationProject: async (project) => {
+      try {
+        const created = await annotationService.createProject(project, actor);
+        setAnnotationProjects((current) => [created, ...current.filter((candidate) => candidate.id !== created.id)]);
+        flash(`${created.code} created.`);
+        return created;
+      } catch {
+        flash("Could not create annotation project.", "error");
+        return null;
+      }
+    },
+    createAnnotationItem: async (item) => {
+      try {
+        const created = await annotationService.createItem(item, actor);
+        setAnnotationItems((current) => [created, ...current.filter((candidate) => candidate.id !== created.id)]);
+        flash(`${created.sourceImage || "Annotation item"} added.`);
+        return created;
+      } catch {
+        flash("Could not add annotation item.", "error");
+        return null;
+      }
+    },
+    updateAnnotationItem: async (id, patch) => {
+      const previous = annotationItems.find((item) => item.id === id);
+      if (!previous) return;
+      setAnnotationItems((current) => current.map((item) => (item.id === id ? { ...item, ...patch } : item)));
+      try {
+        await annotationService.updateItem(id, patch);
+        flash("Image metadata updated.");
+      } catch {
+        setAnnotationItems((current) => current.map((item) => (item.id === id ? previous : item)));
+        flash("Could not update image metadata.", "error");
+      }
+    },
+    createAnnotationObject: async (object) => {
+      try {
+        const created = await annotationService.createObject(object, actor);
+        setAnnotationObjects((current) => [created, ...current.filter((candidate) => candidate.id !== created.id)]);
+        setAnnotationItems((current) =>
+          current.map((item) => (item.id === created.itemId ? { ...item, status: "pending_review" } : item)),
+        );
+        annotationService.updateItem(created.itemId, { status: "pending_review" }).catch(() => undefined);
+        flash(`${created.label} label saved.`);
+        return created;
+      } catch {
+        flash("Could not save annotation object.", "error");
+        return null;
+      }
+    },
+    updateAnnotationObject: async (id, patch) => {
+      const previous = annotationObjects.find((object) => object.id === id);
+      if (!previous) return;
+      setAnnotationObjects((current) => current.map((object) => (object.id === id ? { ...object, ...patch } : object)));
+      try {
+        await annotationService.updateObject(id, patch);
+        flash("Annotation object updated.");
+      } catch {
+        setAnnotationObjects((current) => current.map((object) => (object.id === id ? previous : object)));
+        flash("Could not update annotation object.", "error");
+      }
+    },
+    deleteAnnotationObject: async (id) => {
+      const previous = annotationObjects;
+      setAnnotationObjects((current) => current.filter((object) => object.id !== id));
+      try {
+        await annotationService.deleteObject(id);
+        flash("Annotation object deleted.");
+      } catch {
+        setAnnotationObjects(previous);
+        flash("Could not delete annotation object.", "error");
+      }
+    },
+    reviewAnnotationObject: async (objectId, decision, notes, correctedLabel) => {
+      const status: AnnotationObject["reviewStatus"] =
+        decision === "approved" || decision === "rejected" || decision === "corrected" ? decision : "pending_review";
+      try {
+        const review = await annotationService.createReview(objectId, { decision, correctedLabel, notes }, actor);
+        setAnnotationReviews((current) => [review, ...current]);
+        setAnnotationObjects((current) =>
+          current.map((object) =>
+            object.id === objectId
+              ? { ...object, reviewStatus: status, reviewerId: actor.id, label: correctedLabel || object.label }
+              : object,
+          ),
+        );
+        await annotationService.updateObject(objectId, {
+          reviewStatus: status,
+          reviewerId: actor.id,
+          ...(correctedLabel ? { label: correctedLabel } : {}),
+        });
+        flash("Annotation review recorded.");
+      } catch {
+        flash("Could not record annotation review.", "error");
+        reloadAnnotations();
+      }
+    },
+    createGroundTruthRecord: async (record) => {
+      try {
+        const created = await annotationService.createGroundTruth(record, actor);
+        setGroundTruthRecords((current) => [created, ...current.filter((candidate) => candidate.id !== created.id)]);
+        if (created.annotationObjectId) {
+          setAnnotationObjects((current) =>
+            current.map((object) =>
+              object.id === created.annotationObjectId
+                ? { ...object, reviewStatus: "ground_truth", reviewerId: actor.id }
+                : object,
+            ),
+          );
+          annotationService.updateObject(created.annotationObjectId, { reviewStatus: "ground_truth" }).catch(() => undefined);
+        }
+        flash(`${created.fieldCode || "Ground truth"} recorded.`);
+        return created;
+      } catch {
+        flash("Could not save ground-truth record.", "error");
+        return null;
+      }
+    },
+    recordAnnotationExport: async (input) => {
+      try {
+        const created = await annotationService.createExport(input, actor);
+        setAnnotationExports((current) => [created, ...current]);
+        flash(`${created.format.toUpperCase()} export recorded.`);
+        return created;
+      } catch {
+        flash("Could not record annotation export.", "error");
+        return null;
+      }
     },
 
     updateSettings: (next) => {
@@ -448,6 +651,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   }), [
     dataLoading, drones, droneTelemetry, isMissionModalOpen, missions, notifications, processingJobs, profile, settings, toast, treeObservations, user,
     surveySites, sensors, batteryPacks, flightSessions, checklists, validationSessions, reports, speciesReferences, growthModels, capturedAssets,
+    annotationProjects, annotationItems, annotationObjects, annotationReviews, groundTruthRecords, annotationExports,
   ]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

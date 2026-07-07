@@ -7,7 +7,7 @@ import { Button } from "../common/Button";
 interface SidebarProps { open: boolean; onClose: () => void; }
 const sections = [
   { label: "Monitor", items: [["Dashboard","/",LayoutDashboard],["Survey Sites","/survey-sites",Map],["Missions","/missions",ClipboardList],["Flight Sessions","/flight-sessions",Plane]] },
-  { label: "Data & AI", items: [["Captured Data","/captured-data",Database],["AI Processing","/ai-processing",Bot],["Tree Observations","/tree-observations",Trees],["Species Classification","/species-classification",Layers3],["Height & Age Estimates","/height-age",Activity],["Geospatial Map","/geospatial-map",Map]] },
+  { label: "Data & AI", items: [["Captured Data","/captured-data",Database],["AI Processing","/ai-processing",Bot],["Data Annotation","/data-annotation",ClipboardCheck],["Tree Observations","/tree-observations",Trees],["Species Classification","/species-classification",Layers3],["Height & Age Estimates","/height-age",Activity],["Geospatial Map","/geospatial-map",Map]] },
   { label: "Validation & Outputs", items: [["Field Validation","/field-validation",ClipboardCheck],["Accuracy Metrics","/accuracy-metrics",Gauge],["Reports & Exports","/reports-exports",FileOutput]] },
   { label: "Administration", items: [["Drones & Sensors","/hardware",Plane],["Users & Roles","/users-roles",Users],["Audit Logs","/audit-logs",History],["Settings","/settings",Settings]] },
 ] as const;

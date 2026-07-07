@@ -14,6 +14,7 @@ const MissionsPage = lazy(() => import("../pages/domain/MissionsPage").then((mod
 const FlightSessionsPage = lazy(() => import("../pages/domain/FlightSessionsPage").then((module) => ({ default: module.FlightSessionsPage })));
 const CapturedDataPage = lazy(() => import("../pages/domain/CapturedDataPage").then((module) => ({ default: module.CapturedDataPage })));
 const AIProcessingPage = lazy(() => import("../pages/domain/AIProcessingPage").then((module) => ({ default: module.AIProcessingPage })));
+const DataAnnotationPage = lazy(() => import("../pages/domain/DataAnnotationPage").then((module) => ({ default: module.DataAnnotationPage })));
 const TreeObservationsPage = lazy(() => import("../pages/domain/TreeObservationsPage").then((module) => ({ default: module.TreeObservationsPage })));
 const SpeciesClassificationPage = lazy(() => import("../pages/domain/SpeciesClassificationPage").then((module) => ({ default: module.SpeciesClassificationPage })));
 const HeightAgePage = lazy(() => import("../pages/domain/HeightAgePage").then((module) => ({ default: module.HeightAgePage })));
@@ -51,6 +52,7 @@ export function AppRoutes() {
             <Route path="flight-sessions" element={<FlightSessionsPage />} />
             <Route path="captured-data" element={<CapturedDataPage />} />
             <Route path="ai-processing" element={<AIProcessingPage />} />
+            <Route path="data-annotation" element={<DataAnnotationPage />} />
             <Route path="tree-observations" element={<TreeObservationsPage />} />
             <Route path="species-classification" element={<SpeciesClassificationPage />} />
             <Route path="height-age" element={<HeightAgePage />} />

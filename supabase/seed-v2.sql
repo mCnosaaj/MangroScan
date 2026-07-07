@@ -63,13 +63,21 @@ values
   ('RPT-021','Dauin Post-Storm Mission Summary','Mission summary report','Project monitoring','MSN-2026-007','approved','2026-06-14',array['PDF','KML'])
 on conflict (id) do nothing;
 
-insert into public.species_references (scientific_name, common_name, local_name, growth_rate, description, active)
+insert into public.species_references (scientific_name, common_name, local_name, growth_rate, description, active, label_class, class_index, identifying_marks, target_count)
 values
-  ('Rhizophora apiculata','Tall-stilt mangrove','Bakawan lalaki',62,'Dominant stilt-root species in protected tidal channels.',true),
-  ('Avicennia marina','Grey mangrove','Bungalon',48,'Salt-tolerant pioneer species common on seaward margins.',true),
-  ('Sonneratia alba','Mangrove apple','Pagatpat',71,'Fast-growing seaward species with pneumatophores.',true),
-  ('Bruguiera gymnorhiza','Large-leafed orange mangrove','Pototan',53,'Back-mangrove species found in less frequently inundated plots.',true)
-on conflict (scientific_name) do nothing;
+  ('Rhizophora apiculata','Tall-stilt mangrove','Bakhaw lalaki',62,'Dominant stilt-root species in protected tidal channels.',true,'Rhizophora apiculata',2,array['Prominent stilt roots and aerial prop roots descending from trunk or branches','Opposite leathery leaves; close-ups should capture the leaf tip and leaf base','Long, pointed, cylindrical propagules / hypocotyls','Dark grey to brown bark on mature trunks','Common on wet muddy or silty tidal mangrove zones and channel edges','Can be confused with other Rhizophora; roots plus propagules are the strongest evidence'],400),
+  ('Avicennia marina','Grey mangrove','Bungalon / Api-api / Miapi',48,'Salt-tolerant pioneer species common on seaward margins.',true,'Avicennia marina',0,array['Pencil-like pneumatophores / breathing roots around the trunk, not stilt roots','Opposite, thick leaves: glossy green above and pale, silvery, or greyish underneath','Smooth light-grey to whitish bark that may flake in thin brittle pieces','Small white, cream, or golden-yellow flowers in small clusters','Open grey-green crown; often a pioneer on muddy intertidal flats','Best evidence: root field plus close-up of the pale leaf underside'],400),
+  ('Sonneratia alba','Mangrove apple','Pagatpat',71,'Fast-growing seaward species with pneumatophores.',true,'Sonneratia alba',3,array['Thick blunt or finger-like pneumatophores, usually stouter than Avicennia pencil roots','Rounded to obovate leaves on a seaward or creek-side crown','White flowers with many stamens, often with pinkish color at the base','Round, flattened, dark-green fruit that may reach about 5 cm long','Cracked to fissured brownish bark that can turn grey below the tidal mark','Common on sheltered sandy seashores, tidal creeks, and seaward mangrove edges'],400),
+  ('Bruguiera gymnorhiza','Large-leafed orange mangrove','Pototan / Busain',53,'Back-mangrove species found in less frequently inundated plots.',true,'Bruguiera gymnorhiza',1,array['Knee-like or looped breathing roots; short prop roots rather than tall stilt roots','Large glossy elliptic to obovate leaves, often 5-15 cm long','Solitary hanging flowers with pinkish-green to reddish-brown calyx and pale petals that brown with age','Turbinate fruit and straight spindle or cigar-shaped hypocotyl/propagule','Reddish-brown, light-brown, or grey-brown bark','Usually middle or inner mangrove zones, often on less exposed intertidal mud-flats or estuaries'],400),
+  ('Non-mangrove','Non-mangrove / background / unknown','Negative sample',0,'Negative class for background, incorrect objects, and unknown samples.',true,'Non-mangrove',4,array['Negative sample','Background vegetation','Incorrect object','Unknown object'],400)
+on conflict (scientific_name) do update set
+  common_name = excluded.common_name,
+  local_name = excluded.local_name,
+  label_class = excluded.label_class,
+  class_index = excluded.class_index,
+  identifying_marks = excluded.identifying_marks,
+  target_count = excluded.target_count,
+  active = excluded.active;
 
 insert into public.tree_observations
   (id, tree_code, mission_code, flight_code, source_image, location, latitude, longitude, crown_polygon, bounding_box, detection_confidence, final_species, common_name, final_height, estimated_age, age_range, validation_status, classification_confidence)
@@ -87,5 +95,213 @@ insert into public.processing_jobs
 values
   ('job-demo-001','MSN-2026-009','Species classification','completed','species_classification','plantnet-interim',100,'Target tree TREE-NBB-0001 - organ: leaf','Rhizophora apiculata - 91.2% (Pl@ntNet interim classifier)','2026-06-20 12:31','2026-06-20 12:33','organ=leaf','TREE-NBB-0001','plantnet','[{"rank":1,"scientificName":"Rhizophora apiculata","commonName":"Tall-stilt mangrove","confidence":91.2}]'::jsonb),
   ('job-demo-002','MSN-2026-009','Species classification','completed','species_classification','plantnet-interim',100,'Target tree TREE-NBB-0004 - organ: leaf','Bruguiera gymnorhiza - 66.7% (Pl@ntNet interim classifier)','2026-06-20 12:42','2026-06-20 12:44','organ=leaf','TREE-NBB-0004','plantnet','[{"rank":1,"scientificName":"Bruguiera gymnorhiza","commonName":"Large-leafed orange mangrove","confidence":66.7}]'::jsonb),
-  ('job-demo-003','MSN-2026-007','Species classification','failed','species_classification','plantnet-interim',40,'Target tree TREE-DAU-0002 - organ: leaf','Awaiting retry','2026-06-12 09:12',null,'organ=leaf','TREE-DAU-0002','plantnet','[]'::jsonb)
+  ('job-demo-003','MSN-2026-007','Species classification','failed','species_classification','plantnet-interim',40,'Target tree TREE-DAU-0002 - organ: leaf','Awaiting retry','2026-06-12 09:12',null,'organ=leaf','TREE-DAU-0002','plantnet','[]'::jsonb),
+  ('job-demo-004','MSN-2026-009','Species classification','completed','species_classification','plantnet-interim',100,'Target tree TREE-NBB-0002 - organ: leaf','Avicennia marina - 78.4% (Pl@ntNet interim classifier)','2026-06-20 12:36','2026-06-20 12:38','organ=leaf','TREE-NBB-0002','plantnet','[{"rank":1,"scientificName":"Avicennia marina","commonName":"Grey mangrove","confidence":78.4}]'::jsonb),
+  ('job-demo-005','MSN-2026-009','Species classification','completed','species_classification','plantnet-interim',100,'Target tree TREE-NBB-0003 - organ: leaf','Sonneratia alba - 89.8% (Pl@ntNet interim classifier)','2026-06-20 12:39','2026-06-20 12:41','organ=leaf','TREE-NBB-0003','plantnet','[{"rank":1,"scientificName":"Sonneratia alba","commonName":"Mangrove apple","confidence":89.8}]'::jsonb)
+on conflict (id) do nothing;
+
+insert into public.annotation_projects
+  (id, code, name, description, mission_code, target_labels, annotation_type, status, train_split, valid_split, test_split)
+values
+  (
+    '00000000-0000-4000-8000-000000000101',
+    'ANN-NBB-2026-001',
+    'North Bais species training set',
+    'Training-grade labels for mangrove crowns and species review using corrected Roboflow detections plus field validation.',
+    'MSN-2026-009',
+    array['Avicennia marina','Bruguiera gymnorhiza','Rhizophora apiculata','Sonneratia alba','Non-mangrove'],
+    'mixed',
+    'active',
+    70,
+    20,
+    10
+  )
+on conflict (code) do nothing;
+
+insert into public.annotation_items
+  (id, project_id, source_image, image_width, image_height, split, status, priority, notes, upload_source)
+values
+  ('00000000-0000-4000-8000-000000000201','00000000-0000-4000-8000-000000000101','okiot_sortie_01_rgb_0001.jpg',1600,900,'train','review',2,'Image type: Drone canopy. Seed item from completed Okiot RGB sortie.','drone'),
+  ('00000000-0000-4000-8000-000000000202','00000000-0000-4000-8000-000000000101','okiot_sortie_01_rgb_0002.jpg',1600,900,'valid','review',3,'Image type: Drone canopy. Hold for second validator review.','drone')
+on conflict (id) do nothing;
+
+insert into public.annotation_objects
+  (id, item_id, tree_observation_id, label, common_name, annotation_kind, bbox, bbox_format, polygon, confidence, source, model_provider, model_version, review_status, is_occluded, is_truncated, quality_flags, notes)
+values
+  (
+    '00000000-0000-4000-8000-000000000301',
+    '00000000-0000-4000-8000-000000000201',
+    'tree-demo-001',
+    'Rhizophora apiculata',
+    'Tall-stilt mangrove',
+    'bbox',
+    '{"x":0.263125,"y":0.208889,"width":0.04625,"height":0.076667}'::jsonb,
+    'normalized',
+    '[{"x":417,"y":190},{"x":456,"y":174},{"x":499,"y":204},{"x":481,"y":252},{"x":430,"y":250}]'::jsonb,
+    91.2,
+    'human',
+    'roboflow',
+    'mangrove-dataset/2',
+    'approved',
+    false,
+    false,
+    array['field_matched'],
+    'Model proposal corrected and approved from field match TREE-NBB-0001.'
+  ),
+  (
+    '00000000-0000-4000-8000-000000000302',
+    '00000000-0000-4000-8000-000000000201',
+    'tree-demo-004',
+    'Bruguiera gymnorhiza',
+    'Large-leafed orange mangrove',
+    'bbox',
+    '{"x":0.44,"y":0.343333,"width":0.03625,"height":0.06}'::jsonb,
+    'normalized',
+    '[]'::jsonb,
+    66.7,
+    'model',
+    'plantnet',
+    'plantnet-interim',
+    'corrected',
+    true,
+    false,
+    array['low_confidence','occluded'],
+    'Needs species confirmation; crown partly hidden by neighboring canopy.'
+  ),
+  (
+    '00000000-0000-4000-8000-000000000303',
+    '00000000-0000-4000-8000-000000000202',
+    'tree-demo-002',
+    'Avicennia marina',
+    'Grey mangrove',
+    'bbox',
+    '{"x":0.3175,"y":0.233333,"width":0.043125,"height":0.071111}'::jsonb,
+    'normalized',
+    '[{"x":501,"y":211},{"x":538,"y":193},{"x":578,"y":222},{"x":563,"y":270},{"x":514,"y":268}]'::jsonb,
+    78.4,
+    'human',
+    'plantnet',
+    'plantnet-interim',
+    'approved',
+    false,
+    false,
+    array['field_matched'],
+    'Bungalon class seed for Avicennia marina species training.'
+  ),
+  (
+    '00000000-0000-4000-8000-000000000304',
+    '00000000-0000-4000-8000-000000000202',
+    'tree-demo-003',
+    'Sonneratia alba',
+    'Mangrove apple',
+    'bbox',
+    '{"x":0.383125,"y":0.271111,"width":0.051875,"height":0.085556}'::jsonb,
+    'normalized',
+    '[{"x":608,"y":247},{"x":651,"y":226},{"x":700,"y":261},{"x":684,"y":318},{"x":626,"y":316}]'::jsonb,
+    89.8,
+    'human',
+    'plantnet',
+    'plantnet-interim',
+    'approved',
+    false,
+    false,
+    array['field_matched'],
+    'Pagatpat class seed for Sonneratia alba species training.'
+  )
+on conflict (id) do nothing;
+
+insert into public.annotation_reviews
+  (id, object_id, decision, corrected_label, notes)
+values
+  ('00000000-0000-4000-8000-000000000401','00000000-0000-4000-8000-000000000301','approved','Rhizophora apiculata','Approved after transect/GNSS match.'),
+  ('00000000-0000-4000-8000-000000000402','00000000-0000-4000-8000-000000000303','approved','Avicennia marina','Approved as Bungalon training example.'),
+  ('00000000-0000-4000-8000-000000000403','00000000-0000-4000-8000-000000000304','approved','Sonneratia alba','Approved as Pagatpat training example.'),
+  ('00000000-0000-4000-8000-000000000404','00000000-0000-4000-8000-000000000302','corrected','Bruguiera gymnorhiza','Corrected and retained as a Pototan training example with occlusion flag.')
+on conflict (id) do nothing;
+
+insert into public.ground_truth_records
+  (id, validation_session_id, tree_observation_id, annotation_object_id, field_code, species, common_name, latitude, longitude, height_m, crown_diameter_m, decision, validator_name, evidence_notes, captured_at)
+values
+  (
+    '00000000-0000-4000-8000-000000000501',
+    'VAL-2026-018',
+    'tree-demo-001',
+    '00000000-0000-4000-8000-000000000301',
+    'NBB-P03-T001',
+    'Rhizophora apiculata',
+    'Tall-stilt mangrove',
+    9.59691,
+    123.11821,
+    11.8,
+    4.2,
+    'matched',
+    'Ana Lim',
+    'Stilt roots and leaf morphology confirmed in plot P03.',
+    '2026-06-24'
+  ),
+  (
+    '00000000-0000-4000-8000-000000000502',
+    'VAL-2026-018',
+    'tree-demo-002',
+    '00000000-0000-4000-8000-000000000303',
+    'NBB-P03-T002',
+    'Avicennia marina',
+    'Grey mangrove',
+    9.59695,
+    123.11825,
+    8.6,
+    3.7,
+    'matched',
+    'Ana Lim',
+    'Bungalon field tag matched to crown box and species reference.',
+    '2026-06-24'
+  ),
+  (
+    '00000000-0000-4000-8000-000000000503',
+    'VAL-2026-018',
+    'tree-demo-003',
+    '00000000-0000-4000-8000-000000000304',
+    'NBB-P03-T003',
+    'Sonneratia alba',
+    'Mangrove apple',
+    9.59702,
+    123.11832,
+    13.4,
+    4.8,
+    'matched',
+    'Ana Lim',
+    'Pagatpat field tag matched to crown box and species reference.',
+    '2026-06-24'
+  ),
+  (
+    '00000000-0000-4000-8000-000000000504',
+    'VAL-2026-018',
+    'tree-demo-004',
+    '00000000-0000-4000-8000-000000000302',
+    'NBB-P03-T004',
+    'Bruguiera gymnorhiza',
+    'Large-leafed orange mangrove',
+    9.59708,
+    123.11837,
+    7.9,
+    3.2,
+    'corrected',
+    'Ana Lim',
+    'Pototan label retained but marked for second review because the crown is occluded.',
+    '2026-06-24'
+  )
+on conflict (id) do nothing;
+
+insert into public.annotation_exports
+  (id, project_id, format, status, item_count, object_count, manifest)
+values
+  (
+    '00000000-0000-4000-8000-000000000601',
+    '00000000-0000-4000-8000-000000000101',
+    'coco',
+    'generated',
+    2,
+    4,
+    '{"labels":["Avicennia marina","Bruguiera gymnorhiza","Rhizophora apiculata","Sonneratia alba","Non-mangrove"],"splits":{"train":1,"valid":1,"test":0}}'::jsonb
+  )
 on conflict (id) do nothing;

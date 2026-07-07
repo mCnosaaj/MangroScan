@@ -1,4 +1,5 @@
 import { batteryPacksService } from "../services/batteryPacksService";
+import { annotationService } from "../services/annotationService";
 import { capturedAssetsService } from "../services/capturedAssetsService";
 import { dronesService } from "../services/dronesService";
 import { flightSessionsService } from "../services/flightSessionsService";
@@ -12,11 +13,17 @@ import { treeObservationsService } from "../services/treeObservationsService";
 import { validationSessionsService } from "../services/validationSessionsService";
 import type {
   BatteryPack,
+  AnnotationExportRecord,
+  AnnotationItem,
+  AnnotationObject,
+  AnnotationProject,
+  AnnotationReview,
   CapturedAsset,
   Checklist,
   Drone,
   FlightSession,
   GrowthModel,
+  GroundTruthRecord,
   Mission,
   ProcessingJob,
   Report,
@@ -40,6 +47,12 @@ export interface WorkspaceData {
   speciesReferences: SpeciesReference[];
   growthModels: GrowthModel[];
   capturedAssets: CapturedAsset[];
+  annotationProjects: AnnotationProject[];
+  annotationItems: AnnotationItem[];
+  annotationObjects: AnnotationObject[];
+  annotationReviews: AnnotationReview[];
+  groundTruthRecords: GroundTruthRecord[];
+  annotationExports: AnnotationExportRecord[];
   processingJobs: ProcessingJob[];
   treeObservations: TreeObservation[];
 }
@@ -58,6 +71,12 @@ export function emptyWorkspaceData(): WorkspaceData {
     speciesReferences: [],
     growthModels: [],
     capturedAssets: [],
+    annotationProjects: [],
+    annotationItems: [],
+    annotationObjects: [],
+    annotationReviews: [],
+    groundTruthRecords: [],
+    annotationExports: [],
     processingJobs: [],
     treeObservations: [],
   };
@@ -87,6 +106,7 @@ export async function loadWorkspaceData(): Promise<{ data: WorkspaceData; errors
     speciesReferences,
     growthModels,
     capturedAssets,
+    annotationWorkspace,
     processingJobs,
     treeObservations,
   ] = await Promise.all([
@@ -102,6 +122,14 @@ export async function loadWorkspaceData(): Promise<{ data: WorkspaceData; errors
     load(speciesReferencesService.list(), [] as SpeciesReference[], "Could not load species references."),
     load(growthModelsService.list(), [] as GrowthModel[], "Could not load growth models."),
     load(capturedAssetsService.list(), [] as CapturedAsset[], "Could not load captured assets."),
+    load(annotationService.listAll(), {
+      annotationProjects: [],
+      annotationItems: [],
+      annotationObjects: [],
+      annotationReviews: [],
+      groundTruthRecords: [],
+      annotationExports: [],
+    }, "Could not load annotation workspace."),
     load(processingJobsService.list(), [] as ProcessingJob[], "Could not load processing jobs."),
     load(treeObservationsService.list(), [] as TreeObservation[], "Could not load tree observations."),
   ]);
@@ -120,6 +148,7 @@ export async function loadWorkspaceData(): Promise<{ data: WorkspaceData; errors
       speciesReferences,
       growthModels,
       capturedAssets,
+      ...annotationWorkspace,
       processingJobs,
       treeObservations,
     },

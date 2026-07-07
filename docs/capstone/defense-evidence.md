@@ -16,8 +16,12 @@
 5. Upload a captured dataset with valid `latitude, longitude` metadata.
 6. Start an AI processing job with a plant image under 10 MB.
 7. Review the persisted top candidate summary on the AI Processing page.
-8. Open Audit Logs and confirm database-triggered activity appears.
-9. Export CSV, GeoJSON, KML, PDF, and Excel reports.
+8. Open Data Annotation, create or select an annotation project, draw a box,
+   approve/correct it for Avicennia marina, Bruguiera gymnorhiza, Rhizophora
+   apiculata, or Sonneratia alba, and export COCO or YOLO labels.
+9. Open Audit Logs and confirm database-triggered activity appears.
+10. Export CSV, GeoJSON, KML, PDF, Excel, COCO, YOLO, and annotation CSV
+    reports.
 
 ## Verification Commands
 
@@ -35,16 +39,18 @@ npm run test
 - PlantNet API keys are never placed in `VITE_` variables.
 - Drone telemetry uses a device secret and validates telemetry ranges before database writes.
 - Table writes are role-gated through Supabase RLS helper functions.
+- Annotation projects, labels, reviews, field truth, and export records are
+  role-gated and audited through Supabase triggers.
 - Audit rows are written by database triggers instead of trusting client-supplied audit data.
 - Suspended or disabled profiles are blocked from protected routes after profile load.
 
 ## AI Limitations
 
-The current classifier is an interim integration with Pl@ntNet. It is useful for workflow validation and candidate suggestions, but it is not a mangrove-specific trained model. Field validation, confidence review, and future model training remain part of the research scope.
+The current classifier is an interim integration with Pl@ntNet. It is useful for workflow validation and candidate suggestions, but it is not a mangrove-specific trained model. Field validation, confidence review, annotation review, and future model training remain part of the research scope.
 
 ## Known Improvement Backlog
 
 - Add authenticated integration tests against a dedicated Supabase test project.
-- Store crown polygons and flight paths as GeoJSON/PostGIS geometry instead of text fields.
+- Store flight paths as GeoJSON/PostGIS geometry instead of text fields.
 - Replace in-browser file retry state with resumable upload sessions if large survey files become common.
 - Add confusion matrix exports once a larger ground-truth validation dataset exists.

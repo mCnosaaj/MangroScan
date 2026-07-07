@@ -13,6 +13,10 @@ and audit logging.
 - Supabase RLS policies that keep Viewer / Guest accounts read-only
 - Database-owned audit logging through triggers
 - Persisted AI processing jobs and tree observations
+- Training-grade annotation projects, object labels, reviews, ground truth, and
+  COCO / YOLO / GeoJSON / CSV exports
+- Active species training classes: Avicennia marina, Bruguiera gymnorhiza,
+  Rhizophora apiculata, and Sonneratia alba
 - Private captured-assets bucket metadata
 - Drone telemetry Edge Function with a device secret
 - PlantNet classifier Edge Function so the API key is never shipped to the
@@ -49,6 +53,7 @@ supabase/drone-telemetry.sql
 supabase/security-hardening.sql
 supabase/ai-results-persistence.sql
 supabase/migrations/20260706000100_capstone_hardening.sql
+supabase/migrations/20260707000100_annotation_workflow.sql
 supabase/seed.sql
 supabase/seed-v2.sql
 ```
@@ -104,6 +109,8 @@ layout overflow, browser console errors, and capstone hardening markers.
 
 Dashboard numbers are derived from Supabase records. Demo tree observations and
 AI jobs come from `supabase/seed-v2.sql`, so a fresh project has visible data
-without hardcoded dashboard fiction.
+without hardcoded dashboard fiction. The Data Annotation workspace adds
+human-editable labels, review decisions, field ground-truth records, and
+training exports for the active annotation project.
 
 For defense walkthroughs, see `docs/capstone/defense-evidence.md`.

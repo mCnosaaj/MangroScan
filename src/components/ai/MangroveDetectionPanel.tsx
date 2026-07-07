@@ -8,21 +8,20 @@ import {
   type DetectionResult,
 } from "../../services/detectionService";
 import { useApp } from "../../context/AppContext";
+import { NON_MANGROVE_LABEL, TARGET_SPECIES, TARGET_SPECIES_LABELS, targetSpeciesFromLabel } from "../../data/speciesTrainingData";
 import { Button } from "../common/Button";
 
 // The public baseline model can't be trusted at the species level -- on real
 // imagery it collapses to a single class (e.g. labels everything "Nypa"). So by
 // default we present one honest "Mangrove" label instead of a misleading species
-// guess. Set VITE_ROBOFLOW_RAW_LABELS=true to show the model's raw class names
-// (useful once a trained species model is wired in).
+// guess. Set VITE_ROBOFLOW_RAW_LABELS=true to inspect the provider's raw class
+// names during debugging; species IDs still need manual review.
 const RAW_LABELS = import.meta.env.VITE_ROBOFLOW_RAW_LABELS === "true";
 
 const LABEL_COLORS: Record<string, string> = {
   Mangrove: "#2dd4bf",
-  "Non-mangrove": "#fb7185",
-  "Avicennia marina": "#2dd4bf",
-  "Rhizophora apiculata": "#a78bfa",
-  "Sonneratia alba": "#f59e0b",
+  [NON_MANGROVE_LABEL]: "#fb7185",
+  ...Object.fromEntries(TARGET_SPECIES.map((species) => [species.scientificName, species.color])),
 };
 const PALETTE = ["#22d3ee", "#f472b6", "#4ade80", "#facc15", "#fb7185", "#818cf8", "#34d399", "#e879f9"];
 
@@ -35,8 +34,10 @@ function isMangrove(rawClass: string): boolean {
 }
 
 function displayLabel(rawClass: string): string {
+  const targetSpecies = targetSpeciesFromLabel(rawClass);
+  if (targetSpecies) return targetSpecies.scientificName;
   if (RAW_LABELS) return rawClass;
-  return isMangrove(rawClass) ? "Mangrove" : "Non-mangrove";
+  return isMangrove(rawClass) ? "Mangrove" : NON_MANGROVE_LABEL;
 }
 
 function colorFor(label: string): string {
@@ -157,10 +158,9 @@ export function MangroveDetectionPanel() {
         <span className="eyebrow">roboflow · {DETECTION_MODEL}</span>
         <h3>Live Mangrove Detection (Beta)</h3>
         <p className="detect-panel__hint">
-          Upload a drone still to detect mangroves. This runs an untrained baseline model, so detections are shown as a
-          single honest <b>Mangrove</b> label rather than a species — the baseline can locate trees but is not reliable
-          at species level. Species ID (Avicennia marina / Rhizophora apiculata / Sonneratia alba) comes after we
-          annotate and train on our own data.
+          Upload a drone still to detect mangroves. This baseline model can help locate possible trees, but species
+          identity stays manual: confirm target classes from roots, leaves, flowers, fruit, bark, habitat, and field
+          validation.
         </p>
       </div>
 
@@ -247,8 +247,8 @@ export function MangroveDetectionPanel() {
                 </p>
               )}
               <p className="detect-species-note">
-                <b>Species:</b> pending trained model — target classes are Avicennia marina · Rhizophora apiculata ·
-                Sonneratia alba, unlocked once we annotate and train on our own data.
+                <b>Species:</b> target classes are {TARGET_SPECIES_LABELS.join(" | ")}. Assign species on the
+                annotation page after reviewer or field validation.
               </p>
               {estimates && (
                 <div className="detect-estimates">

@@ -1,0 +1,632 @@
+<mxfile host="app.diagrams.net" pages="9">
+  <diagram id="pageA" name="Page A - Auth">
+    <mxGraphModel dx="1414" dy="743" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="A_t" parent="1" style="text;html=1;fontSize=16;fontStyle=1;" value="Page A - User Entry &amp; Authentication" vertex="1">
+          <mxGeometry height="30" width="520" x="40" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="A_user" parent="1" style="rounded=1;whiteSpace=wrap;html=1;" value="User / Browser" vertex="1">
+          <mxGeometry height="40" width="180" x="220" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="A_login" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Login (email + password)" vertex="1">
+          <mxGeometry height="40" width="170" x="40" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="A_signup" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Signup (if VITE_ENABLE_PUBLIC_SIGNUP)" vertex="1">
+          <mxGeometry height="40" width="170" x="225" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="A_admin" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Admin Login" vertex="1">
+          <mxGeometry height="40" width="150" x="420" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="A_setpw" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Set Password (invited / recovery)" vertex="1">
+          <mxGeometry height="40" width="180" x="590" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="A_auth" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="AuthContext - supabase.auth" vertex="1">
+          <mxGeometry height="40" width="200" x="220" y="210" as="geometry" />
+        </mxCell>
+        <mxCell id="A_session" parent="1" style="rhombus;whiteSpace=wrap;html=1;" value="Valid Supabase session?" vertex="1">
+          <mxGeometry height="80" width="180" x="230" y="290" as="geometry" />
+        </mxCell>
+        <mxCell id="A_active" parent="1" style="rhombus;whiteSpace=wrap;html=1;" value="profile.status = active?" vertex="1">
+          <mxGeometry height="80" width="180" x="230" y="410" as="geometry" />
+        </mxCell>
+        <mxCell id="A_blocked" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" value="Blocked - forced sign out" vertex="1">
+          <mxGeometry height="40" width="170" x="470" y="430" as="geometry" />
+        </mxCell>
+        <mxCell id="A_A1" parent="1" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" value="To Page B via A1" vertex="1">
+          <mxGeometry height="60" width="140" x="250" y="530" as="geometry" />
+        </mxCell>
+        <mxCell id="A_e1" edge="1" parent="1" source="A_user" style="edgeStyle=orthogonalEdgeStyle;html=1;" target="A_login">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="A_e2" edge="1" parent="1" source="A_user" style="edgeStyle=orthogonalEdgeStyle;html=1;" target="A_signup">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="A_e3" edge="1" parent="1" source="A_user" style="edgeStyle=orthogonalEdgeStyle;html=1;" target="A_admin">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="A_e4" edge="1" parent="1" source="A_login" style="edgeStyle=orthogonalEdgeStyle;html=1;" target="A_auth">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="A_e5" edge="1" parent="1" source="A_signup" style="edgeStyle=orthogonalEdgeStyle;html=1;" target="A_auth">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="A_e6" edge="1" parent="1" source="A_admin" style="edgeStyle=orthogonalEdgeStyle;html=1;" target="A_auth">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="A_e7" edge="1" parent="1" source="A_setpw" style="edgeStyle=orthogonalEdgeStyle;html=1;" target="A_auth">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="A_e8" edge="1" parent="1" source="A_auth" style="edgeStyle=orthogonalEdgeStyle;html=1;" target="A_session">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="A_e9" edge="1" parent="1" source="A_session" style="edgeStyle=orthogonalEdgeStyle;html=1;" target="A_active" value="yes">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="A_e10" edge="1" parent="1" source="A_active" style="edgeStyle=orthogonalEdgeStyle;html=1;" target="A_blocked" value="suspended">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="A_e11" edge="1" parent="1" source="A_active" style="edgeStyle=orthogonalEdgeStyle;html=1;" target="A_A1" value="active">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="pageB" name="Page B - RBAC">
+    <mxGraphModel dx="1100" dy="800" grid="1" gridSize="10" page="1" pageWidth="827" pageHeight="1169">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="B_t" value="Page B - RBAC &amp; Protected Routes" style="text;html=1;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="520" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="B_from" value="From Page A via A1" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="40" y="60" width="150" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="B_prot" value="ProtectedRoute - Outlet guard" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="150" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="B_needpw" value="needsPassword flag set?" style="rhombus;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="220" width="160" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="B_redir" value="Redirect to /set-password" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="260" y="240" width="170" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="B_role" value="Load profile.role" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="330" width="160" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="B_gates" value="Permission gates - permissions.ts" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="40" y="400" width="220" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="B_glist" value="canManageAccounts=Admin&#xa;canManageSitesMissions=Admin,Leader&#xa;canManageFlightsUploads=Admin,Operator&#xa;canManageValidation=Admin,Validator&#xa;canManageReferences=Admin,Specialist&#xa;canManageReports=Admin,Leader&#xa;canManageAiResults=Admin,Leader,Validator,Specialist" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;" vertex="1" parent="1">
+          <mxGeometry x="300" y="330" width="470" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="B_viewer" value="Viewer / Guest = read only" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
+          <mxGeometry x="60" y="470" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="B_B1" value="To Page C via B1" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="80" y="540" width="140" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="B_e1" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="B_from" target="B_prot">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="B_e2" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="B_prot" target="B_needpw">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="B_e3" value="yes" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="B_needpw" target="B_redir">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="B_e4" value="no" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="B_needpw" target="B_role">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="B_e5" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="B_role" target="B_gates">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="B_e6" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="B_gates" target="B_glist">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="B_e7" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="B_gates" target="B_B1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="B_e8" style="edgeStyle=orthogonalEdgeStyle;html=1;dashed=1;" edge="1" parent="1" source="B_role" target="B_viewer">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="pageC" name="Page C - Modules">
+    <mxGraphModel dx="1100" dy="800" grid="1" gridSize="10" page="1" pageWidth="827" pageHeight="1169">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="C_t" value="Page C - Main App Modules" style="text;html=1;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="520" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="C_from" value="From Page B via B1" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="330" y="55" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="C_layout" value="MainLayout - Sidebar + Header + Outlet" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="300" y="120" width="220" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C_dash" value="Dashboard" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="200" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C_sites" value="Survey Sites" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="180" y="200" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C_missions" value="Missions" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="320" y="200" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C_flights" value="Flight Sessions" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="460" y="200" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C_captured" value="Captured Data" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="600" y="200" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C_ai" value="AI Processing" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="256" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C_trees" value="Tree Observations" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="180" y="256" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C_species" value="Species Classification" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="320" y="256" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C_height" value="Height / Age" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="460" y="256" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C_geo" value="Geospatial Map" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="600" y="256" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C_fieldval" value="Field Validation" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="312" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C_accuracy" value="Accuracy Metrics" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="180" y="312" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C_reports" value="Reports / Exports" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="320" y="312" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C_hardware" value="Hardware / Fleet" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="460" y="312" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C_users" value="Users / Roles" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="600" y="312" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C_audit" value="Audit Logs" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="368" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C_settings" value="Settings / References" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="180" y="368" width="120" height="36" as="geometry" />
+        </mxCell>
+        <mxCell id="C_C1" value="To Page D via C1" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="40" y="440" width="130" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="C_C2" value="To Page E via C2" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="180" y="440" width="130" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="C_C3" value="To Page F via C3" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="320" y="440" width="130" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="C_C4" value="To Page G via C4" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="460" y="440" width="130" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="C_C5" value="To Page H via C5" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="600" y="440" width="130" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="C_C6" value="To Page I via C6" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="600" y="368" width="130" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="C_ea" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="C_from" target="C_layout">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C_e1" style="edgeStyle=orthogonalEdgeStyle;html=1;dashed=1;" edge="1" parent="1" source="C_layout" target="C_dash">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C_e2" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="C_sites" target="C_C1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C_e3" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="C_captured" target="C_C2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C_e4" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="C_ai" target="C_C3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C_e5" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="C_fieldval" target="C_C4">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C_e6" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="C_reports" target="C_C5">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="C_e7" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="C_hardware" target="C_C6">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="pageD" name="Page D - Survey/Mission/Flight">
+    <mxGraphModel dx="1100" dy="800" grid="1" gridSize="10" page="1" pageWidth="827" pageHeight="1169">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="D_t" value="Page D - Survey, Mission &amp; Flight Workflow" style="text;html=1;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="560" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="D_from" value="From Page C via C1" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="300" y="55" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="D_site" value="Create Survey Site (Admin/Leader)" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="130" width="170" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="D_mission" value="Create Mission (Admin/Leader)" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="230" y="130" width="170" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="D_hw" value="Register Drone/Sensor/Battery (Admin/Operator)" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="420" y="130" width="180" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="D_flight" value="Create Flight Session + Checklist (Admin/Operator)" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="620" y="130" width="180" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="D_svc" value="Service Layer - sites/missions/flights/drones services" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="240" y="210" width="320" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="D_rls" value="RLS - role permitted?" style="rhombus;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="310" y="290" width="180" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="D_deny" value="Rejected (403)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="560" y="310" width="140" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="D_owner" value="Trigger - set_created_by_from_auth" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="290" y="400" width="220" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="D_db" value="Postgres: survey_sites, missions, mission_history, drones, sensors, battery_packs, flight_sessions, checklists" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;" vertex="1" parent="1">
+          <mxGeometry x="270" y="470" width="270" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="D_audit" value="Trigger - audit_row_change" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="300" y="590" width="210" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="D_D1" value="To Page E via D1" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="620" y="470" width="140" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="D_D2" value="To Page H via D2" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="300" y="660" width="140" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="D_ea" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="D_from" target="D_svc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="D_e1" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="D_svc" target="D_rls">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="D_e2" value="reject" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="D_rls" target="D_deny">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="D_e3" value="allow" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="D_rls" target="D_owner">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="D_e4" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="D_owner" target="D_db">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="D_e5" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="D_db" target="D_audit">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="D_e6" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="D_flight" target="D_D1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="D_e7" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="D_audit" target="D_D2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="pageE" name="Page E - Captured/Storage">
+    <mxGraphModel dx="1100" dy="800" grid="1" gridSize="10" page="1" pageWidth="827" pageHeight="1169">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="E_t" value="Page E - Captured Data &amp; Storage" style="text;html=1;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="520" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="E_fromC" value="From Page C via C2" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="60" y="60" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="E_fromD" value="From Page D via D1" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="250" y="60" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="E_upload" value="Upload captured asset (Admin/Operator)" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="120" y="140" width="220" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="E_svc" value="capturedAssetsService.upload" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="130" y="210" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="E_storage" value="Supabase Storage - captured-assets bucket" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="40" y="290" width="200" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="E_meta" value="captured_assets table - metadata + storage_path" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;" vertex="1" parent="1">
+          <mxGeometry x="290" y="290" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="E_quality" value="Quality status review" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="300" y="400" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="E_E1" value="To Page F via E1" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="560" y="300" width="140" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="E_e1" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="E_fromC" target="E_upload">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="E_e2" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="E_fromD" target="E_upload">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="E_e3" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="E_upload" target="E_svc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="E_e4" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="E_svc" target="E_storage">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="E_e5" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="E_svc" target="E_meta">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="E_e6" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="E_meta" target="E_quality">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="E_e7" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="E_meta" target="E_E1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="pageF" name="Page F - AI Processing">
+    <mxGraphModel dx="1100" dy="800" grid="1" gridSize="10" page="1" pageWidth="827" pageHeight="1169">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="F_t" value="Page F - AI Processing &amp; External AI APIs" style="text;html=1;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="560" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="F_fromC" value="From Page C via C3" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="440" y="60" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="F_fromE" value="From Page E via E1" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="60" y="60" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="F_detectUI" value="Live Mangrove Detection panel" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="140" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="F_jobUI" value="Start Processing Job (canManageAiResults)" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="440" y="140" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="F_detectSvc" value="detectionService.detectMangroves" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="60" y="210" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="F_aiSvc" value="aiService.classifySpeciesImage" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="440" y="210" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="F_edgeRobo" value="Edge Fn - roboflow-detect (ROBOFLOW_API_KEY secret)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="40" y="280" width="240" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="F_edgePlant" value="Edge Fn - plantnet-classify (PLANTNET_API_KEY secret)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="420" y="280" width="240" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="F_robo" value="Roboflow API - mangrove detection" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="350" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="F_plant" value="PlantNet API - species classification" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="440" y="350" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="F_saveImg" value="Best-effort save image to captured_assets" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="420" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="F_persist" value="processing_jobs + tree_observations" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;" vertex="1" parent="1">
+          <mxGeometry x="430" y="420" width="220" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="F_F1" value="To Page G via F1" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="430" y="530" width="140" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="F_F2" value="To Page H via F2" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="600" y="530" width="140" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="F_e1" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="F_fromE" target="F_detectUI">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F_e2" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="F_fromC" target="F_jobUI">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F_e3" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="F_detectUI" target="F_detectSvc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F_e4" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="F_jobUI" target="F_aiSvc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F_e5" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="F_detectSvc" target="F_edgeRobo">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F_e6" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="F_aiSvc" target="F_edgePlant">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F_e7" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="F_edgeRobo" target="F_robo">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F_e8" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="F_edgePlant" target="F_plant">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F_e9" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="F_detectSvc" target="F_saveImg">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F_e10" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="F_plant" target="F_persist">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F_e11" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="F_persist" target="F_F1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="F_e12" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="F_persist" target="F_F2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="pageG" name="Page G - Validation/Accuracy">
+    <mxGraphModel dx="1100" dy="800" grid="1" gridSize="10" page="1" pageWidth="827" pageHeight="1169">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="G_t" value="Page G - Field Validation &amp; Accuracy" style="text;html=1;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="520" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="G_fromC" value="From Page C via C4" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="60" y="60" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="G_fromF" value="From Page F via F1" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="250" y="60" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="G_val" value="Validation session (Admin/Validator)" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="140" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="G_correct" value="Correct tree validation status" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="290" y="140" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="G_svc" value="validationSessions + treeObservations services" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="130" y="210" width="280" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="G_db" value="validation_sessions, tree_observations.validation_status" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;" vertex="1" parent="1">
+          <mxGeometry x="150" y="290" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="G_metrics" value="Accuracy Metrics - matched / false pos / false neg" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="140" y="400" width="260" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="G_G1" value="To Page H via G1" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="450" y="300" width="140" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="G_e1" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="G_fromC" target="G_val">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="G_e2" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="G_fromF" target="G_val">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="G_e3" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="G_val" target="G_svc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="G_e4" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="G_correct" target="G_svc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="G_e5" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="G_svc" target="G_db">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="G_e6" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="G_db" target="G_metrics">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="G_e7" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="G_db" target="G_G1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="pageH" name="Page H - Reports/Audit">
+    <mxGraphModel dx="1100" dy="800" grid="1" gridSize="10" page="1" pageWidth="827" pageHeight="1169">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="H_t" value="Page H - Reports, Exports &amp; Audit Logs" style="text;html=1;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="560" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="H_fromC" value="From Page C via C5" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="40" y="60" width="140" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="H_fromD" value="From Page D via D2" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="450" y="60" width="140" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="H_fromF" value="From Page F via F2" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="600" y="60" width="140" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="H_fromG" value="From Page G via G1" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="450" y="130" width="140" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="H_reportSvc" value="reportsService (canManageReports)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+          <mxGeometry x="40" y="150" width="220" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="H_exports" value="Exports - CSV, GeoJSON, KML, PDF, Excel" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="230" width="240" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="H_audit" value="audit_logs - DB triggered, not client trusted" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="470" y="250" width="240" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="H_auditView" value="Audit Logs page (Admin)" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="490" y="360" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="H_e1" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="H_fromC" target="H_reportSvc">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="H_e2" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="H_reportSvc" target="H_exports">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="H_e3" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="H_fromD" target="H_audit">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="H_e4" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="H_fromF" target="H_audit">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="H_e5" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="H_fromG" target="H_audit">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="H_e6" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="H_audit" target="H_auditView">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="pageI" name="Page I - Telemetry/Hardware">
+    <mxGraphModel dx="1100" dy="800" grid="1" gridSize="10" page="1" pageWidth="827" pageHeight="1169">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="I_t" value="Page I - Drone Telemetry &amp; Hardware" style="text;html=1;fontSize=16;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="520" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="I_fromC" value="From Page C via C6" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="470" y="60" width="150" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="I_device" value="Drone device / telemetry client" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="60" width="200" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="I_edge" value="Edge Fn - drone-telemetry (DRONE_TELEMETRY_KEY secret)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+          <mxGeometry x="40" y="140" width="240" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="I_check" value="Valid device key + value ranges?" style="rhombus;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="80" y="210" width="180" height="90" as="geometry" />
+        </mxCell>
+        <mxCell id="I_rej" value="401 / 400 reject" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;" vertex="1" parent="1">
+          <mxGeometry x="300" y="230" width="150" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="I_db" value="drone_telemetry + drones update (service role)" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="330" width="230" height="80" as="geometry" />
+        </mxCell>
+        <mxCell id="I_hw" value="Hardware / Fleet UI - realtime subscribe" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+          <mxGeometry x="70" y="440" width="220" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="I_I1" value="To Page C via I1" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+          <mxGeometry x="360" y="440" width="140" height="50" as="geometry" />
+        </mxCell>
+        <mxCell id="I_e1" value="x-device-key secret" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="I_device" target="I_edge">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="I_e2" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="I_edge" target="I_check">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="I_e3" value="invalid" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="I_check" target="I_rej">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="I_e4" value="valid" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="I_check" target="I_db">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="I_e5" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="I_db" target="I_hw">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="I_e6" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="I_fromC" target="I_hw">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="I_e7" style="edgeStyle=orthogonalEdgeStyle;html=1;" edge="1" parent="1" source="I_hw" target="I_I1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

@@ -1,0 +1,272 @@
+%% MangroScan - Full System Flowchart (defense-ready, multi-page)
+%% Paste into draw.io via: Arrange > Insert > Advanced > Mermaid
+%% Or render at mermaid.live. Subgraphs act as printable Pages A-I.
+flowchart TD
+
+  %% ============ PAGE A - USER ENTRY & AUTHENTICATION ============
+  subgraph PA["Page A - User Entry & Authentication"]
+    direction TB
+    visitor(["User / Browser"])
+    login["Login (email + password)"]
+    signup["Signup (only if VITE_ENABLE_PUBLIC_SIGNUP=true)"]
+    adminlogin["Admin Login"]
+    setpw["Set Password (invited / recovery)"]
+    authctx["AuthContext - supabase.auth"]
+    session{"Valid Supabase session?"}
+    active{"profile.status = active?"}
+    blocked["Blocked - forced sign out"]
+    a1((To B: A1))
+    visitor --> login
+    visitor --> signup
+    visitor --> adminlogin
+    visitor --> setpw
+    login --> authctx
+    signup --> authctx
+    adminlogin --> authctx
+    setpw --> authctx
+    authctx --> session
+    session -->|no| login
+    session -->|yes| active
+    active -->|suspended / disabled| blocked
+    active -->|active| a1
+  end
+
+  %% ============ PAGE B - RBAC & PROTECTED ROUTES ============
+  subgraph PB["Page B - RBAC & Protected Routes"]
+    direction TB
+    b_from((From A: A1))
+    protected["ProtectedRoute - Outlet guard"]
+    needpw{"needsPassword flag set?"}
+    setpwredir["Redirect to /set-password"]
+    roleload["Load profile.role"]
+    gates["Permission gates - permissions.ts"]
+    g1["canManageAccounts = Admin"]
+    g2["canManageSitesMissions = Admin, Leader"]
+    g3["canManageFlightsUploads = Admin, Operator"]
+    g4["canManageValidation = Admin, Validator"]
+    g5["canManageReferences = Admin, Specialist"]
+    g6["canManageReports = Admin, Leader"]
+    g7["canManageAiResults = Admin, Leader, Validator, Specialist"]
+    viewer["Viewer / Guest = read only"]
+    b1((To C: B1))
+    b_from --> protected --> needpw
+    needpw -->|yes| setpwredir
+    needpw -->|no| roleload --> gates
+    gates --> g1
+    gates --> g2
+    gates --> g3
+    gates --> g4
+    gates --> g5
+    gates --> g6
+    gates --> g7
+    roleload --> viewer
+    gates --> b1
+    viewer --> b1
+  end
+
+  %% ============ PAGE C - MAIN APP MODULES ============
+  subgraph PC["Page C - Main App Modules"]
+    direction TB
+    c_from((From B: B1))
+    layout["MainLayout - Sidebar + Header + Outlet"]
+    dash["Dashboard"]
+    sites["Survey Sites"]
+    missions["Missions"]
+    flights["Flight Sessions"]
+    captured["Captured Data"]
+    ai["AI Processing"]
+    trees["Tree Observations"]
+    speciespg["Species Classification"]
+    heightpg["Height / Age"]
+    geo["Geospatial Map"]
+    fieldval["Field Validation"]
+    accuracy["Accuracy Metrics"]
+    reportspg["Reports / Exports"]
+    hardware["Hardware / Fleet"]
+    usersroles["Users / Roles"]
+    auditpg["Audit Logs"]
+    settings["Settings / References"]
+    c1((To D: C1))
+    c2((To E: C2))
+    c3((To F: C3))
+    c4((To G: C4))
+    c5((To H: C5))
+    c6((To I: C6))
+    c_from --> layout
+    layout --> dash
+    layout --> sites
+    layout --> missions
+    layout --> flights
+    layout --> captured
+    layout --> ai
+    layout --> trees
+    layout --> speciespg
+    layout --> heightpg
+    layout --> geo
+    layout --> fieldval
+    layout --> accuracy
+    layout --> reportspg
+    layout --> hardware
+    layout --> usersroles
+    layout --> auditpg
+    layout --> settings
+    sites --> c1
+    missions --> c1
+    flights --> c1
+    captured --> c2
+    ai --> c3
+    fieldval --> c4
+    accuracy --> c4
+    reportspg --> c5
+    auditpg --> c5
+    hardware --> c6
+  end
+
+  %% ============ PAGE D - SURVEY, MISSION & FLIGHT WORKFLOW ============
+  subgraph PD["Page D - Survey, Mission & Flight Workflow"]
+    direction TB
+    d_from((From C: C1))
+    createSite["Create Survey Site (Admin/Leader)"]
+    createMission["Create Mission (Admin/Leader)"]
+    regHw["Register Drone / Sensor / Battery (Admin/Operator)"]
+    createFlight["Create Flight Session + Checklist (Admin/Operator)"]
+    svcD["Service layer - surveySites, missions, flightSessions, drones, sensors"]
+    rlsD{"RLS - role permitted?"}
+    denyD["Rejected"]
+    trigOwnerD["Trigger - set_created_by_from_auth"]
+    trigAuditD["Trigger - audit_row_change"]
+    dbD[("Postgres: survey_sites, missions, mission_history, drones, sensors, battery_packs, flight_sessions, checklists")]
+    d1((To E: D1))
+    d2((To H: D2))
+    d_from --> createSite
+    d_from --> createMission
+    d_from --> regHw
+    d_from --> createFlight
+    createSite --> svcD
+    createMission --> svcD
+    regHw --> svcD
+    createFlight --> svcD
+    svcD --> rlsD
+    rlsD -->|reject| denyD
+    rlsD -->|allow| trigOwnerD --> dbD --> trigAuditD
+    createFlight --> d1
+    trigAuditD --> d2
+  end
+
+  %% ============ PAGE E - CAPTURED DATA & STORAGE ============
+  subgraph PE["Page E - Captured Data & Storage"]
+    direction TB
+    e_fromC((From C: C2))
+    e_fromD((From D: D1))
+    upload["Upload captured asset (Admin/Operator)"]
+    capsvc["capturedAssetsService.upload"]
+    storage[("Supabase Storage - captured-assets bucket")]
+    metaE[("captured_assets table - metadata + storage_path")]
+    quality["Quality status review"]
+    e1((To F: E1))
+    e_fromC --> upload
+    e_fromD --> upload
+    upload --> capsvc
+    capsvc --> storage
+    capsvc --> metaE
+    metaE --> quality
+    metaE --> e1
+  end
+
+  %% ============ PAGE F - AI PROCESSING & EXTERNAL AI APIs ============
+  subgraph PF["Page F - AI Processing & External AI APIs"]
+    direction TB
+    f_fromC((From C: C3))
+    f_fromE((From E: E1))
+    detectUI["Live Mangrove Detection panel"]
+    jobUI["Start Processing Job (canManageAiResults)"]
+    detectSvc["detectionService.detectMangroves"]
+    aiSvc["aiService.classifySpeciesImage"]
+    edgeRobo["Edge Fn - roboflow-detect (ROBOFLOW_API_KEY secret)"]
+    edgePlant["Edge Fn - plantnet-classify (PLANTNET_API_KEY secret)"]
+    robo["Roboflow API - mangrove detection"]
+    plant["PlantNet API - species classification"]
+    saveImg["Best-effort save image to captured_assets"]
+    persistF[("processing_jobs + tree_observations")]
+    f1((To G: F1))
+    f2((To H: F2))
+    f_fromE --> detectUI --> detectSvc --> edgeRobo --> robo
+    detectSvc --> saveImg
+    f_fromC --> jobUI --> aiSvc --> edgePlant --> plant --> persistF
+    persistF --> f1
+    persistF --> f2
+  end
+
+  %% ============ PAGE G - FIELD VALIDATION & ACCURACY ============
+  subgraph PG["Page G - Field Validation & Accuracy"]
+    direction TB
+    g_fromC((From C: C4))
+    g_fromF((From F: F1))
+    valSession["Validation session (Admin/Validator)"]
+    correct["Correct tree validation status"]
+    valSvc["validationSessions + treeObservations services"]
+    valDb[("validation_sessions, tree_observations.validation_status")]
+    metrics["Accuracy Metrics - matched / false pos / false neg"]
+    g1((To H: G1))
+    g_fromC --> valSession
+    g_fromC --> correct
+    g_fromF --> valSession
+    valSession --> valSvc
+    correct --> valSvc
+    valSvc --> valDb
+    valDb --> metrics
+    valDb --> g1
+  end
+
+  %% ============ PAGE H - REPORTS, EXPORTS & AUDIT LOGS ============
+  subgraph PH["Page H - Reports, Exports & Audit Logs"]
+    direction TB
+    h_fromC((From C: C5))
+    h_fromD((From D: D2))
+    h_fromF((From F: F2))
+    h_fromG((From G: G1))
+    reportSvc["reportsService (canManageReports)"]
+    exportsH["Exports - CSV, GeoJSON, KML, PDF, Excel"]
+    auditSink[("audit_logs - DB triggered, not client trusted")]
+    auditView["Audit Logs page (Admin)"]
+    h_fromC --> reportSvc --> exportsH
+    h_fromD --> auditSink
+    h_fromF --> auditSink
+    h_fromG --> auditSink
+    auditSink --> auditView
+  end
+
+  %% ============ PAGE I - DRONE TELEMETRY & HARDWARE ============
+  subgraph PI["Page I - Drone Telemetry & Hardware"]
+    direction TB
+    i_fromC((From C: C6))
+    device(["Drone device / telemetry client"])
+    edgeTel["Edge Fn - drone-telemetry (DRONE_TELEMETRY_KEY secret)"]
+    checkTel{"Valid device key + value ranges?"}
+    rejTel["401 / 400 reject"]
+    telDb[("drone_telemetry + drones update - service role")]
+    hwUi["Hardware / Fleet UI - realtime subscribe"]
+    i1((To C: I1))
+    device -->|x-device-key secret| edgeTel --> checkTel
+    checkTel -->|invalid| rejTel
+    checkTel -->|valid| telDb --> hwUi
+    i_fromC --> hwUi
+    hwUi --> i1
+  end
+
+  %% ============ OFF-PAGE CONNECTOR LINKS ============
+  a1 --> b_from
+  b1 --> c_from
+  c1 --> d_from
+  c2 --> e_fromC
+  c3 --> f_fromC
+  c4 --> g_fromC
+  c5 --> h_fromC
+  c6 --> i_fromC
+  d1 --> e_fromD
+  d2 --> h_fromD
+  e1 --> f_fromE
+  f1 --> g_fromF
+  f2 --> h_fromF
+  g1 --> h_fromG
+  i1 --> hardware

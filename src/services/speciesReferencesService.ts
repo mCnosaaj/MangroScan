@@ -8,6 +8,10 @@ interface SpeciesRow {
   scientific_name: string;
   common_name: string;
   local_name: string;
+  label_class: string | null;
+  class_index: number | null;
+  identifying_marks: string[] | null;
+  target_count: number | null;
   growth_rate: number;
   description: string;
   active: boolean;
@@ -26,7 +30,7 @@ interface GrowthModelRow {
   notes: string;
 }
 
-const SPECIES_COLUMNS = "id, scientific_name, common_name, local_name, growth_rate, description, active, created_by";
+const SPECIES_COLUMNS = "id, scientific_name, common_name, local_name, label_class, class_index, identifying_marks, target_count, growth_rate, description, active, created_by";
 const GROWTH_MODEL_COLUMNS = "id, species_id, name, formula_type, expression, min_height, max_height, source, notes";
 
 function toSpecies(row: SpeciesRow): SpeciesReference {
@@ -35,6 +39,10 @@ function toSpecies(row: SpeciesRow): SpeciesReference {
     scientificName: row.scientific_name,
     commonName: row.common_name,
     localName: row.local_name,
+    labelClass: row.label_class ?? row.scientific_name,
+    classIndex: row.class_index ?? undefined,
+    identifyingMarks: row.identifying_marks ?? [],
+    targetCount: row.target_count ?? undefined,
     growthRate: row.growth_rate,
     description: row.description,
     active: row.active,
@@ -68,6 +76,10 @@ export const speciesReferencesService = {
       scientific_name: entity.scientificName,
       common_name: entity.commonName,
       local_name: entity.localName,
+      label_class: entity.labelClass ?? entity.scientificName,
+      class_index: entity.classIndex ?? null,
+      identifying_marks: entity.identifyingMarks ?? [],
+      target_count: entity.targetCount ?? 400,
       growth_rate: entity.growthRate,
       description: entity.description,
       active: entity.active,

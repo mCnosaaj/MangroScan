@@ -67,6 +67,10 @@ create or replace function public.can_manage_ai_results()
 returns boolean language sql security definer set search_path = public stable
 as $$ select public.has_role('System Administrator', 'Researcher / Project Leader', 'Field Validator', 'Environmental Specialist') $$;
 
+create or replace function public.can_manage_annotations()
+returns boolean language sql security definer set search_path = public stable
+as $$ select public.has_role('System Administrator', 'Researcher / Project Leader', 'Field Validator', 'Environmental Specialist') $$;
+
 create or replace function public.current_profile_label()
 returns text
 language sql
