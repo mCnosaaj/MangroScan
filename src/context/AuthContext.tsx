@@ -48,6 +48,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const currentUserIdRef = useRef<string | null>(null);
+  const sessionSyncRef = useRef<Promise<void> | null>(null);
+  const sessionInitializedRef = useRef(false);
 
   useEffect(() => {
     if (!isSupabaseConfigured) {
@@ -69,20 +71,39 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const syncSession = async (session: Session | null) => {
       const nextUser = session?.user ?? null;
       const nextUserId = nextUser?.id ?? null;
-      if (nextUserId === currentUserIdRef.current) return;
+      if (nextUserId === currentUserIdRef.current && sessionSyncRef.current) {
+        await sessionSyncRef.current;
+        return;
+      }
+      if (nextUserId === currentUserIdRef.current && sessionInitializedRef.current) return;
       currentUserIdRef.current = nextUserId;
-      setUser(nextUser);
-      if (nextUser) {
-        await loadProfile(nextUser.id).catch(() => setProfile(null));
-      } else {
-        setProfile(null);
+      setLoading(true);
+      const sync = (async () => {
+        setUser(nextUser);
+        if (nextUser) {
+          await loadProfile(nextUser.id).catch(() => setProfile(null));
+        } else {
+          setProfile(null);
+        }
+      })();
+      sessionSyncRef.current = sync;
+      try {
+        await sync;
+      } finally {
+        if (currentUserIdRef.current === nextUserId && sessionSyncRef.current === sync) {
+          sessionSyncRef.current = null;
+          sessionInitializedRef.current = true;
+          setLoading(false);
+        }
       }
     };
 
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      await syncSession(session);
-      setLoading(false);
-    });
+    supabase.auth.getSession()
+      .then(({ data: { session } }) => syncSession(session))
+      .catch(() => {
+        sessionInitializedRef.current = true;
+        setLoading(false);
+      });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
       void syncSession(session);

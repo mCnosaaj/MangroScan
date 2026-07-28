@@ -1,5 +1,7 @@
 import { AuditLog, Empty, PageHeader, Toolbar, auditService, useEffect, useState } from "./shared";
 import { formatDateTime } from "../../utils/date";
+import { TablePagination } from "../../components/common/TablePagination";
+import { useTablePagination } from "../../hooks/useTablePagination";
 
 export function AuditLogsPage() {
   const [query, setQuery] = useState("");
@@ -13,6 +15,7 @@ export function AuditLogsPage() {
   const rows = logs.filter((log) =>
     `${log.user} ${log.action} ${log.record} ${log.entity}`.toLowerCase().includes(query.toLowerCase()),
   );
+  const pagination = useTablePagination(rows);
 
   return (
     <div className="page">
@@ -21,7 +24,7 @@ export function AuditLogsPage() {
         eyebrow="audit_logs - immutable activity trail"
         title="Audit Logs & System Activity"
       />
-      <Toolbar query={query} setQuery={setQuery} placeholder="Search user, action, record, or entity" />
+      <Toolbar query={query} setQuery={(value) => { setQuery(value); pagination.resetPage(); }} placeholder="Search user, action, record, or entity" />
       <section className="panel table-panel">
         <div className="table-scroll">
           <table>
@@ -39,7 +42,7 @@ export function AuditLogsPage() {
             <tbody>
               {loading ? (
                 <tr><td colSpan={7}>Loading audit trail...</td></tr>
-              ) : rows.map((log) => (
+              ) : pagination.visibleRows.map((log) => (
                 <tr key={log.id}>
                   <td>{formatDateTime(log.timestamp)}</td>
                   <td>{log.user}</td>
@@ -53,6 +56,7 @@ export function AuditLogsPage() {
             </tbody>
           </table>
         </div>
+        <TablePagination page={pagination.page} pageSize={pagination.pageSize} total={rows.length} onPageChange={pagination.setPage} onPageSizeChange={pagination.setPageSize} />
         <Empty show={!loading && !rows.length} />
       </section>
     </div>

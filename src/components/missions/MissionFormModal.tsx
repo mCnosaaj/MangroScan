@@ -1,32 +1,34 @@
-import { CalendarClock, Check, ChevronLeft, ChevronRight, ClipboardList, MapPinned, Plane, ShieldCheck } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { useApp } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
-import { profilesService, type ProfileDirectoryEntry } from "../../services/profilesService";
-import type { Mission, MissionStatus } from "../../types";
-import { nowIso } from "../../utils/date";
-import { Button } from "../common/Button";
+import { APP_ROLE } from "../../lib/authz";
 import { Modal } from "../common/Modal";
+import { MissionCreationJourney } from "./MissionCreationJourney";
 
-const blank = { title:"", code:"", siteId:"", objective:"", plannedStart:"", plannedEnd:"", coverageTarget:"", droneId:"", sensorIds:[] as string[], pilot:"", validator:"", approvedBy:"", priority:"medium", status:"planned" as MissionStatus, weatherRisk:"", scheduleReason:"", notes:"" };
-const steps = [{label:"Mission Details",icon:ClipboardList},{label:"Site & Coverage",icon:MapPinned},{label:"Team & Aircraft",icon:Plane},{label:"Schedule & Risk",icon:CalendarClock}];
+/**
+ * Preserves the original modal entry point while reusing the complete
+ * journey component used by /research/missions/new.
+ */
 export function MissionFormModal() {
-  const { addMission, closeMissionModal, drones, sensors, surveySites, isMissionModalOpen } = useApp(); const { profile } = useAuth(); const [form,setForm]=useState(blank); const [step,setStep]=useState(0);
-  const [people, setPeople] = useState<ProfileDirectoryEntry[]>([]);
-  useEffect(() => {
-    if (!isMissionModalOpen) return;
-    profilesService.listDirectory().then(setPeople).catch(() => setPeople([]));
-  }, [isMissionModalOpen]);
-  const close=()=>{setStep(0);closeMissionModal()};
-  const submit=(event:FormEvent)=>{event.preventDefault(); const site=surveySites.find(s=>s.id===form.siteId); if(!site)return; const code=form.code || `MSN-${new Date().getFullYear()}-${Date.now().toString().slice(-3)}`; const mission:Mission={id:`mission-${Date.now()}`,code,title:form.title,siteId:form.siteId,siteName:site.name,objective:form.objective,plannedStart:form.plannedStart,plannedEnd:form.plannedEnd,status:form.status,coverageTarget:Number(form.coverageTarget),coverageCompleted:0,team:[form.pilot,form.validator].filter(Boolean),droneId:form.droneId,sensorIds:form.sensorIds,approvedBy:form.approvedBy,notes:[`Priority: ${form.priority}`,form.weatherRisk&&`Weather risk: ${form.weatherRisk}`,form.scheduleReason&&`Schedule reason: ${form.scheduleReason}`,form.notes].filter(Boolean).join(" - "),history:[{id:`history-${Date.now()}`,status:form.status,changedAt:nowIso(),changedBy:profile?.name || "Unknown user",reason:form.scheduleReason||undefined}]}; addMission(mission);setForm(blank);setStep(0)};
-  const set=(key:keyof typeof form,value:string)=>setForm({...form,[key]:value});
-  return <Modal open={isMissionModalOpen} onClose={close} title="Create Mission" description="Build a traceable survey plan across four focused steps." size="lg"><form className="mission-wizard" onSubmit={submit}>
-    <div className="wizard-steps">{steps.map(({label,icon:Icon},i)=><button type="button" key={label} className={`${i===step?"active":""} ${i<step?"complete":""}`} onClick={()=>setStep(i)}><span>{i<step?<Check size={15}/>:<Icon size={15}/>}</span><small>Step {i+1}</small><strong>{label}</strong></button>)}</div>
-    <div className="wizard-body">
-      {step===0&&<div className="form-section"><div className="form-section-heading"><span><ClipboardList size={17}/></span><div><strong>Mission identity</strong><small>Define how this survey appears in operational records.</small></div></div><div className="form-grid"><label className="field field--wide"><span>Mission title <b>*</b></span><input aria-label="Mission title" required value={form.title} onChange={e=>set("title",e.target.value)} placeholder="SIIT Mangrove Baseline Survey"/></label><label className="field"><span>Mission code</span><input aria-label="Mission code" value={form.code} onChange={e=>set("code",e.target.value)} placeholder="Auto-generated if blank"/><small className="field__helper">Use the approved survey naming convention.</small></label><label className="field"><span>Mission objective <b>*</b></span><select aria-label="Mission objective" required value={form.objective} onChange={e=>set("objective",e.target.value)}><option value="">Select objective</option><option>Baseline tree detection and counting</option><option>Species classification and distribution</option><option>Canopy height and age approximation</option><option>Restoration progress monitoring</option><option>Post-event environmental assessment</option></select></label><label className="field"><span>Mission priority</span><select aria-label="Mission priority" value={form.priority} onChange={e=>set("priority",e.target.value)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="urgent">Urgent</option></select></label><label className="field"><span>Mission status</span><select aria-label="Mission status" value={form.status} onChange={e=>set("status",e.target.value)}><option value="planned">Planned</option><option value="postponed">Postponed</option><option value="rescheduled">Rescheduled</option></select></label></div></div>}
-      {step===1&&<div className="form-section"><div className="form-section-heading"><span><MapPinned size={17}/></span><div><strong>Survey site and target</strong><small>Connect the mission to a registered boundary and measurable coverage.</small></div></div><div className="form-grid"><label className="field field--wide"><span>Survey site <b>*</b></span><select aria-label="Survey site" required value={form.siteId} onChange={e=>set("siteId",e.target.value)}><option value="">Select registered site</option>{surveySites.filter(s=>s.status==="active").map(s=><option key={s.id} value={s.id}>{s.code} · {s.name} · {s.areaHectares} ha</option>)}</select></label><label className="field"><span>Coverage target (hectares) <b>*</b></span><input aria-label="Coverage target" required min="0.1" step="0.1" type="number" value={form.coverageTarget} onChange={e=>set("coverageTarget",e.target.value)}/><small className="field__helper">Must remain within the registered site boundary.</small></label><div className="form-insight"><MapPinned size={18}/><div><strong>Boundary-aware planning</strong><p>Monitoring plots and flight paths will be linked when the flight session is created.</p></div></div></div></div>}
-      {step===2&&<div className="form-section"><div className="form-section-heading"><span><Plane size={17}/></span><div><strong>Team and equipment assignment</strong><small>Choose mission-ready resources with current calibration records.</small></div></div><div className="form-grid"><label className="field"><span>Assigned drone <b>*</b></span><select aria-label="Assigned drone" required value={form.droneId} onChange={e=>set("droneId",e.target.value)}><option value="">Select available drone</option>{drones.filter(d=>d.status==="available").map(d=><option key={d.id} value={d.id}>{d.name} · {d.model}</option>)}</select></label><label className="field"><span>Assigned pilot <b>*</b></span><select aria-label="Assigned pilot" required value={form.pilot} onChange={e=>set("pilot",e.target.value)}><option value="">Select drone operator</option>{people.filter(u=>u.role.includes("Operator")).map(u=><option key={u.id}>{u.name}</option>)}</select></label><label className="field"><span>Assigned validator</span><select aria-label="Assigned validator" value={form.validator} onChange={e=>set("validator",e.target.value)}><option value="">Assign later</option>{people.filter(u=>u.role.includes("Validator")).map(u=><option key={u.id}>{u.name}</option>)}</select></label><label className="field"><span>Approved by <b>*</b></span><select aria-label="Approved by" required value={form.approvedBy} onChange={e=>set("approvedBy",e.target.value)}><option value="">Select approver</option>{people.filter(u=>u.role.includes("Leader")||u.role.includes("Specialist")||u.role.includes("Administrator")).map(u=><option key={u.id}>{u.name}</option>)}</select></label><div className="field field--wide"><span>Assigned sensors</span><div className="select-card-grid">{sensors.map(sensor=><label className={`select-card ${form.sensorIds.includes(sensor.id)?"selected":""}`} key={sensor.id}><input type="checkbox" checked={form.sensorIds.includes(sensor.id)} onChange={e=>setForm({...form,sensorIds:e.target.checked?[...form.sensorIds,sensor.id]:form.sensorIds.filter(id=>id!==sensor.id)})}/><span className="choice-card__box"><Check size={13}/></span><span><strong>{sensor.name}</strong><small>{sensor.type} · Calibration {sensor.calibrationStatus}</small></span></label>)}</div></div></div></div>}
-      {step===3&&<div className="form-section"><div className="form-section-heading"><span><CalendarClock size={17}/></span><div><strong>Schedule and operational risk</strong><small>Record the planned window and any factors affecting flight readiness.</small></div></div><div className="form-grid"><label className="field"><span>Planned start <b>*</b></span><input aria-label="Planned start" type="datetime-local" required value={form.plannedStart} onChange={e=>set("plannedStart",e.target.value)}/></label><label className="field"><span>Planned end <b>*</b></span><input aria-label="Planned end" type="datetime-local" required value={form.plannedEnd} onChange={e=>set("plannedEnd",e.target.value)}/></label><label className="field field--wide"><span>Weather risk notes</span><textarea aria-label="Weather risk notes" rows={2} value={form.weatherRisk} onChange={e=>set("weatherRisk",e.target.value)} placeholder="Wind, tide, visibility, rainfall, or access risks"/></label>{(form.status==="postponed"||form.status==="rescheduled")&&<label className="field field--wide"><span>Postponement / rescheduling reason <b>*</b></span><textarea aria-label="Schedule change reason" required rows={2} value={form.scheduleReason} onChange={e=>set("scheduleReason",e.target.value)}/></label>}<label className="field field--wide"><span>General mission notes</span><textarea aria-label="Mission notes" rows={3} value={form.notes} onChange={e=>set("notes",e.target.value)}/></label><div className="form-insight form-insight--success"><ShieldCheck size={18}/><div><strong>Ready for final review</strong><p>The flight cannot begin until its pre-flight checklist passes.</p></div></div></div></div>}
-    </div><div className="wizard-actions"><Button type="button" variant="ghost" onClick={close}>Cancel</Button><span/><Button type="button" variant="outline" disabled={step===0} icon={<ChevronLeft size={16}/>} onClick={()=>setStep(s=>s-1)}>Back</Button>{step<steps.length-1?<Button type="button" onClick={()=>setStep(s=>s+1)}>Continue <ChevronRight size={16}/></Button>:<Button type="submit" icon={<Check size={16}/>}>Create Mission</Button>}</div>
-  </form></Modal>;
+  const { closeMissionModal, isMissionModalOpen } = useApp();
+  const { profile } = useAuth();
+  const navigate = useNavigate();
+
+  return <Modal
+    description="Create a relational survey plan across site, coverage, team, resources, batteries, and sorties."
+    onClose={closeMissionModal}
+    open={isMissionModalOpen}
+    size="lg"
+    title="Create Mission"
+  >
+    {isMissionModalOpen && <MissionCreationJourney
+      compact
+      onCreated={(result) => {
+        closeMissionModal();
+        navigate(profile?.role === APP_ROLE.researcher
+          ? `/research/missions/${result.mission_id}`
+          : "/admin/missions");
+      }}
+    />}
+  </Modal>;
 }

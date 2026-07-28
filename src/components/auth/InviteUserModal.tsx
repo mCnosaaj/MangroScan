@@ -12,7 +12,7 @@ interface InviteUserModalProps {
   assignableRoles: readonly string[];
 }
 
-const blank = { email: "", name: "", organization: "", role: "Viewer / Guest" };
+const blank = { email: "", name: "", organization: "", role: "researcher" };
 
 export function InviteUserModal({ open, onClose, onInvited, assignableRoles }: InviteUserModalProps) {
   const { showToast } = useApp();

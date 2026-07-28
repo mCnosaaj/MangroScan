@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { PasswordField } from "../components/auth/PasswordField";
 import { Button } from "../components/common/Button";
+import { BrandLogo } from "../components/common/BrandLogo";
 import { isPublicSignupEnabled, useAuth } from "../context/AuthContext";
 
 export function LoginPage() {
@@ -30,7 +31,7 @@ export function LoginPage() {
   return (
     <div className="auth-shell">
       <div className="auth-card">
-        <p className="eyebrow">MangroScan</p>
+        <BrandLogo className="auth-brand-logo"/>
         <h1>Sign in</h1>
         <p className="auth-subtitle">
           Access mission planning, drone monitoring, and mangrove analytics.

@@ -13,10 +13,10 @@ data and train a model.
 
 1. In `.env.local`, set:
    ```
-   VITE_ROBOFLOW_API_KEY=<your Roboflow private API key>
+   Configure `ROBOFLOW_API_KEY` as a Supabase Edge Function secret.
    VITE_ROBOFLOW_MODEL=mangrove-dataset/2
    ```
-   With `VITE_ROBOFLOW_API_KEY` set, detection runs **directly from the browser** —
+   Detection runs through the authenticated Supabase Edge Function —
    no Supabase function needed.
 2. `npm run dev`
 3. Sign in → open **AI Processing** → *Live Mangrove Detection* → choose a drone
@@ -28,7 +28,7 @@ data and train a model.
 
 ## Production path (key stays server-side)
 
-1. Leave `VITE_ROBOFLOW_API_KEY` blank in `.env.local`.
+1. Do not create a browser-exposed Roboflow key in `.env.local`.
 2. Set the secret and deploy the function:
    ```
    supabase secrets set ROBOFLOW_API_KEY=<your Roboflow private API key>

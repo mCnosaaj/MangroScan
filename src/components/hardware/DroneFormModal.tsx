@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useApp } from "../../context/AppContext";
 import type { Drone } from "../../types";
 import { Button } from "../common/Button";
+import { AppFormField, AppFormGrid, AppInput, AppSelect } from "../common/AppForm";
 import { Modal } from "../common/Modal";
 
 interface DroneFormModalProps {
@@ -43,36 +44,33 @@ export function DroneFormModal({ open, onClose }: DroneFormModalProps) {
 
   return (
     <Modal description="Register an aircraft for mission assignment and maintenance tracking." onClose={close} open={open} title="Add Drone">
-      <form className="form-grid" onSubmit={submit}>
-        <label className="field field--wide">
-          <span>Drone name <b>*</b></span>
-          <input required value={form.name} onChange={(e) => set("name", e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Model <b>*</b></span>
-          <input required value={form.model} onChange={(e) => set("model", e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Serial number <b>*</b></span>
-          <input required value={form.serialNumber} onChange={(e) => set("serialNumber", e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Availability</span>
-          <select value={form.status} onChange={(e) => set("status", e.target.value as Drone["status"])}>
+      <form onSubmit={submit}>
+        <AppFormGrid>
+        <AppFormField className="field--wide" htmlFor="drone-name" label="Drone name">
+          <AppInput id="drone-name" required value={form.name} onChange={(e) => set("name", e.target.value)} />
+        </AppFormField>
+        <AppFormField htmlFor="drone-model" label="Model">
+          <AppInput id="drone-model" required value={form.model} onChange={(e) => set("model", e.target.value)} />
+        </AppFormField>
+        <AppFormField htmlFor="drone-serial" label="Serial number">
+          <AppInput id="drone-serial" required value={form.serialNumber} onChange={(e) => set("serialNumber", e.target.value)} />
+        </AppFormField>
+        <AppFormField htmlFor="drone-status" label="Availability">
+          <AppSelect id="drone-status" value={form.status} onChange={(e) => set("status", e.target.value as Drone["status"])}>
             <option value="available">Available</option>
             <option value="maintenance">Maintenance</option>
             <option value="charging">Charging</option>
             <option value="retired">Retired</option>
-          </select>
-        </label>
-        <label className="field field--wide">
-          <span>Sensors (comma-separated)</span>
-          <input value={form.sensors} onChange={(e) => set("sensors", e.target.value)} placeholder="Zenmuse L2 LiDAR, RGB mapping camera" />
-        </label>
+          </AppSelect>
+        </AppFormField>
+        <AppFormField className="field--wide" helperText="Separate multiple sensors with commas." htmlFor="drone-sensors" label="Sensors" optional>
+          <AppInput id="drone-sensors" value={form.sensors} onChange={(e) => set("sensors", e.target.value)} placeholder="Zenmuse L2 LiDAR, RGB mapping camera" />
+        </AppFormField>
         <div className="modal-actions field--wide">
           <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
           <Button icon={<Check size={16} />} type="submit">Add Drone</Button>
         </div>
+        </AppFormGrid>
       </form>
     </Modal>
   );

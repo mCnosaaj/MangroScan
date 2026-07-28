@@ -97,7 +97,7 @@ export {
 
 export type { ReactNode, Profile, AuditLog, CapturedAsset, Checklist, Mission, MissionStatus, MapMarkerCategory, SurveySite, TreeObservation, GeoPoint };
 
-export const ASSIGNABLE_ROLES = ["System Administrator", "Researcher / Project Leader", "Drone Operator", "Field Validator", "Environmental Specialist", "Annotator", "Reviewer", "Viewer / Guest"];
+export const ASSIGNABLE_ROLES = ["system_administrator", "researcher", "drone_operator", "environmental_specialist"];
 
 export const label = (value: string) => value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 export const pct = (value: number) => `${value.toFixed(1)}%`;

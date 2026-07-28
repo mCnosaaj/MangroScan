@@ -5,6 +5,7 @@ import {
   InviteUserModal,
   PageHeader,
   Plus,
+  Search,
   Profile,
   ShieldCheck,
   StatusBadge,
@@ -15,6 +16,8 @@ import {
   useState,
 } from "./shared";
 import { formatDateTime } from "../../utils/date";
+import { normalizeRole } from "../../lib/authz";
+import { TablePagination } from "../../components/common/TablePagination";
 
 const ACCOUNT_STATUSES = ["active", "suspended", "disabled"] as const;
 
@@ -24,7 +27,17 @@ export function UsersRolesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
+  const [assignableRoles, setAssignableRoles] = useState<string[]>([...ASSIGNABLE_ROLES]);
   const isAdmin = canManageAccounts(currentProfile?.role);
+  const filtered = records.filter((record) =>
+    `${record.name} ${record.email} ${record.organization} ${record.role} ${record.status}`
+      .toLowerCase()
+      .includes(query.toLowerCase()),
+  );
+  const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
 
   const reload = () =>
     profilesService
@@ -42,12 +55,17 @@ export function UsersRolesPage() {
       return;
     }
     reload().finally(() => setLoading(false));
+    void profilesService.listRoles()
+      .then((roles) => setAssignableRoles(roles.map((role) => role.code)))
+      .catch(() => setError("Users loaded, but available roles could not be refreshed."));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentProfile?.id, isAdmin]);
 
   const changeRole = (userId: string, role: string) => {
     const previous = records;
-    setRecords((current) => current.map((user) => (user.id === userId ? { ...user, role } : user)));
+    setRecords((current) => current.map((user) => (
+      user.id === userId ? { ...user, role: normalizeRole(role) } : user
+    )));
     profilesService.updateRole(userId, role).catch(() => {
       setRecords(previous);
       setError("Could not update role.");
@@ -71,9 +89,20 @@ export function UsersRolesPage() {
         eyebrow="users - roles - permissions - organizations"
         title="Users & Role-Based Access"
       />
+      <section className="panel toolbar" aria-label="User filters">
+        <div className="toolbar__search">
+          <Search aria-hidden="true" size={17} />
+          <input
+            aria-label="Search users"
+            placeholder="Search users, roles, organizations, or status"
+            value={query}
+            onChange={(event) => { setQuery(event.target.value); setPage(1); }}
+          />
+        </div>
+      </section>
       <section className="panel table-panel">
         <div className="table-meta">
-          <span>Showing {records.length} registered accounts</span>
+          <span>{filtered.length} matching accounts</span>
           <span>{isAdmin ? "Signed in as System Administrator - role and status edits are live" : "Only System Administrators can change roles"}</span>
         </div>
         {error && <p className="error-message"><AlertTriangle size={16} /> {error}</p>}
@@ -91,7 +120,7 @@ export function UsersRolesPage() {
             <tbody>
               {loading ? (
                 <tr><td colSpan={5}>Loading accounts...</td></tr>
-              ) : records.map((user) => {
+              ) : visible.map((user) => {
                 const isSelf = user.id === currentProfile?.id;
                 return (
                   <tr key={user.id}>
@@ -99,8 +128,8 @@ export function UsersRolesPage() {
                     <td>{user.organization || "Not specified"}</td>
                     <td>
                       {isAdmin ? (
-                        <select aria-label={`Role for ${user.name}`} value={user.role} onChange={(event) => changeRole(user.id, event.target.value)}>
-                          {ASSIGNABLE_ROLES.map((role) => <option key={role} value={role}>{role}</option>)}
+                        <select aria-label={`Role for ${user.name}`} value={user.role ?? ""} onChange={(event) => changeRole(user.id, event.target.value)}>
+                          {assignableRoles.map((role) => <option key={role} value={role}>{role.replaceAll("_", " ")}</option>)}
                         </select>
                       ) : user.role}
                     </td>
@@ -124,20 +153,24 @@ export function UsersRolesPage() {
             </tbody>
           </table>
         </div>
+        <TablePagination
+          page={page}
+          pageSize={pageSize}
+          total={filtered.length}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => { setPageSize(size); setPage(1); }}
+        />
       </section>
       <section className="panel">
         <div className="panel__header">
           <div><span className="eyebrow">role_permissions</span><h3>Permission matrix</h3></div>
         </div>
         <div className="permission-grid">
-          <strong>Role</strong><strong>Sites / missions</strong><strong>Flights / uploads</strong><strong>AI results</strong><strong>Validation</strong><strong>Admin</strong>
+          <strong>Role</strong><strong>Hardware</strong><strong>Planning</strong><strong>Analysis</strong><strong>Validation</strong><strong>Administration</strong>
           {[
-            ["System Administrator", "Manage", "Manage", "Manage", "Manage", "Manage"],
-            ["Researcher / Project Leader", "Manage", "View", "Review", "View", "Reports"],
-            ["Drone Operator", "View", "Manage", "View", "-", "-"],
-            ["Field Validator", "View", "View", "Review", "Manage", "-"],
-            ["Environmental Specialist", "View", "View", "Correct", "Review", "References"],
-            ["Viewer / Guest", "View", "-", "View approved", "-", "-"],
+            ["System Administrator", "Manage", "-", "AI models", "-", "Users / RBAC / audit"],
+            ["Researcher", "Reference", "Manage", "Dashboard / confidence", "Mission-scoped", "Reports / shares"],
+            ["Environmental Specialist", "-", "-", "Dashboard / confidence", "Full", "Species / reports"],
           ].flatMap((row) => row.map((cell, index) => <span key={`${row[0]}-${index}`}>{cell}</span>))}
         </div>
         <p className="prototype-note">
@@ -145,7 +178,7 @@ export function UsersRolesPage() {
         </p>
       </section>
       <InviteUserModal
-        assignableRoles={ASSIGNABLE_ROLES}
+        assignableRoles={assignableRoles}
         onClose={() => setInviting(false)}
         onInvited={() => { void reload(); }}
         open={inviting}

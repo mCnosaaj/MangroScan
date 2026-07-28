@@ -111,3 +111,5 @@ export function Modal({
     document.body,
   );
 }
+
+export { Modal as AppModal };

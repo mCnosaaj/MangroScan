@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { PasswordField } from "../components/auth/PasswordField";
 import { Button } from "../components/common/Button";
+import { BrandLogo } from "../components/common/BrandLogo";
 import { useAuth } from "../context/AuthContext";
 import { profilesService } from "../services/profilesService";
 import { supabase } from "../services/supabaseClient";
@@ -31,7 +32,7 @@ export function AdminLoginPage() {
 
     const { data } = await supabase.auth.getUser();
     const profile = data.user ? await profilesService.getById(data.user.id) : null;
-    if (profile?.role !== "System Administrator") {
+    if (profile?.role !== "system_administrator") {
       await signOut();
       setSubmitting(false);
       setError("This account does not have administrator access.");
@@ -45,7 +46,8 @@ export function AdminLoginPage() {
   return (
     <div className="auth-shell">
       <div className="auth-card auth-card--admin">
-        <p className="eyebrow">MangroScan · Administrator Access</p>
+        <BrandLogo className="auth-brand-logo"/>
+        <p className="eyebrow auth-access-label">Administrator Access</p>
         <h1>Administrator sign in</h1>
         <p className="auth-subtitle">Restricted to System Administrator accounts only.</p>
         {error ? <p className="auth-error">{error}</p> : null}

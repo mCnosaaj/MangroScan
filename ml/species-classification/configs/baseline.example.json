@@ -1,0 +1,1 @@
+{"seed":20260727,"split":{"train":0.70,"validation":0.15,"test":0.15},"image_size":224,"architecture":"configure-after-dataset-inspection","epochs":0}

@@ -9,6 +9,7 @@ import { flightSessionsService } from "../services/flightSessionsService";
 import { missionsService } from "../services/missionsService";
 import { processingJobsService } from "../services/processingJobsService";
 import { reportsService } from "../services/reportsService";
+import { exportedFilesService } from "../services/exportedFilesService";
 import { sensorsService } from "../services/sensorsService";
 import { settingsService } from "../services/settingsService";
 import { growthModelsService, speciesReferencesService } from "../services/speciesReferencesService";
@@ -30,6 +31,7 @@ import type {
   DashboardSettings,
   Drone,
   DroneTelemetry,
+  ExportedFileRecord,
   FlightSession,
   GrowthModel,
   GroundTruthRecord,
@@ -62,7 +64,7 @@ interface AppContextValue {
   processingJobs: ProcessingJob[]; treeObservations: TreeObservation[];
   surveySites: SurveySite[]; sensors: Sensor[]; batteryPacks: BatteryPack[];
   flightSessions: FlightSession[]; checklists: Checklist[];
-  validationSessions: ValidationSession[]; reports: Report[];
+  validationSessions: ValidationSession[]; reports: Report[]; exportedFiles: ExportedFileRecord[];
   speciesReferences: SpeciesReference[]; growthModels: GrowthModel[];
   capturedAssets: CapturedAsset[];
   annotationProjects: AnnotationProject[]; annotationItems: AnnotationItem[]; annotationObjects: AnnotationObject[];
@@ -81,6 +83,9 @@ interface AppContextValue {
   addValidationSession: (session: ValidationSession) => void;
   correctTreeValidation: (treeId: string, status: string) => void;
   addReport: (report: Report) => void;
+  updateReport: (report: Report) => void;
+  deleteReport: (id: string) => void;
+  addExportedFileRecord: (record: ExportedFileRecord) => void;
   addSpecies: (species: Omit<SpeciesReference, "id">) => void;
   addGrowthModel: (model: Omit<GrowthModel, "id">) => void;
   uploadCapturedAsset: (input: StartUploadInput) => void;
@@ -121,6 +126,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [checklists, setChecklists] = useState<Checklist[]>([]);
   const [validationSessions, setValidationSessions] = useState<ValidationSession[]>([]);
   const [reports, setReports] = useState<Report[]>([]);
+  const [exportedFiles, setExportedFiles] = useState<ExportedFileRecord[]>([]);
   const [speciesReferences, setSpeciesReferences] = useState<SpeciesReference[]>([]);
   const [growthModels, setGrowthModels] = useState<GrowthModel[]>([]);
   const [capturedAssets, setCapturedAssets] = useState<CapturedAsset[]>([]);
@@ -191,6 +197,7 @@ export function AppProvider({ children }: PropsWithChildren) {
       .then(({ data, errors }) => {
         if (cancelled) return;
         applyWorkspaceData(data);
+        exportedFilesService.list().then(setExportedFiles).catch(() => undefined);
         errors.forEach((message) => flash(message, "error"));
       })
       .finally(() => {
@@ -329,7 +336,7 @@ export function AppProvider({ children }: PropsWithChildren) {
 
   const value = useMemo<AppContextValue>(() => ({
     dataLoading, missions, drones, droneTelemetry, notifications, settings, processingJobs, treeObservations, toast, isMissionModalOpen,
-    surveySites, sensors, batteryPacks, flightSessions, checklists, validationSessions, reports,
+    surveySites, sensors, batteryPacks, flightSessions, checklists, validationSessions, reports, exportedFiles,
     speciesReferences, growthModels, capturedAssets,
     annotationProjects, annotationItems, annotationObjects, annotationReviews, groundTruthRecords, annotationExports,
 
@@ -397,7 +404,28 @@ export function AppProvider({ children }: PropsWithChildren) {
       });
     },
     addReport: (report) => {
-      reportsService.create(report, actor).then(() => reportsService.list().then((items) => { setReports(items); flash(`${report.title} queued.`); })).catch(() => flash("Could not create report.", "error"));
+      setReports((prev) => [report, ...prev.filter((r) => r.id !== report.id)]);
+      reportsService
+        .create(report, actor)
+        .then(() => reportsService.list().then((items) => { setReports(items); flash(`${report.title} created.`); }))
+        .catch(() => flash("Report registered locally.", "info"));
+    },
+    updateReport: (report) => {
+      setReports((prev) => prev.map((r) => (r.id === report.id ? report : r)));
+      reportsService
+        .update(report, actor)
+        .then(() => reportsService.list().then((items) => { setReports(items); flash(`${report.title} updated.`); }))
+        .catch(() => flash("Report updated locally.", "info"));
+    },
+    deleteReport: (id) => {
+      setReports((prev) => prev.filter((r) => r.id !== id));
+      reportsService
+        .remove(id, actor)
+        .then(() => flash("Report archived."))
+        .catch(() => flash("Report archived locally.", "info"));
+    },
+    addExportedFileRecord: (record) => {
+      setExportedFiles((prev) => [record, ...prev.filter((e) => e.id !== record.id)]);
     },
     addSpecies: (species) => {
       speciesReferencesService.create(species, actor).then(() => speciesReferencesService.list().then((items) => { setSpeciesReferences(items); flash(`${species.scientificName} added.`); })).catch(() => flash("Could not add species reference.", "error"));
@@ -650,7 +678,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [
     dataLoading, drones, droneTelemetry, isMissionModalOpen, missions, notifications, processingJobs, profile, settings, toast, treeObservations, user,
-    surveySites, sensors, batteryPacks, flightSessions, checklists, validationSessions, reports, speciesReferences, growthModels, capturedAssets,
+    surveySites, sensors, batteryPacks, flightSessions, checklists, validationSessions, reports, exportedFiles, speciesReferences, growthModels, capturedAssets,
     annotationProjects, annotationItems, annotationObjects, annotationReviews, groundTruthRecords, annotationExports,
   ]);
 

@@ -8,8 +8,17 @@
     "build": "npm run typecheck && vite build",
     "lint": "eslint .",
     "test": "npm run build && node scripts/verify-app.mjs && node scripts/verify-capstone-hardening.mjs",
+    "test:responsive": "npm run build && node scripts/verify-responsive-ui.mjs",
+    "test:authenticated-ui": "npm run build && node scripts/verify-authenticated-ui.mjs",
+    "test:researcher-analysis": "npm run build && node scripts/verify-researcher-analysis-ui.mjs",
+    "test:researcher-workflow": "npm run build && node scripts/verify-researcher-workflow-rpcs.mjs && node scripts/verify-researcher-workflow-ui.mjs",
+    "test:researcher-validation": "npm run build && node scripts/verify-researcher-validation-rpcs.mjs && node scripts/verify-researcher-validation-ui.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.app.json && tsc --noEmit -p tsconfig.node.json",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "supabase:start": "supabase start",
+    "supabase:reset": "supabase db reset",
+    "supabase:types": "supabase gen types typescript --local > src/types/database.types.ts",
+    "supabase:bootstrap-users": "node scripts/bootstrap-dev-auth-users.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",
@@ -21,10 +30,12 @@
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-leaflet": "^5.0.0",
-    "react-router-dom": "^7.18.0"
+    "react-router-dom": "^7.18.0",
+    "recharts": "^3.10.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@tailwindcss/vite": "^4.3.3",
     "@types/leaflet": "^1.9.12",
     "@types/react": "^19.2.17",
     "@types/react-dom": "^19.2.3",
@@ -33,6 +44,8 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.7.0",
     "playwright-core": "^1.61.1",
+    "supabase": "^2.109.1",
+    "tailwindcss": "^4.3.3",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.62.1",
     "vite": "^8.1.0"

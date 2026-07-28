@@ -166,8 +166,8 @@ export function MangroveDetectionPanel() {
 
       {!configured && (
         <p className="error-message">
-          <AlertTriangle size={16} /> Detection is not configured. Set VITE_ROBOFLOW_API_KEY in .env.local (or deploy
-          the roboflow-detect Edge Function), then restart npm run dev.
+          <AlertTriangle size={16} /> Detection is not configured. Deploy the roboflow-detect Edge Function,
+          configure its server-side secret, and restart npm run dev.
         </p>
       )}
 

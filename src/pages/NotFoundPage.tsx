@@ -1,16 +1,16 @@
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, LayoutDashboard } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "../components/common/Button";
+import { FullPageState } from "../components/feedback/FullPageState";
 
 export function NotFoundPage() {
   const navigate = useNavigate();
-  return (
-    <div className="not-found">
-      <span className="eyebrow">404 · Unknown sector</span>
-      <h1>This dashboard route was not found.</h1>
-      <Button icon={<ArrowLeft size={17} />} onClick={() => navigate("/")}>
-        Return to Map Explorer
-      </Button>
-    </div>
-  );
+  return <FullPageState
+    code="404"
+    eyebrow="Navigation"
+    title="Page not found"
+    description="The requested MangroScan workspace does not exist or may have moved."
+    primaryAction={<Button icon={<LayoutDashboard size={16}/>} onClick={() => navigate("/")}>Return to dashboard</Button>}
+    secondaryAction={<Button icon={<ArrowLeft size={16}/>} onClick={() => navigate(-1)} variant="outline">Go back</Button>}
+  />;
 }

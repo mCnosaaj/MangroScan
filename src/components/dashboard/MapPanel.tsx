@@ -13,6 +13,7 @@ import { useApp } from "../../context/AppContext";
 import type { MapMarker, MapMarkerCategory } from "../../types";
 import { parseLatLng } from "../../utils/geo";
 import { Button } from "../common/Button";
+import { MapInteractionController, MapInteractionGuard } from "../maps/MapInteractionGuard";
 
 const DEFAULT_CENTER: [number, number] = [9.53, 123.19];
 const DEFAULT_ZOOM = 10;
@@ -65,6 +66,7 @@ export function MapPanel({ compact = false, hiddenCategories, onHiddenCategories
   const mapRef = useRef<L.Map | null>(null);
   const [zoom, setZoom] = useState(DEFAULT_ZOOM);
   const [mapReady, setMapReady] = useState(false);
+  const [interactionEnabled, setInteractionEnabled] = useState(false);
   const [internalHidden, setInternalHidden] = useState<Set<MapMarkerCategory>>(new Set());
   const hidden = hiddenCategories ?? internalHidden;
   const setHidden = onHiddenCategoriesChange ?? setInternalHidden;
@@ -138,13 +140,15 @@ export function MapPanel({ compact = false, hiddenCategories, onHiddenCategories
 
   return (
     <section className={`map-panel ${compact ? "map-panel--compact" : ""}`}>
+      <div className="map-panel__canvas">
       <MapContainer
         center={DEFAULT_CENTER}
         className="map-panel__leaflet"
-        scrollWheelZoom={!compact}
+        scrollWheelZoom={false}
         zoom={DEFAULT_ZOOM}
         zoomControl={false}
       >
+        <MapInteractionController enabled={interactionEnabled}/>
         <MapReadyBridge onReady={(map) => { mapRef.current = map; setMapReady(true); }} />
         <ZoomWatcher onZoom={setZoom} />
         <TileLayer
@@ -160,6 +164,12 @@ export function MapPanel({ compact = false, hiddenCategories, onHiddenCategories
           </Marker>
         ))}
       </MapContainer>
+      <MapInteractionGuard
+        enabled={interactionEnabled}
+        onEnable={() => setInteractionEnabled(true)}
+        onLock={() => setInteractionEnabled(false)}
+      />
+      </div>
 
       <div className="map-panel__status">
         <span className="live-dot" />

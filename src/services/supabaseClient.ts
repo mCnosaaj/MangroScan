@@ -1,11 +1,15 @@
 import { createClient } from "@supabase/supabase-js";
 
 const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? "").trim();
-const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? "").trim();
+const supabaseAnonKey = (
+  import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
+  import.meta.env.VITE_SUPABASE_ANON_KEY ??
+  ""
+).trim();
 
 const missingSupabaseKeys = [
   !supabaseUrl || supabaseUrl === "https://placeholder.supabase.co" ? "VITE_SUPABASE_URL" : "",
-  !supabaseAnonKey || supabaseAnonKey === "placeholder-anon-key" ? "VITE_SUPABASE_ANON_KEY" : "",
+  !supabaseAnonKey || supabaseAnonKey === "placeholder-anon-key" ? "VITE_SUPABASE_PUBLISHABLE_KEY" : "",
 ].filter(Boolean);
 
 export const supabaseConfigError = missingSupabaseKeys.length

@@ -8,15 +8,6 @@ const corsHeaders = {
   "access-control-allow-methods": "POST, OPTIONS",
 };
 
-const ASSIGNABLE_ROLES = new Set([
-  "System Administrator",
-  "Researcher / Project Leader",
-  "Drone Operator",
-  "Field Validator",
-  "Environmental Specialist",
-  "Viewer / Guest",
-]);
-
 interface InviteInput {
   email?: unknown;
   name?: unknown;
@@ -79,16 +70,15 @@ Deno.serve(async (request) => {
     auth: { autoRefreshToken: false, persistSession: false },
   });
 
-  const { data: callerProfile, error: profileError } = await admin
-    .from("profiles")
-    .select("role")
-    .eq("id", callerData.user.id)
+  const { data: callerProfile, error: profileError } = await callerClient
+    .rpc("get_current_authorization")
+    .select("role_code")
     .maybeSingle();
   if (profileError) {
     console.error("Caller profile lookup failed", profileError);
     return json({ error: "Could not verify your account" }, 500);
   }
-  if (callerProfile?.role !== "System Administrator") {
+  if (callerProfile?.role_code !== "system_administrator") {
     return json({ error: "Only System Administrators can invite users" }, 403);
   }
 
@@ -105,7 +95,11 @@ Deno.serve(async (request) => {
   }
   const name = typeof input.name === "string" ? input.name.trim() : "";
   const organization = typeof input.organization === "string" ? input.organization.trim() : "";
-  const role = typeof input.role === "string" && ASSIGNABLE_ROLES.has(input.role) ? input.role : "Viewer / Guest";
+  const role = typeof input.role === "string" ? input.role.trim().toLowerCase() : "";
+  if (!role || !/^[a-z][a-z0-9_]{2,63}$/.test(role)) return json({ error: "A valid role is required" }, 400);
+
+  const { data: roleRow, error: lookupError } = await admin.from("roles").select("role_id").eq("code", role).maybeSingle();
+  if (lookupError || !roleRow) return json({ error: "The selected role no longer exists." }, 400);
 
   const { data: invited, error: inviteError } = await admin.auth.admin.inviteUserByEmail(email, {
     data: { name: name || email.split("@")[0], organization },
@@ -118,12 +112,10 @@ Deno.serve(async (request) => {
     );
   }
 
-  // The on_auth_user_created trigger has already created the profile row as
-  // Viewer / Guest; apply the requested role and organization on top.
-  const { error: roleError } = await admin
-    .from("profiles")
-    .update({ role, organization })
-    .eq("id", invited.user.id);
+  const { error: roleError } = await admin.from("user_roles").upsert(
+    { user_id: invited.user.id, role_id: roleRow.role_id, assigned_by: callerData.user.id },
+    { onConflict: "user_id" },
+  );
   if (roleError) {
     console.error("Post-invite role assignment failed", roleError);
     return json({

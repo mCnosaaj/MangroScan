@@ -11,10 +11,12 @@ import { useEffect, useState } from "react";
 import { useApp } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
 import { Button } from "../common/Button";
+import { ROLE_LABEL } from "../../lib/authz";
 import { SearchBar } from "./SearchBar";
 
 interface HeaderProps {
-  onMenuClick: () => void;
+  navigationCollapsed: boolean;
+  onNavigationToggle: () => void;
 }
 
 const TELEMETRY_STALE_AFTER_MS = 30_000;
@@ -25,7 +27,7 @@ function initials(name: string) {
   return (parts[0][0] + (parts[1]?.[0] ?? "")).toUpperCase();
 }
 
-export function Header({ onMenuClick }: HeaderProps) {
+export function Header({ navigationCollapsed, onNavigationToggle }: HeaderProps) {
   const { drones, droneTelemetry, notifications, markNotificationsRead } = useApp();
   const { profile, signOut } = useAuth();
   const [notificationOpen, setNotificationOpen] = useState(false);
@@ -70,10 +72,11 @@ export function Header({ onMenuClick }: HeaderProps) {
     <header className="topbar">
       <div className="topbar__left">
         <Button
-          aria-label="Open navigation"
+          aria-label={navigationCollapsed ? "Expand navigation" : "Collapse navigation"}
           className="topbar__menu"
           icon={<Menu size={20} />}
-          onClick={onMenuClick}
+          onClick={onNavigationToggle}
+          title={navigationCollapsed ? "Expand navigation" : "Collapse navigation"}
           size="icon"
           variant="ghost"
         />
@@ -82,23 +85,14 @@ export function Header({ onMenuClick }: HeaderProps) {
 
       <div className="topbar__right">
         <div aria-label="Live drone telemetry" aria-live="polite" className="system-metrics">
-          <span
-            className={isLive ? "system-metrics__item--online" : "system-metrics__item--offline"}
-            title={isLive ? `Receiving telemetry from ${deviceLabel}` : "No fresh device telemetry received"}
-          >
-            <Radio size={17} />
-            {isLive ? "Live" : "Offline"}
+          <span className={isLive ? "system-metrics__item--online" : "system-metrics__item--offline"} title={deviceLabel}>
+            {isLive ? <Wifi size={14}/> : <Radio size={14}/>} {isLive ? "Live" : "Offline"}
           </span>
-          <span title={isLive ? `${deviceLabel} positioning status` : "RTK status unavailable while offline"}>
-            <Wifi size={17} />
-            {rtkLabel}
+          <span className={isLive ? "system-metrics__item--online" : "system-metrics__item--warning"}>
+            <Radio size={14}/> {rtkLabel}
           </span>
-          <span
-            className={isLive && latestTelemetry && latestTelemetry.battery <= 20 ? "system-metrics__item--warning" : undefined}
-            title={isLive ? `${deviceLabel} battery` : "Battery unavailable while offline"}
-          >
-            <BatteryCharging size={17} />
-            {batteryLabel}
+          <span className={isLive && latestTelemetry && latestTelemetry.battery < 20 ? "system-metrics__item--warning" : ""}>
+            <BatteryCharging size={14}/> {batteryLabel}
           </span>
         </div>
         <div className="notification-control">
@@ -148,7 +142,7 @@ export function Header({ onMenuClick }: HeaderProps) {
           <div className="operator__avatar">{initials(profile?.name || "?")}</div>
           <div>
             <strong>{profile?.name || "Loading..."}</strong>
-            <small>{profile?.role || ""}</small>
+            <small>{profile?.role ? (ROLE_LABEL[profile.role] ?? profile.role.replaceAll("_", " ")) : ""}</small>
           </div>
         </div>
         <Button

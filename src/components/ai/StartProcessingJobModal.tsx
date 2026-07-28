@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useApp } from "../../context/AppContext";
 import { isAiConfigured, PLANT_ORGANS, validatePlantImage, type PlantOrgan } from "../../services/aiService";
 import { Button } from "../common/Button";
+import { AppFormField, AppFormGrid, AppInput, AppSelect } from "../common/AppForm";
 import { Modal } from "../common/Modal";
 
 interface StartProcessingJobModalProps {
@@ -50,22 +51,21 @@ export function StartProcessingJobModal({ open, onClose }: StartProcessingJobMod
         </p>
       )}
       {error && <p className="auth-error">{error}</p>}
-      <form className="form-grid" onSubmit={submit}>
-        <label className="field field--wide">
-          <span>Mission <b>*</b></span>
-          <select aria-label="Mission" required value={missionCode} onChange={(e) => setMissionCode(e.target.value)}>
+      <form onSubmit={submit}>
+        <AppFormGrid>
+        <AppFormField className="field--wide" htmlFor="processing-mission" label="Mission">
+          <AppSelect id="processing-mission" required value={missionCode} onChange={(e) => setMissionCode(e.target.value)}>
             <option value="">Select mission</option>
             {missions.map((m) => (
               <option key={m.id} value={m.code}>
                 {m.code} · {m.title}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="field field--wide">
-          <span>Target tree observation <b>*</b></span>
-          <select
-            aria-label="Target tree observation"
+          </AppSelect>
+        </AppFormField>
+        <AppFormField className="field--wide" htmlFor="processing-tree" label="Target tree observation">
+          <AppSelect
+            id="processing-tree"
             required
             value={targetTreeCode}
             onChange={(e) => setTargetTreeCode(e.target.value)}
@@ -76,12 +76,11 @@ export function StartProcessingJobModal({ open, onClose }: StartProcessingJobMod
                 {t.treeCode} · current: {t.finalSpecies}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>Photographed organ</span>
-          <select
-            aria-label="Photographed organ"
+          </AppSelect>
+        </AppFormField>
+        <AppFormField htmlFor="processing-organ" label="Photographed organ">
+          <AppSelect
+            id="processing-organ"
             value={organ}
             onChange={(e) => {
               const nextOrgan = e.target.value as PlantOrgan;
@@ -94,13 +93,12 @@ export function StartProcessingJobModal({ open, onClose }: StartProcessingJobMod
                 {organOption[0].toUpperCase() + organOption.slice(1)}
               </option>
             ))}
-          </select>
-        </label>
-        <label className="field">
-          <span>Plant photo <b>*</b></span>
-          <input
+          </AppSelect>
+        </AppFormField>
+        <AppFormField helperText="JPEG, PNG, or another browser-supported image up to 10 MB." htmlFor="processing-image" label="Plant photo">
+          <AppInput
             accept="image/*"
-            aria-label="Plant photo"
+            id="processing-image"
             required
             type="file"
             onChange={(e) => {
@@ -109,8 +107,7 @@ export function StartProcessingJobModal({ open, onClose }: StartProcessingJobMod
               setError(nextImage ? validatePlantImage(nextImage, organ) : null);
             }}
           />
-          <small className="field__helper">JPEG, PNG, or another browser-supported image up to 10 MB.</small>
-        </label>
+        </AppFormField>
         <div className="modal-actions field--wide">
           <Button type="button" variant="ghost" onClick={close}>
             Cancel
@@ -119,6 +116,7 @@ export function StartProcessingJobModal({ open, onClose }: StartProcessingJobMod
             Start Processing Job
           </Button>
         </div>
+        </AppFormGrid>
       </form>
     </Modal>
   );

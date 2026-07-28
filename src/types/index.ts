@@ -120,7 +120,67 @@ export interface DatasetSnapshot { id: string; projectId: string; snapshotName: 
 export interface HeightAgeEstimate { id: string; treeCode: string; species: string; method: "LiDAR" | "Depth sensor" | "Photogrammetry" | "Manual"; height: number; heightConfidence: number; sourceDataset: string; estimatedAge: number; ageRange: string; growthModel: string; confidence: number; assumptions: string; }
 export interface ValidationSession { id: string; site: string; missionCode: string; plot: string; validatedBy: string; method: string; date: string; groundTruthRecords: number; matched: number; falsePositive: number; falseNegative: number; corrected: number; status: string; createdBy?: string; }
 export interface AccuracyMetric { id: string; label: string; value: string; sampleSize: number; notes: string; }
-export interface Report { id: string; title: string; type: string; audience: string; missionCode: string; status: string; generatedAt: string; formats: string[]; createdBy?: string; }
+export type ReportType =
+  | "Mission Monitoring Report"
+  | "Survey Site Monitoring Report"
+  | "Tree Detection and Count Report"
+  | "Species Classification Report"
+  | "Canopy Height Assessment"
+  | "Age Approximation Summary"
+  | "Ground-Truth Validation Report"
+  | "AI Accuracy Evaluation Report"
+  | "Environmental Monitoring Summary"
+  | "LGU/DENR Monitoring Package"
+  | "Dataset Annotation and Review Summary";
+
+export type ReportStatus = "draft" | "ready_for_generation" | "generated" | "approved" | "archived";
+
+export interface DataCompletenessItem {
+  key: string;
+  label: string;
+  passed: boolean;
+  severity: "critical" | "warning" | "info";
+  message: string;
+}
+
+export interface Report {
+  id: string;
+  title: string;
+  type: ReportType | string;
+  audience: string;
+  siteId?: string;
+  siteName?: string;
+  missionId?: string;
+  missionCode?: string;
+  flightIds?: string[];
+  sections?: string[];
+  mapsCharts?: string[];
+  interpretation?: string;
+  limitations?: string;
+  recommendations?: string;
+  status: ReportStatus | string;
+  completenessScore?: number;
+  completenessDetails?: DataCompletenessItem[];
+  generatedAt: string;
+  formats: string[];
+  createdBy?: string;
+  createdByName?: string;
+  createdAt?: string;
+}
+
+export interface ExportedFileRecord {
+  id: string;
+  reportId?: string;
+  missionId?: string;
+  exportType: "PDF" | "CSV" | "XLSX" | "GeoJSON" | "KML";
+  fileName: string;
+  storagePath: string;
+  fileSizeBytes: number;
+  exportedBy: string;
+  exportedByName?: string;
+  exportedAt: string;
+  downloadUrl?: string;
+}
 export interface UserRecord { id: string; name: string; email: string; role: string; organization: string; status: string; lastLogin: string; }
 export interface AuditLog { id: string; user: string; action: string; record: string; entity: string; timestamp: string; ip: string; change: string; }
 export interface SpeciesReference { id: string; scientificName: string; commonName: string; localName: string; growthRate: number; description: string; active: boolean; classIndex?: number; labelClass?: string; identifyingMarks?: string[]; targetCount?: number; createdBy?: string; }

@@ -22,6 +22,7 @@ import {
   useAuth,
   useState,
 } from "./shared";
+import { RowActionsMenu } from "../../components/common/RowActionsMenu";
 import { formatDateTime } from "../../utils/date";
 
 export function MissionsPage() {
@@ -101,7 +102,7 @@ export function MissionsPage() {
                 <th>Assignment</th>
                 <th>Coverage</th>
                 <th>Status</th>
-                <th />
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -113,17 +114,18 @@ export function MissionsPage() {
                   <td>{mission.droneId}<small className="table-subtext">{mission.team.join(", ")}</small></td>
                   <td><Progress value={Math.round((mission.coverageCompleted / mission.coverageTarget) * 100)} /><small className="table-subtext">{mission.coverageCompleted}/{mission.coverageTarget} ha</small></td>
                   <td><StatusBadge status={mission.status} /></td>
-                  <td>
-                    <div className="table-actions">
-                      <Button aria-label={`View ${mission.code}`} icon={<Eye size={16} />} onClick={() => setSelected(mission)} size="icon" variant="ghost" />
-                      {canEditMissions && !(["completed", "cancelled", "failed"] as MissionStatus[]).includes(mission.status) && (
-                        <Button aria-label={`Change ${mission.code} status`} icon={<RefreshCw size={16} />} onClick={() => setAction({ mission, status: "postponed" })} size="icon" variant="ghost" />
-                      )}
-                      {canEditMissions && (
-                        <Button aria-label={`Delete ${mission.code}`} icon={<Trash2 size={16} />} onClick={() => setToDelete(mission)} size="icon" variant="ghost" />
-                      )}
-                    </div>
-                  </td>
+                  <td><RowActionsMenu
+                    actions={[
+                      { label: "View mission", icon: Eye, onSelect: () => setSelected(mission) },
+                      ...canEditMissions && !(["completed", "cancelled", "failed"] as MissionStatus[]).includes(mission.status)
+                        ? [{ label: "Change status", icon: RefreshCw, onSelect: () => setAction({ mission, status: "postponed" as MissionStatus }) }]
+                        : [],
+                      ...canEditMissions
+                        ? [{ label: "Delete mission", icon: Trash2, tone: "danger" as const, onSelect: () => setToDelete(mission) }]
+                        : [],
+                    ]}
+                    label={`Actions for ${mission.code}`}
+                  /></td>
                 </tr>
               ))}
             </tbody>

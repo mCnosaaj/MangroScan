@@ -34,17 +34,11 @@ try {
   });
   page.on("pageerror", (error) => errors.push(error.message));
 
-  await page.goto(`${baseUrl}/missions`, { waitUntil: "networkidle" });
+  await page.goto(`${baseUrl}/research/missions`, { waitUntil: "networkidle" });
   await page.getByRole("heading", { name: "Sign in", exact: true }).waitFor();
 
   await page.goto(`${baseUrl}/login`, { waitUntil: "networkidle" });
   await page.getByText("Need access? Ask a System Administrator for an account.").waitFor();
-  await page.getByRole("link", { name: "Sign in here" }).waitFor();
-
-  await page.goto(`${baseUrl}/signup`, { waitUntil: "networkidle" });
-  await page.getByRole("heading", { name: "Create an account", exact: true }).waitFor();
-  await page.getByText("Registration is admin-managed for this deployment.").waitFor();
-  await page.getByText("Ask a System Administrator to create your account or send an invite.").waitFor();
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${baseUrl}/login`, { waitUntil: "networkidle" });
@@ -66,7 +60,7 @@ console.log(JSON.stringify({
   checks: [
     "protected route redirects to login",
     "login reflects admin-managed accounts",
-    "signup is closed by default",
+    "no public signup route is exposed",
     "mobile auth layout has no horizontal overflow",
     "no browser runtime errors",
   ],

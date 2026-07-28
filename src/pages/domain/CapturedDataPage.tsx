@@ -13,6 +13,7 @@ import {
   useAuth,
   useState,
 } from "./shared";
+import { RowActionsMenu } from "../../components/common/RowActionsMenu";
 import { formatLatLng } from "../../utils/geo";
 
 const CATEGORIES: { label: string; entity: CapturedAsset["entity"] }[] = [
@@ -71,7 +72,7 @@ export function CapturedDataPage() {
                 <th>Geospatial metadata</th>
                 <th>Upload</th>
                 <th>Quality</th>
-                <th />
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -83,30 +84,27 @@ export function CapturedDataPage() {
                   <td>{locationLabel(asset)}<small className="table-subtext">{asset.altitude ? `${asset.altitude} m altitude` : "Spatial reference recorded"}</small></td>
                   <td><StatusBadge status={asset.uploadStatus} /></td>
                   <td><StatusBadge status={asset.qualityStatus} /></td>
-                  <td>
-                    <div className="table-actions">
-                      {canEditUploads && asset.uploadStatus === "failed" && (
-                        <Button
-                          aria-label={`Retry ${asset.id}`}
-                          icon={<RefreshCw size={16} />}
-                          onClick={() => retryCapturedAssetUpload(asset.id)}
-                          size="icon"
-                        />
-                      )}
-                      {canEditUploads && asset.uploadStatus === "uploaded" && (
-                        <select
-                          aria-label={`Quality decision for ${asset.id}`}
-                          value={asset.qualityStatus}
-                          onChange={(event) => updateCapturedAssetQuality(asset.id, event.target.value as CapturedAsset["qualityStatus"])}
-                        >
-                          <option value="pending">Pending</option>
-                          <option value="acceptable">Accepted</option>
-                          <option value="rejected">Rejected</option>
-                          <option value="needs_recapture">Needs recapture</option>
-                        </select>
-                      )}
-                    </div>
-                  </td>
+                  <td>{canEditUploads ? <RowActionsMenu
+                    actions={[
+                      ...asset.uploadStatus === "failed"
+                        ? [{ label: "Retry upload", icon: RefreshCw, onSelect: () => retryCapturedAssetUpload(asset.id) }]
+                        : [],
+                      ...asset.uploadStatus === "uploaded"
+                        ? ([
+                            ["Mark pending", "pending"],
+                            ["Accept quality", "acceptable"],
+                            ["Reject quality", "rejected"],
+                            ["Request recapture", "needs_recapture"],
+                          ] as const).map(([actionLabel, quality]) => ({
+                            label: actionLabel,
+                            disabled: asset.qualityStatus === quality,
+                            tone: quality === "rejected" ? "danger" as const : quality === "acceptable" ? "success" as const : "default" as const,
+                            onSelect: () => updateCapturedAssetQuality(asset.id, quality as CapturedAsset["qualityStatus"]),
+                          }))
+                        : [],
+                    ]}
+                    label={`Actions for ${asset.fileName}`}
+                  /> : null}</td>
                 </tr>
               ))}
             </tbody>

@@ -1,0 +1,56 @@
+import { createClient } from "@supabase/supabase-js";
+import { readFileSync } from "node:fs";
+const localEnv=Object.fromEntries(readFileSync(".env.local","utf8").split(/\r?\n/).flatMap((line)=>{
+  const match=line.match(/^([A-Z0-9_]+)=(.*)$/); return match?[[match[1],match[2].replace(/^["']|["']$/g,"")]]:[];
+}));
+const url=localEnv.VITE_SUPABASE_URL;
+const key=localEnv.VITE_SUPABASE_ANON_KEY || localEnv.VITE_SUPABASE_PUBLISHABLE_KEY;
+if(!url||!key) throw new Error("Missing hosted Supabase client configuration.");
+const client=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+const signed=await client.auth.signInWithPassword({email:"seed.admin@example.test",password:"MangroScan-Dev-2026!"});
+if(signed.error)throw signed.error;
+const verified=await client.rpc("get_development_seed_verification");
+await client.auth.signOut();
+if(verified.error)throw verified.error;
+const roles={};
+for(const email of ["seed.admin@example.test","seed.researcher@example.test","seed.operator@example.test","seed.specialist@example.test"]){
+  const login=await client.auth.signInWithPassword({email,password:"MangroScan-Dev-2026!"});
+  if(login.error)throw login.error;
+  const authorization=await client.rpc("get_current_authorization");
+  if(authorization.error)throw authorization.error;
+  roles[email]=authorization.data?.[0]?.role_code??null;
+  await client.auth.signOut();
+}
+const workflow={};
+let login=await client.auth.signInWithPassword({email:"seed.operator@example.test",password:"MangroScan-Dev-2026!"});
+if(login.error)throw login.error;
+const assigned=await client.from("survey_missions").select("mission_id,mission_code");
+if(assigned.error)throw assigned.error;
+workflow.operator_assigned_missions=assigned.data.map(x=>x.mission_code);
+const operatorFlight=await client.rpc("get_flight_workspace",{p_flight:"51000000-0000-4000-8000-000000000001"});
+if(operatorFlight.error)throw operatorFlight.error;
+workflow.operator_flight_workspace=operatorFlight.data?.flight?.sortie_code;
+const forbiddenReview=await client.rpc("review_flight",{p_flight:"51000000-0000-4000-8000-000000000002",p_decision:"approved_for_processing",p_notes:"must fail"});
+workflow.operator_cannot_approve=Boolean(forbiddenReview.error);
+await client.auth.signOut();
+login=await client.auth.signInWithPassword({email:"seed.specialist@example.test",password:"MangroScan-Dev-2026!"});
+if(login.error)throw login.error;
+const queue=await client.rpc("get_flights_pending_review");
+if(queue.error)throw queue.error;
+workflow.specialist_review_queue=queue.data.length;
+const approval=await client.rpc("review_flight",{p_flight:"51000000-0000-4000-8000-000000000002",p_decision:"approved_for_processing",p_notes:"Synthetic acceptance-test approval."});
+if(approval.error && !approval.error.message.includes("not pending"))throw approval.error;
+const existingProcessing=await client.from("processing_jobs").select("processing_job_id").eq("flight_session_id","51000000-0000-4000-8000-000000000002").eq("job_type","full_pipeline").limit(1);
+if(existingProcessing.error)throw existingProcessing.error;
+if(existingProcessing.data.length)workflow.approved_flight_processing_job=existingProcessing.data[0].processing_job_id;
+else{const processing=await client.rpc("create_processing_job_for_flight",{p_flight:"51000000-0000-4000-8000-000000000002",p_job_type:"full_pipeline",p_input:{source:"acceptance-test"}});if(processing.error)throw processing.error;workflow.approved_flight_processing_job=processing.data;}
+const rejectedProcessing=await client.rpc("create_processing_job_for_flight",{p_flight:"51000000-0000-4000-8000-000000000003",p_job_type:"full_pipeline",p_input:{}});
+workflow.recapture_flight_blocked_from_processing=Boolean(rejectedProcessing.error);
+await client.auth.signOut();
+login=await client.auth.signInWithPassword({email:"seed.researcher@example.test",password:"MangroScan-Dev-2026!"});
+if(login.error)throw login.error;
+const missionWorkspace=await client.rpc("get_mission_workspace",{p_mission:"50000000-0000-4000-8000-000000000001"});
+if(missionWorkspace.error)throw missionWorkspace.error;
+workflow.researcher_mission_workspace=missionWorkspace.data?.mission?.mission_code;
+await client.auth.signOut();
+console.log(JSON.stringify({...verified.data,authenticated_roles:roles,workflow},null,2));

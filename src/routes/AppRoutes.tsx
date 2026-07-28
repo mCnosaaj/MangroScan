@@ -1,82 +1,217 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useParams } from "react-router-dom";
+import { PermissionRoute } from "../components/auth/PermissionRoute";
 import { ProtectedRoute } from "../components/auth/ProtectedRoute";
+import { useAuth } from "../context/AuthContext";
+import { APP_ROLE } from "../lib/authz";
 import { MainLayout } from "../layouts/MainLayout";
 import { AdminLoginPage } from "../pages/AdminLoginPage";
 import { LoginPage } from "../pages/LoginPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { SetPasswordPage } from "../pages/SetPasswordPage";
-import { SignupPage } from "../pages/SignupPage";
+import { UnauthorizedPage } from "../pages/UnauthorizedPage";
 
-const DashboardPage = lazy(() => import("../pages/domain/DashboardPage").then((module) => ({ default: module.DashboardPage })));
-const SurveySitesPage = lazy(() => import("../pages/domain/SurveySitesPage").then((module) => ({ default: module.SurveySitesPage })));
-const MissionsPage = lazy(() => import("../pages/domain/MissionsPage").then((module) => ({ default: module.MissionsPage })));
-const FlightSessionsPage = lazy(() => import("../pages/domain/FlightSessionsPage").then((module) => ({ default: module.FlightSessionsPage })));
-const CapturedDataPage = lazy(() => import("../pages/domain/CapturedDataPage").then((module) => ({ default: module.CapturedDataPage })));
-const AIProcessingPage = lazy(() => import("../pages/domain/AIProcessingPage").then((module) => ({ default: module.AIProcessingPage })));
-const DataAnnotationPage = lazy(() => import("../pages/domain/DataAnnotationPage").then((module) => ({ default: module.DataAnnotationPage })));
-const MangroveDatasetPage = lazy(() => import("../pages/domain/MangroveDatasetPage").then((module) => ({ default: module.MangroveDatasetPage })));
-const TreeObservationsPage = lazy(() => import("../pages/domain/TreeObservationsPage").then((module) => ({ default: module.TreeObservationsPage })));
-const SpeciesClassificationPage = lazy(() => import("../pages/domain/SpeciesClassificationPage").then((module) => ({ default: module.SpeciesClassificationPage })));
-const HeightAgePage = lazy(() => import("../pages/domain/HeightAgePage").then((module) => ({ default: module.HeightAgePage })));
-const GeospatialMapPage = lazy(() => import("../pages/domain/GeospatialMapPage").then((module) => ({ default: module.GeospatialMapPage })));
-const FieldValidationPage = lazy(() => import("../pages/domain/FieldValidationPage").then((module) => ({ default: module.FieldValidationPage })));
-const AccuracyMetricsPage = lazy(() => import("../pages/domain/AccuracyMetricsPage").then((module) => ({ default: module.AccuracyMetricsPage })));
-const ReportsExportsPage = lazy(() => import("../pages/domain/ReportsExportsPage").then((module) => ({ default: module.ReportsExportsPage })));
-const HardwarePage = lazy(() => import("../pages/domain/HardwarePage").then((module) => ({ default: module.HardwarePage })));
-const UsersRolesPage = lazy(() => import("../pages/domain/UsersRolesPage").then((module) => ({ default: module.UsersRolesPage })));
-const AuditLogsPage = lazy(() => import("../pages/domain/AuditLogsPage").then((module) => ({ default: module.AuditLogsPage })));
-const SettingsReferencesPage = lazy(() => import("../pages/domain/SettingsReferencesPage").then((module) => ({ default: module.SettingsReferencesPage })));
+const Dashboard = lazy(() => import("../pages/domain/DashboardPage").then((m) => ({ default: m.DashboardPage })));
+const Sites = lazy(() => import("../pages/domain/SurveySitesPage").then((m) => ({ default: m.SurveySitesPage })));
+const Missions = lazy(() => import("../pages/domain/MissionsPage").then((m) => ({ default: m.MissionsPage })));
+const Flights = lazy(() => import("../pages/domain/FlightSessionsPage").then((m) => ({ default: m.FlightSessionsPage })));
+const Confidence = lazy(() => import("../pages/domain/TreeObservationsPage").then((m) => ({ default: m.TreeObservationsPage })));
+const Reports = lazy(() => import("../pages/domain/ReportsExportsPage").then((m) => ({ default: m.ReportsExportsPage })));
+const Species = lazy(() => import("../pages/domain/SettingsReferencesPage").then((m) => ({ default: m.SettingsReferencesPage })));
+const Audit = lazy(() => import("../pages/domain/AuditLogsPage").then((m) => ({ default: m.AuditLogsPage })));
+const AdminDashboard = lazy(() => import("../pages/admin/AdminDashboardPage").then((m) => ({ default: m.AdminDashboardPage })));
+const ShareLinks = lazy(() => import("../pages/domain/ShareLinksPage").then((m) => ({ default: m.ShareLinksPage })));
+const PublicShare = lazy(() => import("../pages/PublicSharePage").then((m) => ({ default: m.PublicSharePage })));
+const Analysis = lazy(() => import("../pages/domain/AIAnalysisPage").then((m) => ({ default: m.AIAnalysisPage })));
+const MissionWorkspace = lazy(() => import("../pages/workflow/MissionWorkspacePage").then((m) => ({ default: m.MissionWorkspacePage })));
+const FlightWorkspace = lazy(() => import("../pages/workflow/FlightWorkspacePage").then((m) => ({ default: m.FlightWorkspacePage })));
+const TreeResultDetail = lazy(() => import("../pages/workflow/TreeResultDetailPage").then((m) => ({ default: m.TreeResultDetailPage })));
+const BoundaryDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.BoundaryDirectoryPage})));
+const PlotDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.PlotDirectoryPage})));
+const MissionDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.MissionDirectoryPage})));
+const AIModelsDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.AIModelsDirectoryPage})));
+const ModelVersions = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.ModelVersionsPage})));
+const TrainingDatasets = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.TrainingDatasetsPage})));
+const TrainingDatasetItems = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.TrainingDatasetItemsPage})));
+const SensorsDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.SensorsDirectoryPage})));
+const CalibrationsDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.CalibrationsDirectoryPage})));
+const DronesDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.DronesDirectoryPage})));
+const PermissionsDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.PermissionsDirectoryPage})));
+const RolesDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.RolesDirectoryPage})));
+const UsersDirectory = lazy(() => import("../pages/domain/UsersRolesPage").then((m) => ({default:m.UsersRolesPage})));
+const ProcessingJobs = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.ProcessingJobsPage})));
+const AIManagement = lazy(() => import("../pages/admin/AIManagementPage").then((m) => ({default:m.AIManagementPage})));
+const AIModelFamily = lazy(() => import("../pages/admin/AIModelFamilyPage").then((m) => ({default:m.AIModelFamilyPage})));
+const MissionIndex = lazy(() => import("../pages/workflow/MissionIndexPage").then((m) => ({default:m.MissionIndexPage})));
+const ValidationDashboard = lazy(() => import("../pages/workflow/ValidationDashboardPage").then((m) => ({default:m.ValidationDashboardPage})));
+const SurveySiteWorkspace = lazy(() => import("../pages/workflow/SurveySiteWorkspacePage").then((m) => ({default:m.SurveySiteWorkspacePage})));
+const MissionResultsMap = lazy(() => import("../pages/workflow/MissionResultsMapPage").then((m) => ({default:m.MissionResultsMapPage})));
+const RoleDashboard = lazy(() => import("../pages/workflow/RoleDashboardPage").then((m) => ({default:m.RoleDashboardPage})));
+const ResearcherMissionCreate = lazy(() => import("../pages/workflow/ResearcherMissionCreatePage").then((m) => ({default:m.ResearcherMissionCreatePage})));
+const SurveySiteCreate = lazy(() => import("../pages/workflow/ResearcherSurveyPlanningPages").then((m) => ({default:m.SurveySiteCreatePage})));
+const SiteGeometryManagement = lazy(() => import("../pages/workflow/ResearcherSurveyPlanningPages").then((m) => ({default:m.SiteGeometryManagementPage})));
+const ResearcherConfidenceReview = lazy(() => import("../pages/workflow/ConfidenceReviewPage").then((m) => ({default:m.ConfidenceReviewPage})));
+const ResearcherValidationIndex = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationIndexPage})));
+const ResearcherValidationCreate = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationCreatePage})));
+const ResearcherValidationWorkspace = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationWorkspacePage})));
 
-function RouteFallback() {
-  return (
-    <div className="auth-loading" role="status">
-      <strong>Loading workspace</strong>
-      <span>Preparing this MangroScan module.</span>
-    </div>
-  );
+function HomeRedirect() {
+  const { profile } = useAuth();
+  if (profile?.role === APP_ROLE.systemAdministrator) return <Navigate replace to="/admin/dashboard" />;
+  if (profile?.role === APP_ROLE.researcher) return <Navigate replace to="/research/dashboard" />;
+  if (profile?.role === APP_ROLE.droneOperator) return <Navigate replace to="/operator/dashboard" />;
+  if (profile?.role === APP_ROLE.environmentalSpecialist) return <Navigate replace to="/environment/validation-dashboard" />;
+}
+
+function RedirectResearchValidationWorkspace() {
+  const { validationSessionId } = useParams();
+  return <Navigate replace to={`/environment/validation/${validationSessionId}`} />;
+}
+
+
+function Fallback() {
+  return <div className="auth-loading" role="status"><strong>Loading workspace</strong></div>;
 }
 
 export function AppRoutes() {
-  return (
-    <Suspense fallback={<RouteFallback />}>
-      <Routes>
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/signup" element={<SignupPage />} />
-        <Route path="/admin/login" element={<AdminLoginPage />} />
-        <Route element={<ProtectedRoute />}>
-          <Route path="/set-password" element={<SetPasswordPage />} />
-          <Route element={<MainLayout />}>
-            <Route index element={<DashboardPage />} />
-            <Route path="survey-sites" element={<SurveySitesPage />} />
-            <Route path="missions" element={<MissionsPage />} />
-            <Route path="flight-sessions" element={<FlightSessionsPage />} />
-            <Route path="captured-data" element={<CapturedDataPage />} />
-            <Route path="ai-processing" element={<AIProcessingPage />} />
-            <Route path="data-annotation" element={<DataAnnotationPage />} />
-            <Route path="mangrove-dataset" element={<MangroveDatasetPage />} />
-            <Route path="tree-observations" element={<TreeObservationsPage />} />
-            <Route path="species-classification" element={<SpeciesClassificationPage />} />
-            <Route path="height-age" element={<HeightAgePage />} />
-            <Route path="geospatial-map" element={<GeospatialMapPage />} />
-            <Route path="field-validation" element={<FieldValidationPage />} />
-            <Route path="accuracy-metrics" element={<AccuracyMetricsPage />} />
-            <Route path="reports-exports" element={<ReportsExportsPage />} />
-            <Route path="hardware" element={<HardwarePage />} />
-            <Route path="users-roles" element={<UsersRolesPage />} />
-            <Route path="audit-logs" element={<AuditLogsPage />} />
-            <Route path="settings" element={<SettingsReferencesPage />} />
-            <Route path="map-explorer" element={<Navigate replace to="/geospatial-map" />} />
-            <Route path="species" element={<Navigate replace to="/species-classification" />} />
-            <Route path="biomass" element={<Navigate replace to="/height-age" />} />
-            <Route path="fleet" element={<Navigate replace to="/hardware" />} />
-            <Route path="support" element={<Navigate replace to="/" />} />
-            <Route path="wbs" element={<Navigate replace to="/" />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Route>
-          <Route path="/dashboard" element={<Navigate replace to="/" />} />
+  return <Suspense fallback={<Fallback/>}><Routes>
+    <Route path="/login" element={<LoginPage/>}/>
+    <Route path="/admin/login" element={<AdminLoginPage/>}/>
+    <Route path="/unauthorized" element={<UnauthorizedPage/>}/>
+    <Route path="/share/:token" element={<PublicShare/>}/>
+    <Route element={<ProtectedRoute/>}>
+      <Route path="/set-password" element={<SetPasswordPage/>}/>
+      <Route element={<MainLayout/>}>
+        <Route index element={<HomeRedirect/>}/>
+        <Route element={<PermissionRoute required={["ai_models.read"]}/>}>
+          <Route path="/admin/dashboard" element={<AdminDashboard/>}/>
+          <Route path="/admin/training-datasets" element={<TrainingDatasets/>}/>
+          <Route path="/admin/training-datasets/:datasetId" element={<TrainingDatasets/>}/>
+          <Route path="/admin/training-datasets/:datasetId/items" element={<TrainingDatasetItems/>}/>
         </Route>
-      </Routes>
-    </Suspense>
-  );
+
+        <Route element={<PermissionRoute required={["hardware.drones.read"]}/>}>
+          <Route path="/admin/hardware" element={<Navigate replace to="/admin/hardware/drones"/>}/>
+          <Route path="/admin/hardware/drones" element={<DronesDirectory/>}/>
+          <Route path="/admin/hardware/drones/:droneId" element={<DronesDirectory/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["hardware.sensors.read"]}/>}>
+          <Route path="/admin/hardware/sensors" element={<SensorsDirectory/>}/>
+          <Route path="/admin/hardware/sensors/:sensorId" element={<SensorsDirectory/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["hardware.calibrations.read"]}/>}>
+          <Route path="/admin/hardware/calibrations" element={<CalibrationsDirectory/>}/>
+          <Route path="/admin/hardware/calibrations/:calibrationId" element={<CalibrationsDirectory/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["users.read"]}/>}>
+          <Route path="/admin/users" element={<UsersDirectory/>}/><Route path="/admin/users/:userId" element={<UsersDirectory/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["roles.read"]}/>}>
+          <Route path="/admin/access" element={<Navigate replace to="/admin/access/roles"/>}/>
+          <Route path="/admin/access/roles" element={<RolesDirectory/>}/>
+          <Route path="/admin/access/roles/:roleId" element={<RolesDirectory/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["permissions.read"]}/>}>
+          <Route path="/admin/access/permissions" element={<PermissionsDirectory/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["ai_models.read"]}/>}>
+          <Route path="/admin/ai-models" element={<AIManagement/>}/>
+          <Route path="/admin/ai-models/registry" element={<AIModelsDirectory/>}/>
+          <Route path="/admin/ai-models/tree-detection" element={<AIModelFamily/>}/>
+          <Route path="/admin/ai-models/species-classification" element={<AIModelFamily/>}/>
+          <Route path="/admin/ai-models/canopy-height" element={<AIModelFamily/>}/>
+          <Route path="/admin/ai-models/age-approximation" element={<AIModelFamily/>}/>
+          <Route path="/admin/ai-models/versions" element={<ModelVersions/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["processing_jobs.read"]}/>}>
+          <Route path="/admin/processing-jobs" element={<ProcessingJobs/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["audit_logs.read"]}/>}>
+          <Route path="/admin/audit-logs" element={<Audit/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["survey_sites.read"]}/>}>
+          <Route path="/admin/survey-sites" element={<Sites/>}/>
+          <Route path="/admin/survey-sites/new" element={<Sites/>}/>
+          <Route path="/admin/survey-sites/:siteId" element={<SurveySiteWorkspace/>}/>
+          <Route path="/admin/survey-sites/:siteId/boundaries" element={<BoundaryDirectory/>}/>
+          <Route path="/admin/survey-sites/:siteId/plots" element={<PlotDirectory/>}/>
+          <Route path="/admin/survey-sites/:siteId/access" element={<Sites/>}/>
+          <Route path="/admin/survey-sites/boundaries" element={<BoundaryDirectory/>}/>
+          <Route path="/admin/survey-sites/plots" element={<PlotDirectory/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["missions.read"]}/>}>
+          <Route path="/admin/missions" element={<MissionDirectory/>}/>
+        </Route>
+
+        <Route element={<PermissionRoute required={["dashboard.analytics.read"]}/>}>
+          <Route path="/research/dashboard" element={<RoleDashboard/>}/><Route path="/environment/dashboard" element={<Dashboard/>}/>
+          <Route path="/research/analysis/geospatial-results" element={<Navigate replace to="/research/dashboard"/>}/>
+          <Route path="/research/analysis/:analysisKind" element={<Analysis/>}/>
+          <Route path="/environment/analysis/:analysisKind" element={<Analysis/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["survey_sites.read"]}/>}>
+          <Route path="/research/sites/new" element={<SurveySiteCreate/>}/>
+          <Route path="/research/sites/boundaries" element={<SiteGeometryManagement kind="boundary"/>}/>
+          <Route path="/research/sites/plots" element={<SiteGeometryManagement kind="plot"/>}/>
+          <Route path="/research/sites/:siteId/boundaries" element={<SiteGeometryManagement kind="boundary"/>}/>
+          <Route path="/research/sites/:siteId/plots" element={<SiteGeometryManagement kind="plot"/>}/>
+          <Route path="/research/sites/:siteId" element={<SurveySiteWorkspace/>}/>
+          <Route path="/research/sites/*" element={<Sites/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["missions.read"]}/>}>
+          <Route path="/research/missions" element={<MissionIndex/>}/>
+          <Route path="/research/missions/new" element={<ResearcherMissionCreate/>}/>
+          <Route path="/research/missions/flight-progress" element={<MissionIndex/>}/>
+          <Route path="/research/missions/resources" element={<MissionIndex/>}/>
+          <Route path="/research/missions/:missionId" element={<MissionWorkspace/>}/>
+          <Route path="/research/missions/:missionId/results" element={<MissionResultsMap/>}/>
+          <Route path="/research/missions/:missionId/team" element={<Missions/>}/>
+          <Route path="/research/missions/:missionId/resources" element={<Missions/>}/>
+          <Route path="/research/missions/:missionId/flights/*" element={<Flights/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["confidence_results.read"]}/>}>
+          <Route path="/research/confidence-review" element={<ResearcherConfidenceReview/>}/>
+          <Route path="/research/confidence/*" element={<Confidence/>}/><Route path="/environment/confidence/*" element={<Confidence/>}/>
+          <Route path="/results/trees/:treeObservationId" element={<TreeResultDetail/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["validation_sessions.read"]}/>}>
+          <Route path="/research/validation" element={<Navigate replace to="/environment/validation"/>}/>
+          <Route path="/research/validation/new" element={<Navigate replace to="/environment/validation/new"/>}/>
+          <Route path="/research/validation/ground-truth" element={<Navigate replace to="/environment/validation"/>}/>
+          <Route path="/research/validation/matches" element={<Navigate replace to="/environment/validation"/>}/>
+          <Route path="/research/validation/:validationSessionId" element={<RedirectResearchValidationWorkspace/>}/>
+          <Route path="/environment/validation" element={<ResearcherValidationIndex/>}/>
+          <Route path="/environment/validation/new" element={<ResearcherValidationCreate/>}/>
+          <Route path="/environment/validation/:validationSessionId" element={<ResearcherValidationWorkspace/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["reports.read"]}/>}>
+          <Route path="/research/reports/*" element={<Reports/>}/><Route path="/research/exports" element={<Reports/>}/><Route path="/environment/reports/*" element={<Reports/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["share_links.read"]}/>}>
+          <Route path="/research/share-links" element={<ShareLinks/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["species_reference.read"]}/>}>
+          <Route path="/environment/species/*" element={<Species/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["assigned_missions.read"]}/>}>
+          <Route path="/operator/dashboard" element={<RoleDashboard/>}/>
+          <Route path="/operator/missions" element={<MissionIndex/>}/>
+          <Route path="/operator/missions/:missionId" element={<MissionWorkspace/>}/>
+          <Route path="/operator/recapture" element={<Flights/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["flight_reviews.read"]}/>}>
+          <Route path="/environment/validation-dashboard" element={<ValidationDashboard/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["flight_sessions.create"]}/>}>
+          <Route path="/operator/flights" element={<Flights/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["flight_sessions.read"]}/>}>
+          <Route path="/missions/:missionId/flights/:flightSessionId" element={<FlightWorkspace/>}/>
+        </Route>
+        <Route path="*" element={<NotFoundPage/>}/>
+      </Route>
+    </Route>
+    <Route path="/not-found" element={<NotFoundPage/>}/>
+    <Route path="*" element={<Navigate replace to="/not-found"/>}/>
+  </Routes></Suspense>;
 }
