@@ -1,0 +1,96 @@
+Attached Element Context from Integrated Browser
+
+Element: a
+
+URL: http://127.0.0.1:5173/environment/validation-dashboard
+
+HTML Path: div#root > div.app-shell > aside.sidebar > nav.sidebar__nav > a
+
+Outer HTML:
+```html
+<a href="/environment/validation" data-discover="true"><svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clipboard-check" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><path d="m9 14 2 2 4-4"></path></svg><span>Ground-Truth Validation</span></a>
+```
+
+Dimensions:
+- top: 222px
+- left: 14px
+- width: 248px
+- height: 46px
+
+CSS:
+```css
+*, ::after, ::before, ::backdrop, ::file-selector-button { box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    border: 0 solid; }
+a { color: inherit;
+    -webkit-text-decoration: inherit;
+    text-decoration: inherit; }
+* { box-sizing: border-box; }
+button, a { -webkit-tap-highlight-color: transparent; }
+a { color: inherit;
+  text-decoration: none; }
+.sidebar__nav a, .sidebar__utility a { align-items: center;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--text-muted);
+  display: flex;
+  font-size: 13px;
+  font-weight: 650;
+  gap: 12px;
+  min-height: 43px;
+  padding: 0 11px;
+  transition: 150ms ease; }
+.sidebar__nav a { font-size: 11px; gap: 10px; min-height: 34px; padding: 0 9px; }
+.sidebar__nav > a, .nav-group > button { border: 1px solid transparent;
+  border-radius: 9px;
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 550;
+  min-height: 42px;
+  margin: 2px 0;
+  padding: 0 12px;
+  transition: background 150ms ease, color 150ms ease, border-color 150ms ease; }
+.sidebar__nav a:hover, .sidebar__utility a:hover { background: var(--surface-muted);
+  color: var(--text); }
+.sidebar__nav > a:hover, .nav-group > button:hover { background: var(--surface-muted);
+  color: var(--text); }
+
+/* Inherited */
+.sidebar { color: var(--text) }
+body { font-size: 14px; letter-spacing: -.005em; line-height: 1.55 }
+html, :host { line-height: 1.5; tab-size: 4; font-family: var(--default-font-family, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji"); font-feature-settings: var(--default-font-feature-settings, normal) }
+:root { font-family: "Inter Variable", Inter, Aptos, "Segoe UI Variable", "Segoe UI", sans-serif }
+
+/* Resolved values */
+margin: 2px 0px;
+padding: 0px 12px;
+border-radius: 9px;
+border: 1px solid rgba(0, 0, 0, 0);
+text-decoration: rgb(15, 23, 42);
+transition: background 0.15s, color 0.15s, border-color 0.15s;
+-webkit-tap-highlight-color: rgba(0, 0, 0, 0);
+align-items: center;
+box-sizing: border-box;
+color: rgb(15, 23, 42);
+column-gap: 10px;
+cursor: pointer /*UA*/;
+display: flex;
+font-family: "Inter Variable", Inter, Aptos, "Segoe UI Variable", "Segoe UI", sans-serif;
+font-feature-settings: normal;
+font-size: 13px;
+font-weight: 550;
+height: 42px;
+letter-spacing: -0.07px;
+line-height: 20.15px;
+min-height: 42px;
+row-gap: 10px;
+tab-size: 4;
+width: 248px;
+
+/* CSS variables */
+--surface-muted: #EAF5EF;
+--text-muted: #475569;
+--default-font-family: "Inter Variable", Inter, Aptos, "Segoe UI Variable", "Segoe UI", sans-serif;
+--text: #0f172a;
+```

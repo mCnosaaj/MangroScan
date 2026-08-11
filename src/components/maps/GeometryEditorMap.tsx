@@ -1,5 +1,5 @@
 import L from "leaflet";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   CircleMarker,
   GeoJSON,
@@ -16,6 +16,9 @@ import { Button } from "../common/Button";
 import { MapInteractionController, MapInteractionGuard } from "./MapInteractionGuard";
 
 type GeometryMode = "point" | "line" | "polygon";
+
+const isFiniteCoordinate = (value: Coordinate): boolean =>
+  Number.isFinite(value[0]) && Number.isFinite(value[1]);
 
 function CaptureClicks({
   mode,
@@ -74,7 +77,8 @@ export function GeometryEditorMap({
 }) {
   const [interactionEnabled, setInteractionEnabled] = useState(false);
   useEffect(() => setInteractionEnabled(false), [label]);
-  const latLngs = value.map(([longitude, latitude]) => [latitude, longitude] as [number, number]);
+  const validValue = useMemo(() => value.filter(isFiniteCoordinate), [value]);
+  const latLngs = validValue.map(([longitude, latitude]) => [latitude, longitude] as [number, number]);
   return <section className="geometry-editor" aria-label={label} data-testid="geometry-editor">
     <div className="geometry-editor__instructions">
       <div>
@@ -86,8 +90,8 @@ export function GeometryEditorMap({
         </span>
       </div>
       <div className="geometry-editor__actions">
-        <Button type="button" disabled={!value.length} onClick={() => onChange(value.slice(0, -1))} size="sm" variant="ghost">Undo point</Button>
-        <Button type="button" disabled={!value.length} onClick={() => onChange([])} size="sm" variant="ghost">Clear</Button>
+        <Button type="button" disabled={!validValue.length} onClick={() => onChange(validValue.slice(0, -1))} size="sm" variant="ghost">Undo point</Button>
+        <Button type="button" disabled={!validValue.length} onClick={() => onChange([])} size="sm" variant="ghost">Clear</Button>
       </div>
     </div>
     <div className="spatial-map-shell" style={{ height }}>
@@ -104,8 +108,8 @@ export function GeometryEditorMap({
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
-        <FitContext features={contextFeatures} value={value}/>
-        <CaptureClicks mode={mode} onChange={onChange} value={value}/>
+        <FitContext features={contextFeatures.filter((feature) => feature.geometry !== null)} value={validValue}/>
+        <CaptureClicks mode={mode} onChange={onChange} value={validValue}/>
         {contextFeatures.length > 0 && <GeoJSON
           data={{ type: "FeatureCollection", features: contextFeatures } as GeoJsonObject}
           style={{ color: "#678278", fillColor: "#dbe9e2", fillOpacity: .18, weight: 2 }}
@@ -134,8 +138,8 @@ export function GeometryEditorMap({
       />
     </div>
     <div className="geometry-editor__status">
-      <span>{value.length} {mode === "line" ? "waypoints" : mode === "polygon" ? "vertices" : "location selected"}</span>
-      {value.length > 0 && <code>{value.map(([lng, lat]) => `${lat.toFixed(6)}, ${lng.toFixed(6)}`).join(" · ")}</code>}
+      <span>{validValue.length} {mode === "line" ? "waypoints" : mode === "polygon" ? "vertices" : "location selected"}</span>
+      {validValue.length > 0 && <code>{validValue.map(([lng, lat]) => `${lat.toFixed(6)}, ${lng.toFixed(6)}`).join(" · ")}</code>}
     </div>
   </section>;
 }

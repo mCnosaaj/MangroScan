@@ -126,7 +126,7 @@ export function exportYoloAnnotations({ project, items, objects }: AnnotationExp
   });
   const content = [
     "# MangroScan YOLO export package manifest",
-    "# Folder layout expected by Roboflow: images/{train,valid,test}, labels/{train,valid,test}, data.yaml",
+    "# Standard YOLO folder layout: images/{train,valid,test}, labels/{train,valid,test}, data.yaml",
     "",
     "# data.yaml",
     dataYaml,

@@ -16,6 +16,7 @@ let expandedRect;
 let collapsedRect;
 let expandedBrandState;
 let collapsedBrandState;
+let aiServiceCards;
 
 async function noOverflow(page, name) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -42,12 +43,21 @@ try {
   await page.getByRole("heading", { name: "System Administration" }).waitFor({ timeout: 20000 });
 
   await page.getByRole("button", { name: "AI Management" }).click();
-  await page.getByRole("link", { name: "AI Models", exact: true }).click();
-  await page.getByRole("heading", { name: "AI Models and Processing" }).waitFor({ timeout: 20000 });
-  await page.waitForFunction(() => document.querySelectorAll(".model-family-card h2").length === 4, undefined, { timeout: 20000 });
+  await page.getByRole("link", { name: "AI Services & Models", exact: true }).click();
+  await page.getByRole("heading", { name: "AI Services and Deployed Models" }).waitFor({ timeout: 20000 });
+  await page.getByRole("button", { name: "Register service" }).waitFor({ timeout: 20000 });
+  await page.locator(".analysis-loading").waitFor({ state: "hidden", timeout: 20000 });
   await settle();
-  const familyHeadings = await page.locator(".model-family-card h2").count();
-  if (familyHeadings !== 4) failures.push(`AI overview: expected 4 family cards, found ${familyHeadings}`);
+  if (await page.getByText("AI operation could not be completed", { exact: true }).count()) {
+    failures.push("AI overview: deployed service integration returned an error");
+  }
+  aiServiceCards = await page.locator(".ai-service-card").count();
+  if (!aiServiceCards && await page.getByText("No FastAPI service registered", { exact: true }).count() !== 1) {
+    failures.push("AI overview: expected a registered service card or the explicit empty state");
+  }
+  if (await page.locator(".model-family-card").count() !== 0) {
+    failures.push("AI overview: legacy static model-family cards are still rendered");
+  }
   const activeLeaves = await page.locator(".sidebar__nav a.active").count();
   if (activeLeaves !== 1) failures.push(`sidebar: expected one active leaf, found ${activeLeaves}`);
   const currentPages = await page.locator('.sidebar__nav [aria-current="page"]').count();
@@ -158,4 +168,4 @@ if (failures.length) {
   console.error(JSON.stringify({ status: "fail", failures }, null, 2));
   process.exit(1);
 }
-console.log(JSON.stringify({ status: "pass", screenshots: 6, familyCards: 4, activeLeaves: 1, openGroups: "2+", expandedRect, collapsedRect, expandedBrandState, collapsedBrandState, horizontalOverflow: 0 }, null, 2));
+console.log(JSON.stringify({ status: "pass", screenshots: 6, aiServiceCards, activeLeaves: 1, openGroups: "2+", expandedRect, collapsedRect, expandedBrandState, collapsedBrandState, horizontalOverflow: 0 }, null, 2));

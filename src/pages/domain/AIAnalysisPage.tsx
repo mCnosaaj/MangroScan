@@ -1,6 +1,6 @@
 import { ArrowRight, Database, Eye, MapPinned, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AnalysisCharts } from "../../components/analysis/AnalysisCharts";
 import { Button } from "../../components/common/Button";
 import { PageHeader } from "../../components/common/PageHeader";
@@ -110,7 +110,8 @@ function MissionCard({
 }
 
 export function AIAnalysisPage() {
-  const segment = useLocation().pathname.split("/").at(-1) as AnalysisKind;
+  const location = useLocation();
+  const segment = location.pathname.split("/").at(-1) as AnalysisKind;
   const kind: AnalysisKind = segment in COPY ? segment : "tree-detection";
   const copy = COPY[kind];
   const navigate = useNavigate();
@@ -212,6 +213,12 @@ export function AIAnalysisPage() {
 
   return <div className="page researcher-analysis-page">
     <PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description}/>
+
+    {location.pathname.startsWith("/research/") && (kind === "tree-detection" || kind === "species-classification") && <section className="notice">
+      <Database size={18}/>
+      <div><strong>New processing starts from synchronized field media</strong><p>Open Captured Assets to select a private mobile upload, inspect its mission context, and create a durable processing job.</p></div>
+      <Link className="button button--outline button--sm" to="/research/captured-assets">Open Captured Assets</Link>
+    </section>}
 
     {scopeError && <section className="enterprise-error"><div><strong>Mission options could not be loaded</strong><p>{scopeError}</p></div><Button icon={<RefreshCw size={16}/>} onClick={loadScopes} variant="outline">Retry</Button></section>}
 

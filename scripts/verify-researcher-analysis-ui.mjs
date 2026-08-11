@@ -71,8 +71,19 @@ try {
   await page.getByLabel("Flight", { exact: true }).selectOption(flightId);
   await page.waitForURL((current) => current.searchParams.get("flight") === flightId, { timeout: 10000 });
   await page.locator(".analysis-loading").waitFor({ state: "hidden", timeout: 30000 });
-  const detailLink = page.getByRole("link", { name: "Inspect" }).first();
-  if (await detailLink.count()) {
+  let actionsButton = page.getByRole("button", { name: /^Actions for / }).first();
+  if (!(await actionsButton.count())) {
+    // Some hosted seed snapshots have mission-level observations without a
+    // flight_session_id. Keep the flight-filter check above, then clear it to
+    // verify the record-detail workflow against those valid legacy records.
+    await page.getByLabel("Flight", { exact: true }).selectOption("");
+    await page.waitForURL((current) => !current.searchParams.get("flight"), { timeout: 10000 });
+    await page.locator(".analysis-loading").waitFor({ state: "hidden", timeout: 30000 });
+    actionsButton = page.getByRole("button", { name: /^Actions for / }).first();
+  }
+  if (await actionsButton.count()) {
+    await actionsButton.click();
+    const detailLink = page.getByRole("menuitem", { name: "Inspect result" }).first();
     await detailLink.click();
     await page.getByRole("heading", { name: /TREE-/ }).waitFor({ timeout: 20000 });
     await page.getByRole("button", { name: "Species predictions" }).click();

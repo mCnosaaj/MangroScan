@@ -50,7 +50,7 @@ async function buildMissionSummaryPdf(
   const afterSpecies = (doc as unknown as DocWithAutoTable).lastAutoTable.finalY + 10;
   doc.setFontSize(8);
   doc.text(
-    "Species classification results come from an interim general-purpose classifier (Pl@ntNet), not a model trained specifically on mangrove species.",
+    "Species classifications are AI-assisted predictions from the registered MangroScan FastAPI service and require confidence review and field validation.",
     14,
     afterSpecies,
     { maxWidth: 180 },

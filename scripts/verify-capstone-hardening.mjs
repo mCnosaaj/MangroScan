@@ -13,8 +13,8 @@ const checks = [
   },
   {
     name: "AI Edge Function validates input",
-    file: "supabase/functions/plantnet-classify/index.ts",
-    patterns: ["allowedOrgans", "maxImageBytes", "image.type", "slice(0, 5)"],
+    file: "supabase/functions/mangroscan-ai/index.ts",
+    patterns: ["allowedMedia", "maxUploadBytes", "inputFileSize", "unsupported_media", "normalizeBaseUrl"],
   },
   {
     name: "protected routes block non-active accounts",
@@ -47,9 +47,9 @@ const checks = [
     patterns: ["PermissionRoute", "/admin/hardware", "/research/dashboard", "/environment/dashboard", "/unauthorized"],
   },
   {
-    name: "browser-side provider secrets are disabled",
-    file: "src/services/detectionService.ts",
-    patterns: ["always runs through the authenticated Edge Function", "return detectViaEdge(prepared)"],
+    name: "browser-side AI credentials are disabled",
+    file: "src/services/fastApiClient.ts",
+    patterns: ["functions/v1/mangroscan-ai", "authorizationHeaders", "callAiEdgeForm"],
   },
   {
     name: "four-family AI pipeline schema exists",

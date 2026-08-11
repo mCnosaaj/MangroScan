@@ -41,6 +41,7 @@ const steps = [
 interface SortieDraft {
   localId: string;
   sortie_code: string;
+  objective: string;
   operator_user_id: string;
   drone_id: string;
   planned_start: string;
@@ -51,6 +52,7 @@ interface SortieDraft {
 const newSortie = (): SortieDraft => ({
   localId: crypto.randomUUID(),
   sortie_code: "",
+  objective: "",
   operator_user_id: "",
   drone_id: "",
   planned_start: "",
@@ -171,7 +173,7 @@ export function MissionCreationJourney({
   };
 
   const addSortie = () => {
-    if (!sortie.sortie_code || !sortie.operator_user_id || !sortie.drone_id || !sortie.planned_start || sortie.route.length < 2) return;
+    if (!sortie.sortie_code || !sortie.objective.trim() || !sortie.operator_user_id || !sortie.drone_id || !sortie.planned_start || sortie.route.length < 2) return;
     setSorties((current) => [...current, sortie]);
     setSortie({
       ...newSortie(),
@@ -240,6 +242,7 @@ export function MissionCreationJourney({
         battery_ids: batteryIds,
         sorties: sorties.map((item): MissionSortieInput => ({
           sortie_code: item.sortie_code,
+          objective: item.objective,
           operator_user_id: item.operator_user_id,
           drone_id: item.drone_id,
           planned_start: item.planned_start,
@@ -336,13 +339,14 @@ export function MissionCreationJourney({
         <div className="form-grid">
           <label className="field"><span>Sortie code <b>*</b></span><input aria-label="Sortie code" value={sortie.sortie_code} onChange={(event) => setSortie({ ...sortie, sortie_code: event.target.value })}/></label>
           <label className="field"><span>Assigned operator <b>*</b></span><select aria-label="Sortie operator" value={sortie.operator_user_id} onChange={(event) => setSortie({ ...sortie, operator_user_id: event.target.value })}><option value="">Select operator</option>{operators.filter((person) => person.user_id === operatorId || supportIds.includes(person.user_id)).map((person) => <option key={person.user_id} value={person.user_id}>{person.name}</option>)}</select></label>
+          <label className="field field--wide"><span>Flight objective <b>*</b></span><textarea aria-label="Flight objective" rows={2} value={sortie.objective} onChange={(event) => setSortie({ ...sortie, objective: event.target.value })}/></label>
           <label className="field"><span>Planned drone <b>*</b></span><select aria-label="Sortie drone" value={sortie.drone_id} onChange={(event) => setSortie({ ...sortie, drone_id: event.target.value })}><option value="">Select drone</option>{options.drones.filter((drone) => drone.drone_id === droneId).map((drone) => <option key={drone.drone_id} value={drone.drone_id}>{drone.name}</option>)}</select></label>
           <label className="field"><span>Planned start <b>*</b></span><input aria-label="Sortie planned start" type="datetime-local" value={sortie.planned_start} onChange={(event) => setSortie({ ...sortie, planned_start: event.target.value })}/></label>
           <label className="field"><span>Altitude (meters) <b>*</b></span><input aria-label="Sortie altitude" min="10" step="1" type="number" value={sortie.altitude_m} onChange={(event) => setSortie({ ...sortie, altitude_m: event.target.value })}/></label>
         </div>
         <GeometryEditorMap contextFeatures={contextFeatures} label="Draw planned sortie route" mode="line" onChange={(route) => setSortie({ ...sortie, route })} value={sortie.route}/>
-        <Button disabled={!sortie.sortie_code || !sortie.operator_user_id || !sortie.drone_id || !sortie.planned_start || sortie.route.length < 2} icon={<PlusIcon/>} onClick={addSortie} type="button">Add Planned Sortie</Button>
-        <div className="planned-sorties">{sorties.map((item, index) => <article key={item.localId}><span>{index + 1}</span><div><strong>{item.sortie_code}</strong><small>{item.route.length} waypoints · {item.altitude_m} m · {new Date(item.planned_start).toLocaleString()}</small></div><button aria-label={`Remove ${item.sortie_code}`} onClick={() => setSorties((current) => current.filter((candidate) => candidate.localId !== item.localId))} type="button">Remove</button></article>)}</div>
+        <Button disabled={!sortie.sortie_code || !sortie.objective.trim() || !sortie.operator_user_id || !sortie.drone_id || !sortie.planned_start || sortie.route.length < 2} icon={<PlusIcon/>} onClick={addSortie} type="button">Add Planned Sortie</Button>
+        <div className="planned-sorties">{sorties.map((item, index) => <article key={item.localId}><span>{index + 1}</span><div><strong>{item.sortie_code}</strong><small>{item.objective}</small><small>{item.route.length} waypoints · {item.altitude_m} m · {new Date(item.planned_start).toLocaleString()}</small></div><button aria-label={`Remove ${item.sortie_code}`} onClick={() => setSorties((current) => current.filter((candidate) => candidate.localId !== item.localId))} type="button">Remove</button></article>)}</div>
       </div>}
 
       {step === 7 && <div className="mission-step">
@@ -351,7 +355,7 @@ export function MissionCreationJourney({
           <SpatialWorkspaceMap height={440} layers={reviewLayers}/>
           <aside className="panel mission-review-summary">
             <span className="section-kicker">Mission readiness</span><h3>{details.title}</h3><p>{details.mission_code} · {site?.name}</p>
-            <dl><div><dt>Coverage</dt><dd>{coverage.length} vertices · {selectedPlots.length} plots</dd></div><div><dt>Team</dt><dd>{2 + Number(Boolean(specialistId)) + supportIds.length} members</dd></div><div><dt>Aircraft</dt><dd>{selectedDrone?.name}</dd></div><div><dt>Sensors</dt><dd>{sensorIds.length}</dd></div><div><dt>Batteries</dt><dd>{batteryIds.length}</dd></div><div><dt>Sorties</dt><dd>{sorties.length}</dd></div><div><dt>Initial status</dt><dd>Ready for flight</dd></div></dl>
+            <dl><div><dt>Coverage</dt><dd>{coverage.length} vertices · {selectedPlots.length} plots</dd></div><div><dt>Team</dt><dd>{2 + Number(Boolean(specialistId)) + supportIds.length} members</dd></div><div><dt>Aircraft</dt><dd>{selectedDrone?.name}</dd></div><div><dt>Sensors</dt><dd>{sensorIds.length}</dd></div><div><dt>Batteries</dt><dd>{batteryIds.length}</dd></div><div><dt>Sorties</dt><dd>{sorties.length}</dd></div><div><dt>Initial status</dt><dd>Draft · approval required</dd></div></dl>
             <div className="form-insight form-insight--success"><ShieldCheck size={18}/><div><strong>All required assignments are complete</strong><p>Creation will atomically write the mission, coverage, plots, team, resources, sorties, waypoints, and audit history.</p></div></div>
           </aside>
         </div>

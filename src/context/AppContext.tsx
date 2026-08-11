@@ -1,5 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";
-import { AiServiceError, classifySpeciesImage, type PlantOrgan } from "../services/aiService";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";
 import { annotationService } from "../services/annotationService";
 import { capturedAssetsService } from "../services/capturedAssetsService";
 import type { Actor } from "../services/crudService";
@@ -7,7 +6,6 @@ import { dronesService } from "../services/dronesService";
 import { droneTelemetryService } from "../services/droneTelemetryService";
 import { flightSessionsService } from "../services/flightSessionsService";
 import { missionsService } from "../services/missionsService";
-import { processingJobsService } from "../services/processingJobsService";
 import { reportsService } from "../services/reportsService";
 import { exportedFilesService } from "../services/exportedFilesService";
 import { sensorsService } from "../services/sensorsService";
@@ -16,7 +14,8 @@ import { growthModelsService, speciesReferencesService } from "../services/speci
 import { surveySitesService } from "../services/surveySitesService";
 import { treeObservationsService } from "../services/treeObservationsService";
 import { validationSessionsService } from "../services/validationSessionsService";
-import { defaultSettings, initialNotifications } from "../data/mockData";
+import { notificationService } from "../services/notificationService";
+import { defaultSettings } from "../data/mockData";
 import { emptyWorkspaceData, loadWorkspaceData, type WorkspaceData } from "./workspaceData";
 import type {
   AnnotationExportFormat,
@@ -46,11 +45,9 @@ import type {
   TreeObservation,
   ValidationSession,
 } from "../types";
-import { nowIso } from "../utils/date";
 import { useAuth } from "./AuthContext";
 
 interface ToastMessage { id: number; message: string; type: "success" | "error" | "info"; }
-interface StartProcessingJobInput { missionCode: string; targetTreeCode: string; image: File; organ?: PlantOrgan; }
 interface StartUploadInput { file: File; flightCode: string; entity: CapturedAsset["entity"]; fileType: string; location: string; altitude?: number; resolution?: string; }
 interface AnnotationImageUploadInput { file: File; flightCode: string; fileType: string; location: string; resolution: string; altitude?: number; }
 type NewAnnotationProject = Omit<AnnotationProject, "id" | "createdBy">;
@@ -61,6 +58,7 @@ type NewGroundTruthRecord = Omit<GroundTruthRecord, "id" | "createdBy">;
 interface AppContextValue {
   dataLoading: boolean;
   missions: Mission[]; drones: Drone[]; droneTelemetry: DroneTelemetry[]; notifications: Notification[]; settings: DashboardSettings;
+  notificationsLoading: boolean; notificationsError: string;
   processingJobs: ProcessingJob[]; treeObservations: TreeObservation[];
   surveySites: SurveySite[]; sensors: Sensor[]; batteryPacks: BatteryPack[];
   flightSessions: FlightSession[]; checklists: Checklist[];
@@ -103,9 +101,9 @@ interface AppContextValue {
   recordAnnotationExport: (input: { projectId: string; format: AnnotationExportFormat; itemCount: number; objectCount: number; manifest: Record<string, unknown> }) => Promise<AnnotationExportRecord | null>;
 
   updateSettings: (settings: DashboardSettings) => void;
-  markNotificationsRead: () => void; showToast: (message: string, type?: ToastMessage["type"]) => void;
+  markNotificationRead: (id: string) => void; markNotificationsRead: () => void;
+  refreshNotifications: () => Promise<void>; showToast: (message: string, type?: ToastMessage["type"]) => void;
   closeToast: () => void; openMissionModal: () => void; closeMissionModal: () => void;
-  startProcessingJob: (input: StartProcessingJobInput) => void; retryProcessingJob: (id: string) => void;
 }
 const AppContext = createContext<AppContextValue | undefined>(undefined);
 
@@ -113,7 +111,9 @@ export function AppProvider({ children }: PropsWithChildren) {
   const { user, profile } = useAuth();
   const [missions, setMissions] = useState<Mission[]>([]);
   const [settings, setSettings] = useState<DashboardSettings>(defaultSettings);
-  const [notifications, setNotifications] = useState(initialNotifications);
+  const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [notificationsLoading, setNotificationsLoading] = useState(false);
+  const [notificationsError, setNotificationsError] = useState("");
   const [processingJobs, setProcessingJobs] = useState<ProcessingJob[]>([]);
   const [treeObservations, setTreeObservations] = useState<TreeObservation[]>([]);
 
@@ -139,13 +139,23 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [dataLoading, setDataLoading] = useState(false);
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
+  const recentToast = useRef<{ at: number; message: string; type: ToastMessage["type"] } | null>(null);
   const [isMissionModalOpen, setMissionModalOpen] = useState(false);
-  const pendingImages = useRef(new Map<string, { image: File; organ?: PlantOrgan }>()).current;
   const pendingUploads = useRef(new Map<string, File>()).current;
 
   const actor: Actor = { id: user?.id, name: profile?.name || "Unknown user" };
 
-  const flash = (message: string, type: ToastMessage["type"] = "success") => setToast({ id: Date.now(), message, type });
+  const flash = useCallback((message: string, type: ToastMessage["type"] = "success") => {
+    const now = Date.now();
+    if (
+      recentToast.current
+      && recentToast.current.message === message
+      && recentToast.current.type === type
+      && now - recentToast.current.at < 1_500
+    ) return;
+    recentToast.current = { at: now, message, type };
+    setToast({ id: now, message, type });
+  }, []);
   const applyWorkspaceData = (data: WorkspaceData) => {
     setMissions(data.missions);
     setSurveySites(data.surveySites);
@@ -183,6 +193,35 @@ export function AppProvider({ children }: PropsWithChildren) {
       .catch(() => flash("Could not load settings from Supabase.", "error"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
+
+  const refreshNotifications = useCallback(async () => {
+    if (!user) {
+      setNotifications([]);
+      setNotificationsError("");
+      setNotificationsLoading(false);
+      return;
+    }
+    setNotificationsLoading(true);
+    try {
+      setNotifications(await notificationService.list());
+      setNotificationsError("");
+    } catch (failure) {
+      setNotificationsError(failure instanceof Error ? failure.message : "Could not load notifications.");
+    } finally {
+      setNotificationsLoading(false);
+    }
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) {
+      setNotifications([]);
+      setNotificationsError("");
+      return undefined;
+    }
+    void refreshNotifications();
+    const unsubscribe = notificationService.subscribe(user.id, () => void refreshNotifications());
+    return unsubscribe;
+  }, [refreshNotifications, user]);
 
   useEffect(() => {
     if (!user) {
@@ -258,84 +297,9 @@ export function AppProvider({ children }: PropsWithChildren) {
       })
       .catch(() => flash("Could not refresh annotation workspace.", "error"));
 
-  const summarizeCandidates = (candidates: { scientificName: string; commonName?: string; confidence: number }[]) =>
-    candidates.slice(0, 5).map((candidate, index) => ({
-      rank: index + 1,
-      scientificName: candidate.scientificName,
-      commonName: candidate.commonName,
-      confidence: candidate.confidence,
-    }));
-
-  const runProcessingJob = async (jobId: string, targetTreeCode: string, image: File, organ?: PlantOrgan) => {
-    setProcessingJobs((current) => current.map((j) => (j.id === jobId ? { ...j, status: "running", progress: 40 } : j)));
-    try {
-      await processingJobsService.update(jobId, { status: "running", progress: 40, errorMessage: null }, actor);
-      const result = await classifySpeciesImage(image, { organ });
-      const top = result.candidates[0];
-      if (!top) throw new AiServiceError("Pl@ntNet returned no species candidates for this image.");
-
-      const commonName = top.commonName ?? "";
-      await treeObservationsService.updateClassification(
-        targetTreeCode,
-        {
-          finalSpecies: top.scientificName,
-          commonName,
-          classificationConfidence: top.confidence,
-        },
-        actor,
-      );
-      setTreeObservations((current) =>
-        current.map((t) =>
-          t.treeCode === targetTreeCode
-            ? { ...t, finalSpecies: top.scientificName, commonName: commonName || t.commonName, classificationConfidence: top.confidence }
-            : t,
-        ),
-      );
-      const completedAt = nowIso();
-      const candidateSummary = summarizeCandidates(result.candidates);
-      const candidateText = candidateSummary
-        .map((candidate) => `#${candidate.rank} ${candidate.scientificName} ${candidate.confidence.toFixed(1)}%`)
-        .join("; ");
-      const outputSummary = `${top.scientificName} - ${top.confidence.toFixed(1)}% (Pl@ntNet interim classifier). Top candidates: ${candidateText}`;
-      await processingJobsService.update(
-        jobId,
-        {
-          status: "completed",
-          progress: 100,
-          completedAt,
-          outputSummary,
-          provider: result.provider,
-          candidateSummary,
-          errorMessage: null,
-        },
-        actor,
-      );
-      setProcessingJobs((current) =>
-        current.map((j) =>
-          j.id === jobId
-            ? {
-                ...j,
-                status: "completed",
-                progress: 100,
-                completedAt,
-                outputSummary,
-                provider: result.provider,
-                candidateSummary,
-              }
-            : j,
-        ),
-      );
-      flash(`Classification complete for ${targetTreeCode}.`);
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Classification failed.";
-      await processingJobsService.update(jobId, { status: "failed", errorMessage: message }, actor).catch(() => undefined);
-      setProcessingJobs((current) => current.map((j) => (j.id === jobId ? { ...j, status: "failed", errorMessage: message } : j)));
-      flash(message, "error");
-    }
-  };
-
   const value = useMemo<AppContextValue>(() => ({
     dataLoading, missions, drones, droneTelemetry, notifications, settings, processingJobs, treeObservations, toast, isMissionModalOpen,
+    notificationsLoading, notificationsError,
     surveySites, sensors, batteryPacks, flightSessions, checklists, validationSessions, reports, exportedFiles,
     speciesReferences, growthModels, capturedAssets,
     annotationProjects, annotationItems, annotationObjects, annotationReviews, groundTruthRecords, annotationExports,
@@ -630,54 +594,33 @@ export function AppProvider({ children }: PropsWithChildren) {
       });
       else flash("MangroScan settings saved.");
     },
-    markNotificationsRead: () => setNotifications((current) => current.map((n) => ({ ...n, read: true }))),
+    markNotificationRead: (id) => {
+      const previous = notifications;
+      setNotifications((current) => current.map((notification) =>
+        notification.id === id ? { ...notification, read: true } : notification
+      ));
+      void notificationService.markRead(id)
+        .then(() => flash("Notification marked as read."))
+        .catch(() => {
+          setNotifications(previous);
+          flash("Could not mark the notification as read.", "error");
+        });
+    },
+    markNotificationsRead: () => {
+      const previous = notifications;
+      setNotifications((current) => current.map((n) => ({ ...n, read: true })));
+      void notificationService.markAllRead()
+        .then(() => flash("All notifications marked as read."))
+        .catch(() => {
+          setNotifications(previous);
+          flash("Could not mark notifications as read.", "error");
+        });
+    },
+    refreshNotifications,
     showToast: flash, closeToast: () => setToast(null), openMissionModal: () => setMissionModalOpen(true), closeMissionModal: () => setMissionModalOpen(false),
-    startProcessingJob: ({ missionCode, targetTreeCode, image, organ }) => {
-      const id = `job-${Date.now()}`;
-      const job: ProcessingJob = {
-        id,
-        missionCode,
-        jobType: "Species classification",
-        status: "queued",
-        runType: "species_classification",
-        modelVersion: "plantnet-interim",
-        progress: 0,
-        inputSummary: `Target tree ${targetTreeCode} - organ: ${organ ?? "leaf"}`,
-        outputSummary: "Awaiting classification",
-        startedAt: nowIso(),
-        parameters: `organ=${organ ?? "leaf"}`,
-        targetTreeCode,
-        provider: "plantnet",
-        candidateSummary: [],
-      };
-      processingJobsService
-        .create(job, actor)
-        .then(() => {
-          pendingImages.set(id, { image, organ });
-          setProcessingJobs((current) => [job, ...current]);
-          runProcessingJob(id, targetTreeCode, image, organ);
-        })
-        .catch(() => flash("Could not create processing job.", "error"));
-    },
-    retryProcessingJob: (id) => {
-      const job = processingJobs.find((j) => j.id === id);
-      const pending = pendingImages.get(id);
-      if (!job?.targetTreeCode || !pending) {
-        flash("The original browser image is no longer available. Start a new processing job and select the image again.", "error");
-        return;
-      }
-      const targetTreeCode = job.targetTreeCode;
-      processingJobsService
-        .update(id, { status: "queued", progress: 0, errorMessage: null, candidateSummary: [] }, actor)
-        .then(() => {
-          setProcessingJobs((current) => current.map((j) => (j.id === id ? { ...j, status: "queued", progress: 0, errorMessage: undefined, candidateSummary: [] } : j)));
-          runProcessingJob(id, targetTreeCode, pending.image, pending.organ);
-        })
-        .catch(() => flash("Could not retry processing job.", "error"));
-    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [
-    dataLoading, drones, droneTelemetry, isMissionModalOpen, missions, notifications, processingJobs, profile, settings, toast, treeObservations, user,
+    dataLoading, drones, droneTelemetry, isMissionModalOpen, missions, notifications, notificationsError, notificationsLoading, processingJobs, profile, refreshNotifications, settings, toast, treeObservations, user,
     surveySites, sensors, batteryPacks, flightSessions, checklists, validationSessions, reports, exportedFiles, speciesReferences, growthModels, capturedAssets,
     annotationProjects, annotationItems, annotationObjects, annotationReviews, groundTruthRecords, annotationExports,
   ]);

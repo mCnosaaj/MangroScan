@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from "react";
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: "primary" | "secondary" | "outline" | "ghost" | "danger" | "success";
@@ -7,7 +7,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   loading?: boolean;
 }
 
-export function Button({
+export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button({
   variant = "primary",
   size = "md",
   icon,
@@ -15,18 +15,19 @@ export function Button({
   className = "",
   children,
   ...props
-}: ButtonProps) {
+}, ref) {
   return (
     <button
       className={`button button--${variant} button--${size} ${className}`}
       aria-busy={loading || undefined}
       disabled={loading || props.disabled}
+      ref={ref}
       {...props}
     >
       {loading ? <span className="button__spinner" aria-hidden="true"/> : icon}
       {children}
     </button>
   );
-}
+});
 
 export { Button as AppButton };

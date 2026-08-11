@@ -150,8 +150,8 @@ export interface ValidationObservation {
   tree_code: string;
   detection_confidence: number;
   validation_status: string;
-  longitude: number;
-  latitude: number;
+  longitude: number | null;
+  latitude: number | null;
   location: Geometry;
   crown_geometry: Geometry | null;
   bounding_box: Record<string, unknown> | null;
@@ -297,4 +297,16 @@ export const validationWorkflowService = {
     call<ValidationMatch>("compute_validation_match_errors", { p_validation_match_id: matchId }),
   recomputeAccuracy: (sessionId: string) =>
     call<AccuracyMetric[]>("recompute_validation_accuracy", { p_validation_session_id: sessionId }),
+  completeTask: async (sessionId: string, notes: string) => {
+    const { data, error } = await supabase.from("validation_sessions")
+      .select("revision")
+      .eq("validation_session_id", sessionId)
+      .single();
+    if (error) throw error;
+    return call<Record<string, unknown>>("complete_validation_task", {
+      p_validation_session: sessionId,
+      p_notes: notes,
+      p_expected_revision: data.revision,
+    });
+  },
 };

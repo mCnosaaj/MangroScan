@@ -14,7 +14,11 @@ export function Toast() {
   const Icon = icons[toast.type];
 
   return (
-    <div className={`toast toast--${toast.type}`} role="status">
+    <div
+      aria-live={toast.type === "error" ? "assertive" : "polite"}
+      className={`toast toast--${toast.type}`}
+      role={toast.type === "error" ? "alert" : "status"}
+    >
       <Icon size={19} />
       <span>{toast.message}</span>
       <Button

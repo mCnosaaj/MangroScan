@@ -68,7 +68,15 @@ export function SpatialWorkspaceMap({
   onFeatureClick?: (feature: Feature, layer: SpatialLayer) => void;
 }) {
   const [interactionEnabled, setInteractionEnabled] = useState(false);
-  const active = useMemo(() => layers.filter((layer) => layer.enabled !== false), [layers]);
+  const active = useMemo(
+    () => layers
+      .filter((layer) => layer.enabled !== false)
+      .map((layer) => ({
+        ...layer,
+        features: layer.features.filter((feature) => feature.geometry !== null),
+      })),
+    [layers],
+  );
   const all = useMemo(() => active.flatMap((layer) => layer.features), [active]);
   return <div className="spatial-map-shell" style={{ height }}>
     <MapContainer

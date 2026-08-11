@@ -143,5 +143,5 @@ export function UsersDirectoryPage() {
   return <UsersRolesPage />;
 }
 export function ProcessingJobsPage() {
-  return <AdminRegistry title="Processing Jobs" description="Mission and approved-flight processing health, inputs, outputs, and recoverable failures." table="processing_jobs" columns={["processing_job_id", "mission_id", "flight_session_id", "job_type", "job_status", "started_at", "completed_at", "error_message"]} searchColumns={["job_type", "job_status", "error_message"]} />;
+  return <AdminRegistry title="Processing Jobs" description="FastAPI request trace, mission and flight provenance, outputs, and recoverable failures." table="processing_jobs" columns={["processing_job_id", "request_id", "capability", "mission_id", "flight_session_id", "job_status", "processing_time_ms", "annotated_output_url", "error_code", "error_message", "created_at"]} searchColumns={["request_id", "capability", "job_status", "error_code", "error_message"]} />;
 }

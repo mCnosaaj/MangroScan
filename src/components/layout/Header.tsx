@@ -1,18 +1,18 @@
 import {
   BatteryCharging,
   Bell,
-  CheckCheck,
   LogOut,
   Menu,
   Radio,
   Wifi,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
 import { Button } from "../common/Button";
 import { ROLE_LABEL } from "../../lib/authz";
 import { SearchBar } from "./SearchBar";
+import { NotificationPanel } from "../notifications/NotificationPanel";
 
 interface HeaderProps {
   navigationCollapsed: boolean;
@@ -28,9 +28,20 @@ function initials(name: string) {
 }
 
 export function Header({ navigationCollapsed, onNavigationToggle }: HeaderProps) {
-  const { drones, droneTelemetry, notifications, markNotificationsRead } = useApp();
+  const {
+    drones,
+    droneTelemetry,
+    markNotificationRead,
+    markNotificationsRead,
+    notifications,
+    notificationsError,
+    notificationsLoading,
+    refreshNotifications,
+  } = useApp();
   const { profile, signOut } = useAuth();
   const [notificationOpen, setNotificationOpen] = useState(false);
+  const notificationRef = useRef<HTMLDivElement | null>(null);
+  const notificationTriggerRef = useRef<HTMLButtonElement | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const unreadCount = notifications.filter((notification) => !notification.read).length;
 
@@ -38,6 +49,27 @@ export function Header({ navigationCollapsed, onNavigationToggle }: HeaderProps)
     const interval = window.setInterval(() => setNow(Date.now()), 5_000);
     return () => window.clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    if (!notificationOpen) return undefined;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setNotificationOpen(false);
+        notificationTriggerRef.current?.focus();
+      }
+    };
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (event.target instanceof Node && !notificationRef.current?.contains(event.target)) {
+        setNotificationOpen(false);
+      }
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => {
+      document.removeEventListener("keydown", closeOnEscape);
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+    };
+  }, [notificationOpen]);
 
   const latestTelemetry = droneTelemetry.reduce<(typeof droneTelemetry)[number] | undefined>(
     (latest, item) => !latest || Date.parse(item.lastSeenAt) > Date.parse(latest.lastSeenAt) ? item : latest,
@@ -85,56 +117,32 @@ export function Header({ navigationCollapsed, onNavigationToggle }: HeaderProps)
 
       <div className="topbar__right">
         <div aria-label="Live drone telemetry" aria-live="polite" className="system-metrics">
-          <span className={isLive ? "system-metrics__item--online" : "system-metrics__item--offline"} title={deviceLabel}>
-            {isLive ? <Wifi size={14}/> : <Radio size={14}/>} {isLive ? "Live" : "Offline"}
-          </span>
-          <span className={isLive ? "system-metrics__item--online" : "system-metrics__item--warning"}>
-            <Radio size={14}/> {rtkLabel}
-          </span>
-          <span className={isLive && latestTelemetry && latestTelemetry.battery < 20 ? "system-metrics__item--warning" : ""}>
-            <BatteryCharging size={14}/> {batteryLabel}
-          </span>
         </div>
-        <div className="notification-control">
+        <div className="notification-control" ref={notificationRef}>
           <Button
+            aria-controls="notification-panel"
             aria-expanded={notificationOpen}
-            aria-label="Open notifications"
+            aria-label={notificationOpen
+              ? "Close notifications"
+              : `Open notifications${unreadCount ? `, ${unreadCount} unread` : ""}`}
             icon={<Bell size={19} />}
             onClick={toggleNotifications}
+            ref={notificationTriggerRef}
             size="icon"
             variant="ghost"
           />
-          {unreadCount ? <span className="notification-count">{unreadCount}</span> : null}
+          {unreadCount ? <span aria-hidden="true" className="notification-count">{unreadCount}</span> : null}
           {notificationOpen ? (
-            <div className="notification-panel">
-              <div className="notification-panel__header">
-                <div>
-                  <strong>Notifications</strong>
-                  <small>{unreadCount} unread updates</small>
-                </div>
-                <Button
-                  aria-label="Mark all notifications read"
-                  icon={<CheckCheck size={16} />}
-                  onClick={markNotificationsRead}
-                  size="icon"
-                  variant="ghost"
-                />
-              </div>
-              <div className="notification-list">
-                {notifications.map((notification) => (
-                  <article
-                    className={`${notification.read ? "" : "unread"} notification--${notification.type}`}
-                    key={notification.id}
-                  >
-                    <span />
-                    <div>
-                      <strong>{notification.title}</strong>
-                      <p>{notification.message}</p>
-                      <small>{notification.time}</small>
-                    </div>
-                  </article>
-                ))}
-              </div>
+            <div id="notification-panel">
+              <NotificationPanel
+                error={notificationsError}
+                loading={notificationsLoading}
+                notifications={notifications}
+                onClose={() => setNotificationOpen(false)}
+                onMarkAllRead={markNotificationsRead}
+                onMarkRead={markNotificationRead}
+                onRetry={() => void refreshNotifications()}
+              />
             </div>
           ) : null}
         </div>

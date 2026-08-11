@@ -389,28 +389,28 @@
         <mxCell id="F_fromE" value="From Page E via E1" style="shape=offPageConnector;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
           <mxGeometry x="60" y="60" width="150" height="50" as="geometry" />
         </mxCell>
-        <mxCell id="F_detectUI" value="Live Mangrove Detection panel" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+        <mxCell id="F_detectUI" value="Mission-bound FastAPI inference panel" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
           <mxGeometry x="60" y="140" width="200" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="F_jobUI" value="Start Processing Job (canManageAiResults)" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+        <mxCell id="F_jobUI" value="Detection / classification / combined analysis" style="rounded=0;whiteSpace=wrap;html=1;" vertex="1" parent="1">
           <mxGeometry x="440" y="140" width="200" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="F_detectSvc" value="detectionService.detectMangroves" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+        <mxCell id="F_detectSvc" value="Typed aiInferenceService" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
           <mxGeometry x="60" y="210" width="200" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="F_aiSvc" value="aiService.classifySpeciesImage" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
+        <mxCell id="F_aiSvc" value="Typed aiServiceRepository" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
           <mxGeometry x="440" y="210" width="200" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="F_edgeRobo" value="Edge Fn - roboflow-detect (ROBOFLOW_API_KEY secret)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+        <mxCell id="F_edgeRobo" value="Authenticated Edge Fn - mangroscan-ai" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
           <mxGeometry x="40" y="280" width="240" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="F_edgePlant" value="Edge Fn - plantnet-classify (PLANTNET_API_KEY secret)" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
+        <mxCell id="F_edgePlant" value="Encrypted per-service X-API-Key" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;" vertex="1" parent="1">
           <mxGeometry x="420" y="280" width="240" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="F_robo" value="Roboflow API - mangrove detection" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+        <mxCell id="F_robo" value="FastAPI /api/v1/detection/* + /analyze/*" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1">
           <mxGeometry x="60" y="350" width="200" height="40" as="geometry" />
         </mxCell>
-        <mxCell id="F_plant" value="PlantNet API - species classification" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1">
+        <mxCell id="F_plant" value="FastAPI /api/v1/classification/*" style="rounded=1;whiteSpace=wrap;html=1;" vertex="1" parent="1">
           <mxGeometry x="440" y="350" width="200" height="40" as="geometry" />
         </mxCell>
         <mxCell id="F_saveImg" value="Best-effort save image to captured_assets" style="rounded=0;whiteSpace=wrap;html=1;dashed=1;" vertex="1" parent="1">

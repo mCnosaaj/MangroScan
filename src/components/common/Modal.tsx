@@ -1,5 +1,5 @@
 import { X } from "lucide-react";
-import { useEffect, useRef, type PropsWithChildren } from "react";
+import { useEffect, useId, useRef, type PropsWithChildren, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "./Button";
 
@@ -7,7 +7,9 @@ interface ModalProps extends PropsWithChildren {
   open: boolean;
   title: string;
   description?: string;
-  size?: "sm" | "md" | "lg";
+  eyebrow?: string;
+  footer?: ReactNode;
+  size?: "sm" | "md" | "lg" | "xl";
   onClose: () => void;
 }
 
@@ -15,11 +17,15 @@ export function Modal({
   open,
   title,
   description,
+  eyebrow = "MangroScan operations",
+  footer,
   size = "md",
   onClose,
   children,
 }: ModalProps) {
   const dialogRef = useRef<HTMLElement | null>(null);
+  const titleId = useId();
+  const descriptionId = useId();
 
   useEffect(() => {
     if (!open) return undefined;
@@ -78,8 +84,8 @@ export function Modal({
   return createPortal(
     <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
       <section
-        aria-describedby={description ? "modal-description" : undefined}
-        aria-labelledby="modal-title"
+        aria-describedby={description ? descriptionId : undefined}
+        aria-labelledby={titleId}
         aria-modal="true"
         className={`modal modal--${size}`}
         ref={dialogRef}
@@ -89,10 +95,10 @@ export function Modal({
       >
         <header className="modal__header">
           <div>
-            <p className="eyebrow">MANGROSCAN operations</p>
-            <h2 id="modal-title">{title}</h2>
+            <p className="eyebrow">{eyebrow}</p>
+            <h2 id={titleId}>{title}</h2>
             {description ? (
-              <p className="modal__description" id="modal-description">
+              <p className="modal__description" id={descriptionId}>
                 {description}
               </p>
             ) : null}
@@ -106,6 +112,7 @@ export function Modal({
           />
         </header>
         <div className="modal__content">{children}</div>
+        {footer ? <footer className="modal__footer">{footer}</footer> : null}
       </section>
     </div>,
     document.body,

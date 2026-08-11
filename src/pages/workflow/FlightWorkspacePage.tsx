@@ -6,7 +6,7 @@ import { FlightRouteMap } from "../../components/maps/DomainMaps";
 import { workflowService, type FlightWorkspace } from "../../services/workflowService";
 
 const value = (record: Record<string, unknown>, key: string) => String(record[key] ?? "—");
-const PIPELINE = ["Planned", "Pre-flight complete", "In flight", "Data uploaded", "Submitted for review", "Approved", "Processing", "Results ready"];
+const PIPELINE = ["Draft", "Submitted", "Approved", "Downloaded", "Pre-flight complete", "In flight", "Completed", "Media ready", "Processed", "Results ready"];
 
 export function FlightWorkspacePage() {
   const { flightSessionId = "" } = useParams();
@@ -19,17 +19,21 @@ export function FlightWorkspacePage() {
   const data = state.data;
   const flight = data?.flight ?? {};
   const review = value(flight, "review_status");
-  const stage = data?.processing_jobs.length ? 7
-    : review === "approved_for_processing" ? 5
-      : review === "pending_review" ? 4
-        : (data?.media.length ?? 0) + (data?.sensor_data.length ?? 0) > 0 ? 3 : 1;
+  const status = value(flight, "status");
+  const stage = data?.processing_jobs.length ? 9
+    : (data?.media.length ?? 0) + (data?.sensor_data.length ?? 0) > 0 ? 7
+      : status === "completed" ? 6
+        : status === "in_progress" ? 5
+          : status === "downloaded" ? 3
+            : review === "approved" ? 2
+              : review === "pending_approval" ? 1 : 0;
 
   return <div className="page flight-workspace-page">
     <PageHeader
       eyebrow={`${value(data?.site ?? {}, "name")} · ${value(data?.mission ?? {}, "code")}`}
       title={value(flight, "sortie_code")}
-      description={`Pilot ${value(data?.pilot ?? {}, "name")} · Review ${review}`}
-      actions={review === "not_submitted" ? <Button onClick={() => void workflowService.submitFlight(flightSessionId).then(load)}>Submit for review</Button> : undefined}
+      description={`${value(flight, "objective")} · Pilot ${value(data?.pilot ?? {}, "name")} · Approval ${review}`}
+      actions={["draft", "rejected", "changes_requested"].includes(review) ? <Button onClick={() => void workflowService.submitFlight(flightSessionId).then(load)}>Submit for approval</Button> : undefined}
     />
     {state.error && <section className="enterprise-error"><div><strong>Flight workspace could not be loaded</strong><p>{state.error}</p></div></section>}
     <FlightRouteMap flightId={flightSessionId}/>

@@ -29,8 +29,6 @@ const TreeResultDetail = lazy(() => import("../pages/workflow/TreeResultDetailPa
 const BoundaryDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.BoundaryDirectoryPage})));
 const PlotDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.PlotDirectoryPage})));
 const MissionDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.MissionDirectoryPage})));
-const AIModelsDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.AIModelsDirectoryPage})));
-const ModelVersions = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.ModelVersionsPage})));
 const TrainingDatasets = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.TrainingDatasetsPage})));
 const TrainingDatasetItems = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.TrainingDatasetItemsPage})));
 const SensorsDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.SensorsDirectoryPage})));
@@ -40,8 +38,7 @@ const PermissionsDirectory = lazy(() => import("../pages/admin/AdminDirectoryPag
 const RolesDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.RolesDirectoryPage})));
 const UsersDirectory = lazy(() => import("../pages/domain/UsersRolesPage").then((m) => ({default:m.UsersRolesPage})));
 const ProcessingJobs = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.ProcessingJobsPage})));
-const AIManagement = lazy(() => import("../pages/admin/AIManagementPage").then((m) => ({default:m.AIManagementPage})));
-const AIModelFamily = lazy(() => import("../pages/admin/AIModelFamilyPage").then((m) => ({default:m.AIModelFamilyPage})));
+const AIManagement = lazy(() => import("../pages/admin/AIServiceManagementPage").then((m) => ({default:m.AIServiceManagementPage})));
 const MissionIndex = lazy(() => import("../pages/workflow/MissionIndexPage").then((m) => ({default:m.MissionIndexPage})));
 const ValidationDashboard = lazy(() => import("../pages/workflow/ValidationDashboardPage").then((m) => ({default:m.ValidationDashboardPage})));
 const SurveySiteWorkspace = lazy(() => import("../pages/workflow/SurveySiteWorkspacePage").then((m) => ({default:m.SurveySiteWorkspacePage})));
@@ -51,6 +48,7 @@ const ResearcherMissionCreate = lazy(() => import("../pages/workflow/ResearcherM
 const SurveySiteCreate = lazy(() => import("../pages/workflow/ResearcherSurveyPlanningPages").then((m) => ({default:m.SurveySiteCreatePage})));
 const SiteGeometryManagement = lazy(() => import("../pages/workflow/ResearcherSurveyPlanningPages").then((m) => ({default:m.SiteGeometryManagementPage})));
 const ResearcherConfidenceReview = lazy(() => import("../pages/workflow/ConfidenceReviewPage").then((m) => ({default:m.ConfidenceReviewPage})));
+const ResearcherCapturedAssets = lazy(() => import("../pages/workflow/ResearcherCapturedAssetsPage").then((m) => ({default:m.ResearcherCapturedAssetsPage})));
 const ResearcherValidationIndex = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationIndexPage})));
 const ResearcherValidationCreate = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationCreatePage})));
 const ResearcherValidationWorkspace = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationWorkspacePage})));
@@ -114,14 +112,14 @@ export function AppRoutes() {
         <Route element={<PermissionRoute required={["permissions.read"]}/>}>
           <Route path="/admin/access/permissions" element={<PermissionsDirectory/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["ai_models.read"]}/>}>
+        <Route element={<PermissionRoute required={["ai_services.read"]}/>}>
           <Route path="/admin/ai-models" element={<AIManagement/>}/>
-          <Route path="/admin/ai-models/registry" element={<AIModelsDirectory/>}/>
-          <Route path="/admin/ai-models/tree-detection" element={<AIModelFamily/>}/>
-          <Route path="/admin/ai-models/species-classification" element={<AIModelFamily/>}/>
-          <Route path="/admin/ai-models/canopy-height" element={<AIModelFamily/>}/>
-          <Route path="/admin/ai-models/age-approximation" element={<AIModelFamily/>}/>
-          <Route path="/admin/ai-models/versions" element={<ModelVersions/>}/>
+          <Route path="/admin/ai-models/registry" element={<Navigate replace to="/admin/ai-models"/>}/>
+          <Route path="/admin/ai-models/tree-detection" element={<Navigate replace to="/admin/ai-models"/>}/>
+          <Route path="/admin/ai-models/species-classification" element={<Navigate replace to="/admin/ai-models"/>}/>
+          <Route path="/admin/ai-models/canopy-height" element={<Navigate replace to="/admin/ai-models"/>}/>
+          <Route path="/admin/ai-models/age-approximation" element={<Navigate replace to="/admin/ai-models"/>}/>
+          <Route path="/admin/ai-models/versions" element={<Navigate replace to="/admin/ai-models"/>}/>
         </Route>
         <Route element={<PermissionRoute required={["processing_jobs.read"]}/>}>
           <Route path="/admin/processing-jobs" element={<ProcessingJobs/>}/>
@@ -173,6 +171,10 @@ export function AppRoutes() {
           <Route path="/research/confidence-review" element={<ResearcherConfidenceReview/>}/>
           <Route path="/research/confidence/*" element={<Confidence/>}/><Route path="/environment/confidence/*" element={<Confidence/>}/>
           <Route path="/results/trees/:treeObservationId" element={<TreeResultDetail/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["media_assets.read"]}/>}>
+          <Route path="/research/captured-assets" element={<ResearcherCapturedAssets/>}/>
+          <Route path="/research/captured-assets/:mediaId" element={<ResearcherCapturedAssets/>}/>
         </Route>
         <Route element={<PermissionRoute required={["validation_sessions.read"]}/>}>
           <Route path="/research/validation" element={<Navigate replace to="/environment/validation"/>}/>

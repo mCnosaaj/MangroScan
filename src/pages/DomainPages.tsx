@@ -3,7 +3,6 @@ export { SurveySitesPage } from "./domain/SurveySitesPage";
 export { MissionsPage } from "./domain/MissionsPage";
 export { FlightSessionsPage } from "./domain/FlightSessionsPage";
 export { CapturedDataPage } from "./domain/CapturedDataPage";
-export { AIProcessingPage } from "./domain/AIProcessingPage";
 export { TreeObservationsPage } from "./domain/TreeObservationsPage";
 export { SpeciesClassificationPage } from "./domain/SpeciesClassificationPage";
 export { HeightAgePage } from "./domain/HeightAgePage";

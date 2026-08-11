@@ -185,7 +185,18 @@ export interface UserRecord { id: string; name: string; email: string; role: str
 export interface AuditLog { id: string; user: string; action: string; record: string; entity: string; timestamp: string; ip: string; change: string; }
 export interface SpeciesReference { id: string; scientificName: string; commonName: string; localName: string; growthRate: number; description: string; active: boolean; classIndex?: number; labelClass?: string; identifyingMarks?: string[]; targetCount?: number; createdBy?: string; }
 export interface GrowthModel { id: string; speciesId: string; name: string; formulaType: string; expression: string; minHeight?: number; maxHeight?: number; source: string; notes: string; }
-export interface Notification { id: string; title: string; message: string; time: string; type: "info" | "success" | "warning" | "error"; read: boolean; }
+export interface Notification {
+  id: string;
+  title: string;
+  message: string;
+  time: string;
+  createdAt?: string;
+  type: "info" | "success" | "warning" | "error";
+  read: boolean;
+  route?: string;
+  eventType?: string;
+  metadata?: Record<string, unknown>;
+}
 export type MapLayer = "Site boundary" | "Monitoring plots" | "Tree points" | "Crown polygons" | "Species distribution" | "Canopy height" | "Tree density" | "Orthomosaic";
 export interface DashboardSettings { theme: "light" | "dark"; compactMode: boolean; showWeather: boolean; showFleetHealth: boolean; defaultMapLayer: MapLayer; refreshInterval: number; confidenceThreshold: number; notificationsEnabled: boolean; }
 

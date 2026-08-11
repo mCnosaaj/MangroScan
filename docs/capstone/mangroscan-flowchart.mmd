@@ -173,26 +173,21 @@ flowchart TD
     metaE --> e1
   end
 
-  %% ============ PAGE F - AI PROCESSING & EXTERNAL AI APIs ============
-  subgraph PF["Page F - AI Processing & External AI APIs"]
+  %% ============ PAGE F - FASTAPI AI PROCESSING ============
+  subgraph PF["Page F - FastAPI AI Processing"]
     direction TB
     f_fromC((From C: C3))
     f_fromE((From E: E1))
-    detectUI["Live Mangrove Detection panel"]
-    jobUI["Start Processing Job (canManageAiResults)"]
-    detectSvc["detectionService.detectMangroves"]
-    aiSvc["aiService.classifySpeciesImage"]
-    edgeRobo["Edge Fn - roboflow-detect (ROBOFLOW_API_KEY secret)"]
-    edgePlant["Edge Fn - plantnet-classify (PLANTNET_API_KEY secret)"]
-    robo["Roboflow API - mangrove detection"]
-    plant["PlantNet API - species classification"]
-    saveImg["Best-effort save image to captured_assets"]
-    persistF[("processing_jobs + tree_observations")]
+    detectUI["Mission-bound inference panel"]
+    jobUI["Detection / classification / combined analysis"]
+    aiClient["Typed aiInferenceService"]
+    edgeAI["Authenticated Edge Fn - mangroscan-ai"]
+    fastapi["MangroScan FastAPI versioned endpoints"]
+    persistF[("ai_services + processing_jobs + model_runs + ai_inference_results")]
     f1((To G: F1))
     f2((To H: F2))
-    f_fromE --> detectUI --> detectSvc --> edgeRobo --> robo
-    detectSvc --> saveImg
-    f_fromC --> jobUI --> aiSvc --> edgePlant --> plant --> persistF
+    f_fromE --> detectUI --> aiClient --> edgeAI --> fastapi --> persistF
+    f_fromC --> jobUI --> aiClient
     persistF --> f1
     persistF --> f2
   end

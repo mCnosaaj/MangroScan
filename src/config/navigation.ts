@@ -1,5 +1,5 @@
 import {
-  Bot, ClipboardCheck, FileOutput, Gauge, History, Map, Plane, ShieldCheck, Trees, Users,
+  Bot, ClipboardCheck, FileOutput, Gauge, History, Images, Map, Plane, ShieldCheck, Trees, Users,
   type LucideIcon,
 } from "lucide-react";
 import { APP_ROLE, type AppRole, type PermissionCode } from "../lib/authz";
@@ -27,9 +27,7 @@ export const navigation: NavigationItem[] = [
   {
     id: "admin-ai-management", label: "AI Management", icon: Bot,
     children: [
-      { id: "admin-ai-models-overview", label: "AI Models", href: "/admin/ai-models", requiredPermissions: ["ai_models.read"] },
-      { id: "admin-ai-models-registry", label: "Model Registry", href: "/admin/ai-models/registry", requiredPermissions: ["ai_models.read"] },
-      { id: "admin-ai-model-versions", label: "Model Versions", href: "/admin/ai-models/versions", requiredPermissions: ["ai_model_versions.read"] },
+      { id: "admin-ai-models-overview", label: "AI Services & Models", href: "/admin/ai-models", requiredPermissions: ["ai_services.read"] },
       { id: "admin-training-data", label: "Training Datasets", href: "/admin/training-datasets", requiredPermissions: ["ai_models.read"] },
       { id: "admin-processing-jobs", label: "Processing Jobs", href: "/admin/processing-jobs", requiredPermissions: ["processing_jobs.read"] },
     ],
@@ -73,6 +71,7 @@ export const navigation: NavigationItem[] = [
     ],
   },
   { id:"research-analysis",label:"Analysis",icon:Bot,allowedRoles:[APP_ROLE.researcher],requiredPermissions:["dashboard.analytics.read"],children:[
+    {id:"research-captured-assets",label:"Captured Assets",href:"/research/captured-assets",icon:Images,requiredPermissions:["media_assets.read"]},
     {id:"research-tree-detection",label:"Tree Detection & Counting",href:"/research/analysis/tree-detection"},
     {id:"research-species-analysis",label:"Species Classification",href:"/research/analysis/species-classification"},
     {id:"research-height-analysis",label:"Canopy Height",href:"/research/analysis/canopy-height"},

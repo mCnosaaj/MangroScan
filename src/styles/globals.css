@@ -238,7 +238,7 @@ a {
   position: fixed;
   top: 0;
   width: var(--sidebar-width);
-  z-index: 60;
+  z-index: var(--z-header);
 }
 
 .sidebar__brand {
@@ -410,7 +410,7 @@ a {
   position: fixed;
   right: 0;
   top: 0;
-  z-index: 50;
+  z-index: var(--z-header);
 }
 
 .topbar__left,
@@ -1779,7 +1779,7 @@ tbody tr:last-child td {
   justify-content: center;
   padding: 20px;
   position: fixed;
-  z-index: 100;
+  z-index: var(--z-modal-overlay);
 }
 
 .modal {
@@ -1924,7 +1924,7 @@ tbody tr:last-child td {
   padding: 9px 13px;
   position: fixed;
   transform: translateX(-50%);
-  z-index: 120;
+  z-index: var(--z-toast);
 }
 
 .toast > span {
@@ -1936,7 +1936,7 @@ tbody tr:last-child td {
   box-shadow: var(--shadow);
   position: fixed;
   right: 22px;
-  z-index: 45;
+  z-index: var(--z-raised);
 }
 
 .empty-state {
@@ -2038,7 +2038,7 @@ tbody tr:last-child td {
     display: block;
     inset: 0;
     position: fixed;
-    z-index: 55;
+    z-index: var(--z-drawer-overlay);
   }
 
   .operator > div:last-child {
@@ -2217,7 +2217,7 @@ tbody tr:last-child td {
 .sidebar__section-label { font-size: 8px; margin-bottom: 4px; }
 .sidebar__nav a { font-size: 11px; gap: 10px; min-height: 34px; padding: 0 9px; }
 .sidebar__footer { background: var(--surface); padding-top: 10px; }
-.mission-fab { bottom: 20px; box-shadow: 0 12px 34px rgba(6,61,43,.3); position: fixed; right: 20px; z-index: 45; }
+.mission-fab { bottom: 20px; box-shadow: 0 12px 34px rgba(6,61,43,.3); position: fixed; right: 20px; z-index: var(--z-raised); }
 .stats-grid--dashboard { grid-template-columns: repeat(6,minmax(0,1fr)); }
 .dashboard-grid { display: grid; gap: 12px; grid-template-columns: minmax(0,1.25fr) minmax(360px,.75fr); }
 .dashboard-grid--lower { grid-template-columns: 1fr 1fr; }
@@ -2441,6 +2441,7 @@ tbody tr:hover { background: color-mix(in srgb,var(--primary-soft) 34%,var(--sur
 .auth-shell { align-items: center; background: linear-gradient(135deg,var(--bg),var(--primary-soft)); display: flex; justify-content: center; min-height: 100vh; padding: 24px; }
 .auth-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); box-shadow: var(--shadow); max-width: 480px; padding: 44px 48px; width: 100%; }
 .auth-card h1 { font-size: 28px; font-weight: 750; letter-spacing: -.02em; margin: 8px 0 6px; }
+.auth-card--admin h1 { font-size: 22px; }
 .auth-card p.auth-subtitle { font-size: 14px; margin-bottom: 28px; }
 .auth-card form { display: flex; flex-direction: column; gap: 16px; }
 .auth-card .field input { font-size: 14px; min-height: 48px; }

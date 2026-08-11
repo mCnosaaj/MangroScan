@@ -1,59 +1,43 @@
-# Mangrove Detection Demo
+# MangroScan FastAPI inference walkthrough
 
-A live, in-app object-detection demo for drone imagery, wired to a Roboflow model.
-It lives on the **AI Processing** page as the *Live Mangrove Detection (Beta)* panel.
+MangroScan uses the existing FastAPI backend for tree detection, direct species
+classification, and combined scene analysis. Roboflow and PlantNet are not part
+of the active application flow.
 
-This is a **proof-of-concept of the pipeline**, not accurate results. It runs against
-the public `mangrove-dataset/2` model (~20% mAP), so treat detections as a
-demonstration that the integration works end-to-end. Accuracy is the next phase,
-once we annotate our own Avicennia marina / Rhizophora apiculata / Sonneratia alba
-data and train a model.
+## Administrator setup
 
-## Run it locally (no deploy — use this for the defense)
+1. Deploy `supabase/functions/mangroscan-ai`.
+2. Configure `MANGROSCAN_AI_CREDENTIAL_ENCRYPTION_KEY` as a Supabase Function
+   secret. Never use a `VITE_` variable for the FastAPI key.
+3. Open **AI Management → AI Services & Models**.
+4. Register the FastAPI origin and `X-API-Key`.
+5. Confirm the health response and discovered ONNX detector and PyTorch
+   classifier.
+6. Synchronize whenever the deployed model metadata changes.
 
-1. In `.env.local`, set:
-   ```
-   Configure `ROBOFLOW_API_KEY` as a Supabase Edge Function secret.
-   VITE_ROBOFLOW_MODEL=mangrove-dataset/2
-   ```
-   Detection runs through the authenticated Supabase Edge Function —
-   no Supabase function needed.
-2. `npm run dev`
-3. Sign in → open **AI Processing** → *Live Mangrove Detection* → choose a drone
-   image → **Run detection**. Boxes and per-class counts render over the image.
+The browser sends a credential to the Edge Function only during registration or
+rotation. The function validates the service before encrypting the credential.
+Subsequent browser responses contain only the masked state `Configured`.
 
-> Security: with the browser path, the key ships in the client bundle. Use a
-> throwaway/demo key and **regenerate it in Roboflow after the defense**. For
-> anything shared or public, use the Edge Function path below instead.
+## Running inference
 
-## Production path (key stays server-side)
+1. Open Tree Detection or Species Classification under the Researcher or
+   Environmental Specialist Analysis navigation.
+2. Select a mission and an approved flight.
+3. Choose detection, direct classification, or combined analysis and select the
+   matching image/video media.
+4. Submit the job and retain the displayed request ID for troubleshooting.
 
-1. Do not create a browser-exposed Roboflow key in `.env.local`.
-2. Set the secret and deploy the function:
-   ```
-   supabase secrets set ROBOFLOW_API_KEY=<your Roboflow private API key>
-   supabase secrets set ROBOFLOW_MODEL=mangrove-dataset/2   # optional
-   supabase functions deploy roboflow-detect
-   ```
-3. The app calls `functions/v1/roboflow-detect` with the signed-in user's token;
-   the key never reaches the browser.
+Direct classification expects one isolated or tightly cropped tree. Use combined
+analysis for survey scenes containing multiple trees.
 
-## Swapping in your own trained model
+Every request creates a `processing_jobs` record, sends the same request ID as
+`X-Request-ID`, records deployed model runs, persists image-space results, and
+stores the annotated output reference. Bounding boxes are not converted into
+invented geospatial coordinates.
 
-Once you annotate and train in Roboflow, change the model id (workspace project /
-version), e.g. `VITE_ROBOFLOW_MODEL=mangroscan-species/3` (local) or
-`supabase secrets set ROBOFLOW_MODEL=mangroscan-species/3` (production). No code
-change needed.
+## Failure tracing
 
-## Tuning
-
-- `VITE_ROBOFLOW_CONFIDENCE` / `ROBOFLOW_CONFIDENCE` — min confidence % (default 20;
-  low on purpose because the demo model is weak).
-- `VITE_ROBOFLOW_OVERLAP` / `ROBOFLOW_OVERLAP` — max box overlap % before NMS merges
-  them (default 50).
-
-## Files
-
-- `supabase/functions/roboflow-detect/index.ts` — Edge Function (production path).
-- `src/services/detectionService.ts` — client service; picks browser vs Edge path.
-- `src/components/ai/MangroveDetectionPanel.tsx` — the UI panel.
+FastAPI 401, 413, 415, 422, 503, and 504 responses are normalized into
+user-facing messages. Administrators can locate the matching processing job and
+audit records by request ID.

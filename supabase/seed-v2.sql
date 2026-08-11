@@ -107,7 +107,7 @@ values
     '00000000-0000-4000-8000-000000000101',
     'ANN-NBB-2026-001',
     'North Bais species training set',
-    'Training-grade labels for mangrove crowns and species review using corrected Roboflow detections plus field validation.',
+    'Training-grade labels for mangrove crowns and species review using corrected model detections plus field validation.',
     'MSN-2026-009',
     array['Avicennia marina','Bruguiera gymnorhiza','Rhizophora apiculata','Sonneratia alba','Non-mangrove'],
     'mixed',

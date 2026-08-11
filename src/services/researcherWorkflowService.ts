@@ -105,6 +105,7 @@ export interface SurveySiteInput {
 
 export interface MissionSortieInput {
   sortie_code: string;
+  objective: string;
   operator_user_id: string;
   drone_id: string;
   planned_start: string;
@@ -195,7 +196,6 @@ export const researcherWorkflowService = {
   },
 
   createMission(input: MissionJourneyInput): Promise<MissionJourneyResult> {
-    return rpc("create_researcher_mission_journey", { p_payload: input });
+    return rpc("create_researcher_mission_journey_v2", { p_payload: input });
   },
 };
-

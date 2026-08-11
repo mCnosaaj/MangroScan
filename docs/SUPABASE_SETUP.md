@@ -58,8 +58,8 @@ Copy `.env.example` to `.env.local`, set `VITE_SUPABASE_URL` and `VITE_SUPABASE_
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Browser | all | RLS-constrained client key | Project Settings → API |
 | `SUPABASE_URL` | Server | bootstrap | Auth Admin target | Project Settings → API |
 | `SUPABASE_SECRET_KEY` | Server only | bootstrap/functions | Trusted administrative calls | Project Settings → API |
-| `PLANTNET_API_KEY` | Server only | Edge Function | Plant classification | Provider account |
-| `ROBOFLOW_API_KEY` | Server only | Edge Function | Object detection | Provider account |
+| `MANGROSCAN_AI_CREDENTIAL_ENCRYPTION_KEY` | Server only | Edge Function | Encrypt registered FastAPI API keys | Locally generated, 32+ characters |
+| `MANGROSCAN_AI_ALLOW_PRIVATE_NETWORKS` | Server only | Edge Function | Permit private FastAPI origins in development | Set to `true` only for local/private development |
 | `DRONE_TELEMETRY_KEY` | Server only | Edge Function | Device authentication | Locally generated secret |
 
 ## 5. Bootstrap optional development accounts
@@ -89,10 +89,19 @@ Review function secrets and then deploy only to the verified new reference:
 
 ```bash
 npx supabase functions deploy invite-user
-npx supabase functions deploy plantnet-classify
-npx supabase functions deploy roboflow-detect
+npx supabase functions deploy mangroscan-ai
 npx supabase functions deploy drone-telemetry --no-verify-jwt
 ```
+
+Before deploying `mangroscan-ai`, configure its credential-encryption secret:
+
+```bash
+npx supabase secrets set MANGROSCAN_AI_CREDENTIAL_ENCRYPTION_KEY=<at-least-32-random-characters>
+```
+
+Do not create a `VITE_` FastAPI URL or API-key variable. Administrators register
+service origins and credentials through AI Management; credentials are encrypted
+inside the Edge Function and never returned by its API.
 
 Storage buckets are private and are created by the security migration. Database migration does not copy old Storage objects.
 
@@ -105,6 +114,10 @@ Storage buckets are private and are created by the security migration. Database 
 | `20260727000300_seed_roles_permissions.sql` | Three roles and permission matrix | security helpers | Yes | Idempotent |
 | `20260727000400_rls_and_public_share.sql` | Permission RLS, Storage policies, share resolver | preceding migrations | Yes | Review policy conflicts |
 | `20260727000500_admin_ai_readiness.sql` | Training datasets, model metrics, audit hooks, admin dashboard RPC | preceding migrations | Yes | Review policy conflicts |
+| `20260727000600_complete_ai_pipeline.sql` through `20260727002700_researcher_mission_planning_rpc.sql` | Enterprise mission, analysis, validation, reporting, and researcher workflows | preceding migrations | Yes | Review policy conflicts |
+| `20260728000100_fastapi_service_integration.sql` | FastAPI service registry, capabilities, inference jobs/results, RBAC, and tenant RLS | complete AI pipeline | Yes | Review policy and job-status changes |
+| `20260728000200_fix_report_completeness_ai_columns.sql` | Align report readiness with enterprise species, height, and age result columns | FastAPI service integration | Yes | Replaces the report-completeness function |
+| `20260728000300_repair_report_completeness_validation_join.sql` | Repair the deployed validation-session join while preserving clean rebuilds | report-completeness alignment | Yes | One-time function repair |
 
 Legacy migrations were moved to `supabase/legacy-migrations` and are not part of reset or deployment.
 

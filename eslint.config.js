@@ -14,6 +14,8 @@ export default [
       "dist",
       "dist/**",
       "dist/**/*",
+      "ux-build/**",
+      "ux-artifacts/**",
       "node_modules/**",
       "supabase/functions/**",
     ],

@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -11,6 +11,31 @@ export type Database = {
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
     PostgrestVersion: "14.5"
+  }
+  graphql_public: {
+    Tables: {
+      [_ in never]: never
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      graphql: {
+        Args: {
+          extensions?: Json
+          operationName?: string
+          query?: string
+          variables?: Json
+        }
+        Returns: Json
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
   }
   public: {
     Tables: {
@@ -139,6 +164,135 @@ export type Database = {
           },
         ]
       }
+      ai_inference_results: {
+        Row: {
+          bounding_box: Json | null
+          capability: string
+          classification_result_id: string | null
+          created_at: string
+          detection_confidence: number | null
+          detection_index: number | null
+          flight_session_id: string
+          frame_number: number | null
+          inference_result_id: string
+          media_type: string
+          mission_id: string
+          model_run_id: string | null
+          organization_id: string
+          predicted_species_name: string | null
+          processing_job_id: string
+          request_id: string
+          result_metadata: Json
+          source_media_id: string | null
+          species_confidence: number | null
+          tree_observation_id: string | null
+          validation_status: string
+        }
+        Insert: {
+          bounding_box?: Json | null
+          capability: string
+          classification_result_id?: string | null
+          created_at?: string
+          detection_confidence?: number | null
+          detection_index?: number | null
+          flight_session_id: string
+          frame_number?: number | null
+          inference_result_id?: string
+          media_type: string
+          mission_id: string
+          model_run_id?: string | null
+          organization_id: string
+          predicted_species_name?: string | null
+          processing_job_id: string
+          request_id: string
+          result_metadata?: Json
+          source_media_id?: string | null
+          species_confidence?: number | null
+          tree_observation_id?: string | null
+          validation_status?: string
+        }
+        Update: {
+          bounding_box?: Json | null
+          capability?: string
+          classification_result_id?: string | null
+          created_at?: string
+          detection_confidence?: number | null
+          detection_index?: number | null
+          flight_session_id?: string
+          frame_number?: number | null
+          inference_result_id?: string
+          media_type?: string
+          mission_id?: string
+          model_run_id?: string | null
+          organization_id?: string
+          predicted_species_name?: string | null
+          processing_job_id?: string
+          request_id?: string
+          result_metadata?: Json
+          source_media_id?: string | null
+          species_confidence?: number | null
+          tree_observation_id?: string | null
+          validation_status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_inference_results_classification_result_id_fkey"
+            columns: ["classification_result_id"]
+            isOneToOne: false
+            referencedRelation: "species_classification_results"
+            referencedColumns: ["classification_result_id"]
+          },
+          {
+            foreignKeyName: "ai_inference_results_flight_session_id_fkey"
+            columns: ["flight_session_id"]
+            isOneToOne: false
+            referencedRelation: "flight_sessions"
+            referencedColumns: ["flight_session_id"]
+          },
+          {
+            foreignKeyName: "ai_inference_results_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "survey_missions"
+            referencedColumns: ["mission_id"]
+          },
+          {
+            foreignKeyName: "ai_inference_results_model_run_id_fkey"
+            columns: ["model_run_id"]
+            isOneToOne: false
+            referencedRelation: "model_runs"
+            referencedColumns: ["model_run_id"]
+          },
+          {
+            foreignKeyName: "ai_inference_results_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["organization_id"]
+          },
+          {
+            foreignKeyName: "ai_inference_results_processing_job_id_fkey"
+            columns: ["processing_job_id"]
+            isOneToOne: false
+            referencedRelation: "processing_jobs"
+            referencedColumns: ["processing_job_id"]
+          },
+          {
+            foreignKeyName: "ai_inference_results_source_media_id_fkey"
+            columns: ["source_media_id"]
+            isOneToOne: false
+            referencedRelation: "media_assets"
+            referencedColumns: ["media_id"]
+          },
+          {
+            foreignKeyName: "ai_inference_results_tree_observation_id_fkey"
+            columns: ["tree_observation_id"]
+            isOneToOne: false
+            referencedRelation: "tree_observations"
+            referencedColumns: ["tree_observation_id"]
+          },
+        ]
+      }
       ai_model_versions: {
         Row: {
           accuracy: number | null
@@ -146,13 +300,19 @@ export type Database = {
           created_at: string
           created_by: string | null
           deployed_at: string | null
+          external_metadata: Json
+          external_version: string | null
           f1_score: number | null
+          input_size: Json | null
+          last_synchronized_at: string | null
           metrics: Json
           model_id: string
           precision_score: number | null
           recall_score: number | null
           rmse: number | null
+          runtime: string | null
           status: string
+          supported_classes: Json
           training_dataset_id: string | null
           version: string
           version_id: string
@@ -163,13 +323,19 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           deployed_at?: string | null
+          external_metadata?: Json
+          external_version?: string | null
           f1_score?: number | null
+          input_size?: Json | null
+          last_synchronized_at?: string | null
           metrics?: Json
           model_id: string
           precision_score?: number | null
           recall_score?: number | null
           rmse?: number | null
+          runtime?: string | null
           status?: string
+          supported_classes?: Json
           training_dataset_id?: string | null
           version: string
           version_id?: string
@@ -180,13 +346,19 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           deployed_at?: string | null
+          external_metadata?: Json
+          external_version?: string | null
           f1_score?: number | null
+          input_size?: Json | null
+          last_synchronized_at?: string | null
           metrics?: Json
           model_id?: string
           precision_score?: number | null
           recall_score?: number | null
           rmse?: number | null
+          runtime?: string | null
           status?: string
+          supported_classes?: Json
           training_dataset_id?: string | null
           version?: string
           version_id?: string
@@ -219,36 +391,57 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          deployment_metadata: Json
           description: string
+          external_name: string | null
           framework: string | null
+          input_size: Json | null
+          last_synchronized_at: string | null
           model_id: string
           name: string
           organization_id: string
+          runtime: string | null
+          service_id: string | null
           status: string
+          supported_classes: Json
           task_type: string
           updated_at: string
         }
         Insert: {
           created_at?: string
           created_by?: string | null
+          deployment_metadata?: Json
           description?: string
+          external_name?: string | null
           framework?: string | null
+          input_size?: Json | null
+          last_synchronized_at?: string | null
           model_id?: string
           name: string
           organization_id: string
+          runtime?: string | null
+          service_id?: string | null
           status?: string
+          supported_classes?: Json
           task_type: string
           updated_at?: string
         }
         Update: {
           created_at?: string
           created_by?: string | null
+          deployment_metadata?: Json
           description?: string
+          external_name?: string | null
           framework?: string | null
+          input_size?: Json | null
+          last_synchronized_at?: string | null
           model_id?: string
           name?: string
           organization_id?: string
+          runtime?: string | null
+          service_id?: string | null
           status?: string
+          supported_classes?: Json
           task_type?: string
           updated_at?: string
         }
@@ -262,6 +455,132 @@ export type Database = {
           },
           {
             foreignKeyName: "ai_models_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["organization_id"]
+          },
+          {
+            foreignKeyName: "ai_models_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "ai_services"
+            referencedColumns: ["service_id"]
+          },
+        ]
+      }
+      ai_service_capabilities: {
+        Row: {
+          capability_code: string
+          capability_id: string
+          discovered_at: string
+          enabled: boolean
+          endpoint_path: string
+          service_id: string
+        }
+        Insert: {
+          capability_code: string
+          capability_id?: string
+          discovered_at?: string
+          enabled?: boolean
+          endpoint_path: string
+          service_id: string
+        }
+        Update: {
+          capability_code?: string
+          capability_id?: string
+          discovered_at?: string
+          enabled?: boolean
+          endpoint_path?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_service_capabilities_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "ai_services"
+            referencedColumns: ["service_id"]
+          },
+        ]
+      }
+      ai_services: {
+        Row: {
+          authentication_type: string
+          base_url: string
+          created_at: string
+          created_by: string
+          credential_ciphertext: string
+          enabled: boolean
+          environment: string
+          health_status: string
+          last_health_check_at: string | null
+          last_health_error: string | null
+          last_health_failure_at: string | null
+          last_health_success_at: string | null
+          last_model_sync_at: string | null
+          models_loaded: Json
+          organization_id: string
+          service_id: string
+          service_name: string
+          service_version: string | null
+          updated_at: string
+          uptime_seconds: number | null
+        }
+        Insert: {
+          authentication_type?: string
+          base_url: string
+          created_at?: string
+          created_by: string
+          credential_ciphertext: string
+          enabled?: boolean
+          environment?: string
+          health_status?: string
+          last_health_check_at?: string | null
+          last_health_error?: string | null
+          last_health_failure_at?: string | null
+          last_health_success_at?: string | null
+          last_model_sync_at?: string | null
+          models_loaded?: Json
+          organization_id: string
+          service_id?: string
+          service_name: string
+          service_version?: string | null
+          updated_at?: string
+          uptime_seconds?: number | null
+        }
+        Update: {
+          authentication_type?: string
+          base_url?: string
+          created_at?: string
+          created_by?: string
+          credential_ciphertext?: string
+          enabled?: boolean
+          environment?: string
+          health_status?: string
+          last_health_check_at?: string | null
+          last_health_error?: string | null
+          last_health_failure_at?: string | null
+          last_health_success_at?: string | null
+          last_model_sync_at?: string | null
+          models_loaded?: Json
+          organization_id?: string
+          service_id?: string
+          service_name?: string
+          service_version?: string | null
+          updated_at?: string
+          uptime_seconds?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_services_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "ai_services_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "organizations"
@@ -781,6 +1100,63 @@ export type Database = {
           },
         ]
       }
+      flight_checklist_templates: {
+        Row: {
+          checklist_type: string
+          created_at: string
+          created_by: string | null
+          is_active: boolean
+          items: Json
+          name: string
+          organization_id: string
+          template_code: string
+          template_id: string
+          updated_at: string
+          version: number
+        }
+        Insert: {
+          checklist_type: string
+          created_at?: string
+          created_by?: string | null
+          is_active?: boolean
+          items?: Json
+          name: string
+          organization_id: string
+          template_code: string
+          template_id?: string
+          updated_at?: string
+          version?: number
+        }
+        Update: {
+          checklist_type?: string
+          created_at?: string
+          created_by?: string | null
+          is_active?: boolean
+          items?: Json
+          name?: string
+          organization_id?: string
+          template_code?: string
+          template_id?: string
+          updated_at?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flight_checklist_templates_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "flight_checklist_templates_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["organization_id"]
+          },
+        ]
+      }
       flight_checklists: {
         Row: {
           battery_ok: boolean
@@ -788,13 +1164,18 @@ export type Database = {
           checked_by: string
           checklist_id: string
           checklist_type: string
+          client_generated_id: string | null
           created_at: string
           depth_sensor_ok: boolean
           flight_session_id: string
           gps_ok: boolean
           overall_status: string
           remarks: string | null
+          responses: Json
+          revision: number
           storage_ok: boolean
+          template_id: string | null
+          updated_at: string
           weather_ok: boolean
         }
         Insert: {
@@ -803,13 +1184,18 @@ export type Database = {
           checked_by: string
           checklist_id?: string
           checklist_type: string
+          client_generated_id?: string | null
           created_at?: string
           depth_sensor_ok: boolean
           flight_session_id: string
           gps_ok: boolean
           overall_status: string
           remarks?: string | null
+          responses?: Json
+          revision?: number
           storage_ok: boolean
+          template_id?: string | null
+          updated_at?: string
           weather_ok: boolean
         }
         Update: {
@@ -818,13 +1204,18 @@ export type Database = {
           checked_by?: string
           checklist_id?: string
           checklist_type?: string
+          client_generated_id?: string | null
           created_at?: string
           depth_sensor_ok?: boolean
           flight_session_id?: string
           gps_ok?: boolean
           overall_status?: string
           remarks?: string | null
+          responses?: Json
+          revision?: number
           storage_ok?: boolean
+          template_id?: string | null
+          updated_at?: string
           weather_ok?: boolean
         }
         Relationships: [
@@ -841,6 +1232,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "flight_sessions"
             referencedColumns: ["flight_session_id"]
+          },
+          {
+            foreignKeyName: "flight_checklists_template_id_fkey"
+            columns: ["template_id"]
+            isOneToOne: false
+            referencedRelation: "flight_checklist_templates"
+            referencedColumns: ["template_id"]
           },
         ]
       }
@@ -901,9 +1299,14 @@ export type Database = {
       flight_sessions: {
         Row: {
           actual_avg_altitude_m: number | null
+          approved_revision: number | null
+          completed_by: string | null
           coverage_geom: unknown
           created_at: string
           created_by: string
+          download_revision: number | null
+          downloaded_at: string | null
+          downloaded_by: string | null
           drone_id: string | null
           duration_minutes: number | null
           ended_at: string | null
@@ -911,16 +1314,20 @@ export type Database = {
           landing_location: unknown
           mission_id: string
           notes: string | null
+          objective: string
           pilot_user_id: string | null
           planned_altitude_m: number | null
           planned_route: unknown
           planned_start: string | null
           quality_status: string
           recapture_of_flight_id: string | null
+          rejection_reason: string | null
+          requested_changes: string | null
           review_notes: string | null
           review_status: string
           reviewed_at: string | null
           reviewed_by: string | null
+          revision: number
           sortie_code: string
           started_at: string | null
           status: string
@@ -930,9 +1337,14 @@ export type Database = {
         }
         Insert: {
           actual_avg_altitude_m?: number | null
+          approved_revision?: number | null
+          completed_by?: string | null
           coverage_geom?: unknown
           created_at?: string
           created_by: string
+          download_revision?: number | null
+          downloaded_at?: string | null
+          downloaded_by?: string | null
           drone_id?: string | null
           duration_minutes?: number | null
           ended_at?: string | null
@@ -940,16 +1352,20 @@ export type Database = {
           landing_location?: unknown
           mission_id: string
           notes?: string | null
+          objective?: string
           pilot_user_id?: string | null
           planned_altitude_m?: number | null
           planned_route?: unknown
           planned_start?: string | null
           quality_status?: string
           recapture_of_flight_id?: string | null
+          rejection_reason?: string | null
+          requested_changes?: string | null
           review_notes?: string | null
           review_status?: string
           reviewed_at?: string | null
           reviewed_by?: string | null
+          revision?: number
           sortie_code: string
           started_at?: string | null
           status?: string
@@ -959,9 +1375,14 @@ export type Database = {
         }
         Update: {
           actual_avg_altitude_m?: number | null
+          approved_revision?: number | null
+          completed_by?: string | null
           coverage_geom?: unknown
           created_at?: string
           created_by?: string
+          download_revision?: number | null
+          downloaded_at?: string | null
+          downloaded_by?: string | null
           drone_id?: string | null
           duration_minutes?: number | null
           ended_at?: string | null
@@ -969,16 +1390,20 @@ export type Database = {
           landing_location?: unknown
           mission_id?: string
           notes?: string | null
+          objective?: string
           pilot_user_id?: string | null
           planned_altitude_m?: number | null
           planned_route?: unknown
           planned_start?: string | null
           quality_status?: string
           recapture_of_flight_id?: string | null
+          rejection_reason?: string | null
+          requested_changes?: string | null
           review_notes?: string | null
           review_status?: string
           reviewed_at?: string | null
           reviewed_by?: string | null
+          revision?: number
           sortie_code?: string
           started_at?: string | null
           status?: string
@@ -988,8 +1413,22 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "flight_sessions_completed_by_fkey"
+            columns: ["completed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "flight_sessions_created_by_fkey"
             columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "flight_sessions_downloaded_by_fkey"
+            columns: ["downloaded_by"]
             isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["user_id"]
@@ -1069,6 +1508,7 @@ export type Database = {
       ground_truth_tree_records: {
         Row: {
           age_notes: string | null
+          client_generated_id: string | null
           corrected_geometry: unknown
           crown_diameter_m: number | null
           diameter_cm: number | null
@@ -1089,6 +1529,7 @@ export type Database = {
         }
         Insert: {
           age_notes?: string | null
+          client_generated_id?: string | null
           corrected_geometry?: unknown
           crown_diameter_m?: number | null
           diameter_cm?: number | null
@@ -1109,6 +1550,7 @@ export type Database = {
         }
         Update: {
           age_notes?: string | null
+          client_generated_id?: string | null
           corrected_geometry?: unknown
           crown_diameter_m?: number | null
           diameter_cm?: number | null
@@ -1240,52 +1682,82 @@ export type Database = {
           altitude_m: number | null
           capture_location: unknown
           captured_at: string | null
+          checksum_sha256: string | null
+          client_generated_id: string | null
           created_at: string
           file_name: string
+          file_size_bytes: number | null
           file_type: string
           flight_session_id: string
           media_id: string
           metadata: Json
           mime_type: string | null
+          processing_status: string
           quality_score: number | null
           quality_status: string
+          readiness_block_code: string | null
+          readiness_block_message: string | null
+          readiness_details: Json
+          readiness_evaluated_at: string | null
           sensor_id: string | null
           storage_path: string
           updated_at: string
+          upload_status: string
+          uploaded_by: string | null
         }
         Insert: {
           altitude_m?: number | null
           capture_location?: unknown
           captured_at?: string | null
+          checksum_sha256?: string | null
+          client_generated_id?: string | null
           created_at?: string
           file_name: string
+          file_size_bytes?: number | null
           file_type?: string
           flight_session_id: string
           media_id?: string
           metadata?: Json
           mime_type?: string | null
+          processing_status?: string
           quality_score?: number | null
           quality_status?: string
+          readiness_block_code?: string | null
+          readiness_block_message?: string | null
+          readiness_details?: Json
+          readiness_evaluated_at?: string | null
           sensor_id?: string | null
           storage_path: string
           updated_at?: string
+          upload_status?: string
+          uploaded_by?: string | null
         }
         Update: {
           altitude_m?: number | null
           capture_location?: unknown
           captured_at?: string | null
+          checksum_sha256?: string | null
+          client_generated_id?: string | null
           created_at?: string
           file_name?: string
+          file_size_bytes?: number | null
           file_type?: string
           flight_session_id?: string
           media_id?: string
           metadata?: Json
           mime_type?: string | null
+          processing_status?: string
           quality_score?: number | null
           quality_status?: string
+          readiness_block_code?: string | null
+          readiness_block_message?: string | null
+          readiness_details?: Json
+          readiness_evaluated_at?: string | null
           sensor_id?: string | null
           storage_path?: string
           updated_at?: string
+          upload_status?: string
+          uploaded_by?: string | null
         }
         Relationships: [
           {
@@ -1301,6 +1773,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "drone_sensors"
             referencedColumns: ["sensor_id"]
+          },
+          {
+            foreignKeyName: "media_assets_uploaded_by_fkey"
+            columns: ["uploaded_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -1610,10 +2089,82 @@ export type Database = {
           },
         ]
       }
+      mobile_download_events: {
+        Row: {
+          client_metadata: Json
+          download_event_id: string
+          downloaded_at: string
+          event_key: string
+          flight_revision: number
+          flight_session_id: string
+          last_synchronized_at: string | null
+          mission_id: string
+          mission_revision: number
+          organization_id: string
+          user_id: string
+        }
+        Insert: {
+          client_metadata?: Json
+          download_event_id?: string
+          downloaded_at?: string
+          event_key: string
+          flight_revision: number
+          flight_session_id: string
+          last_synchronized_at?: string | null
+          mission_id: string
+          mission_revision: number
+          organization_id: string
+          user_id: string
+        }
+        Update: {
+          client_metadata?: Json
+          download_event_id?: string
+          downloaded_at?: string
+          event_key?: string
+          flight_revision?: number
+          flight_session_id?: string
+          last_synchronized_at?: string | null
+          mission_id?: string
+          mission_revision?: number
+          organization_id?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mobile_download_events_flight_session_id_fkey"
+            columns: ["flight_session_id"]
+            isOneToOne: false
+            referencedRelation: "flight_sessions"
+            referencedColumns: ["flight_session_id"]
+          },
+          {
+            foreignKeyName: "mobile_download_events_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "survey_missions"
+            referencedColumns: ["mission_id"]
+          },
+          {
+            foreignKeyName: "mobile_download_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["organization_id"]
+          },
+          {
+            foreignKeyName: "mobile_download_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
       model_runs: {
         Row: {
           completed_at: string | null
           created_at: string
+          endpoint_path: string | null
           error_message: string | null
           input_dataset_id: string | null
           input_media_id: string | null
@@ -1622,13 +2173,18 @@ export type Database = {
           output_summary: Json
           parameters: Json
           processing_job_id: string
+          processing_time_ms: number | null
+          request_id: string | null
+          response_metadata: Json
           run_status: string
           run_type: string
+          service_id: string | null
           started_at: string | null
         }
         Insert: {
           completed_at?: string | null
           created_at?: string
+          endpoint_path?: string | null
           error_message?: string | null
           input_dataset_id?: string | null
           input_media_id?: string | null
@@ -1637,13 +2193,18 @@ export type Database = {
           output_summary?: Json
           parameters?: Json
           processing_job_id: string
+          processing_time_ms?: number | null
+          request_id?: string | null
+          response_metadata?: Json
           run_status?: string
           run_type: string
+          service_id?: string | null
           started_at?: string | null
         }
         Update: {
           completed_at?: string | null
           created_at?: string
+          endpoint_path?: string | null
           error_message?: string | null
           input_dataset_id?: string | null
           input_media_id?: string | null
@@ -1652,8 +2213,12 @@ export type Database = {
           output_summary?: Json
           parameters?: Json
           processing_job_id?: string
+          processing_time_ms?: number | null
+          request_id?: string | null
+          response_metadata?: Json
           run_status?: string
           run_type?: string
+          service_id?: string | null
           started_at?: string | null
         }
         Relationships: [
@@ -1684,6 +2249,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "processing_jobs"
             referencedColumns: ["processing_job_id"]
+          },
+          {
+            foreignKeyName: "model_runs_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "ai_services"
+            referencedColumns: ["service_id"]
           },
         ]
       }
@@ -1738,6 +2310,123 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "survey_sites"
             referencedColumns: ["site_id"]
+          },
+        ]
+      }
+      notifications: {
+        Row: {
+          action_route: string | null
+          actor_user_id: string | null
+          created_at: string
+          event_key: string
+          flight_session_id: string | null
+          media_id: string | null
+          message: string
+          metadata: Json
+          mission_id: string | null
+          notification_id: string
+          notification_type: string
+          organization_id: string
+          processing_job_id: string | null
+          read_at: string | null
+          recipient_user_id: string
+          title: string
+          validation_session_id: string | null
+        }
+        Insert: {
+          action_route?: string | null
+          actor_user_id?: string | null
+          created_at?: string
+          event_key: string
+          flight_session_id?: string | null
+          media_id?: string | null
+          message: string
+          metadata?: Json
+          mission_id?: string | null
+          notification_id?: string
+          notification_type: string
+          organization_id: string
+          processing_job_id?: string | null
+          read_at?: string | null
+          recipient_user_id: string
+          title: string
+          validation_session_id?: string | null
+        }
+        Update: {
+          action_route?: string | null
+          actor_user_id?: string | null
+          created_at?: string
+          event_key?: string
+          flight_session_id?: string | null
+          media_id?: string | null
+          message?: string
+          metadata?: Json
+          mission_id?: string | null
+          notification_id?: string
+          notification_type?: string
+          organization_id?: string
+          processing_job_id?: string | null
+          read_at?: string | null
+          recipient_user_id?: string
+          title?: string
+          validation_session_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_actor_user_id_fkey"
+            columns: ["actor_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "notifications_flight_session_id_fkey"
+            columns: ["flight_session_id"]
+            isOneToOne: false
+            referencedRelation: "flight_sessions"
+            referencedColumns: ["flight_session_id"]
+          },
+          {
+            foreignKeyName: "notifications_media_id_fkey"
+            columns: ["media_id"]
+            isOneToOne: false
+            referencedRelation: "media_assets"
+            referencedColumns: ["media_id"]
+          },
+          {
+            foreignKeyName: "notifications_mission_id_fkey"
+            columns: ["mission_id"]
+            isOneToOne: false
+            referencedRelation: "survey_missions"
+            referencedColumns: ["mission_id"]
+          },
+          {
+            foreignKeyName: "notifications_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["organization_id"]
+          },
+          {
+            foreignKeyName: "notifications_processing_job_id_fkey"
+            columns: ["processing_job_id"]
+            isOneToOne: false
+            referencedRelation: "processing_jobs"
+            referencedColumns: ["processing_job_id"]
+          },
+          {
+            foreignKeyName: "notifications_recipient_user_id_fkey"
+            columns: ["recipient_user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "notifications_validation_session_id_fkey"
+            columns: ["validation_session_id"]
+            isOneToOne: false
+            referencedRelation: "validation_sessions"
+            referencedColumns: ["validation_session_id"]
           },
         ]
       }
@@ -1854,47 +2543,92 @@ export type Database = {
       }
       processing_jobs: {
         Row: {
+          annotated_output_path: string | null
+          annotated_output_url: string | null
+          attempt_number: number
+          capability: string | null
           completed_at: string | null
           created_at: string
           created_by: string
+          endpoint_path: string | null
+          error_code: string | null
           error_message: string | null
           flight_session_id: string | null
           input_summary: Json
           job_status: string
           job_type: string
+          media_type: string | null
           mission_id: string
           output_summary: Json
+          persistence_error: string | null
           processing_job_id: string
+          processing_time_ms: number | null
+          request_id: string | null
+          response_metadata: Json
+          result_persistence_status: string
+          retry_of_job_id: string | null
+          service_id: string | null
+          source_media_id: string | null
           started_at: string | null
           updated_at: string
         }
         Insert: {
+          annotated_output_path?: string | null
+          annotated_output_url?: string | null
+          attempt_number?: number
+          capability?: string | null
           completed_at?: string | null
           created_at?: string
           created_by: string
+          endpoint_path?: string | null
+          error_code?: string | null
           error_message?: string | null
           flight_session_id?: string | null
           input_summary?: Json
           job_status?: string
           job_type: string
+          media_type?: string | null
           mission_id: string
           output_summary?: Json
+          persistence_error?: string | null
           processing_job_id?: string
+          processing_time_ms?: number | null
+          request_id?: string | null
+          response_metadata?: Json
+          result_persistence_status?: string
+          retry_of_job_id?: string | null
+          service_id?: string | null
+          source_media_id?: string | null
           started_at?: string | null
           updated_at?: string
         }
         Update: {
+          annotated_output_path?: string | null
+          annotated_output_url?: string | null
+          attempt_number?: number
+          capability?: string | null
           completed_at?: string | null
           created_at?: string
           created_by?: string
+          endpoint_path?: string | null
+          error_code?: string | null
           error_message?: string | null
           flight_session_id?: string | null
           input_summary?: Json
           job_status?: string
           job_type?: string
+          media_type?: string | null
           mission_id?: string
           output_summary?: Json
+          persistence_error?: string | null
           processing_job_id?: string
+          processing_time_ms?: number | null
+          request_id?: string | null
+          response_metadata?: Json
+          result_persistence_status?: string
+          retry_of_job_id?: string | null
+          service_id?: string | null
+          source_media_id?: string | null
           started_at?: string | null
           updated_at?: string
         }
@@ -1919,6 +2653,27 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "survey_missions"
             referencedColumns: ["mission_id"]
+          },
+          {
+            foreignKeyName: "processing_jobs_retry_of_job_id_fkey"
+            columns: ["retry_of_job_id"]
+            isOneToOne: false
+            referencedRelation: "processing_jobs"
+            referencedColumns: ["processing_job_id"]
+          },
+          {
+            foreignKeyName: "processing_jobs_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "ai_services"
+            referencedColumns: ["service_id"]
+          },
+          {
+            foreignKeyName: "processing_jobs_source_media_id_fkey"
+            columns: ["source_media_id"]
+            isOneToOne: false
+            referencedRelation: "media_assets"
+            referencedColumns: ["media_id"]
           },
         ]
       }
@@ -2011,39 +2766,69 @@ export type Database = {
       }
       reports: {
         Row: {
+          audience: string | null
+          completeness_details: Json | null
+          completeness_score: number | null
           created_at: string
+          flight_ids: Json | null
+          formats: Json | null
           generated_at: string
           generated_by: string
+          interpretation: string | null
+          limitations: string | null
+          maps_charts: Json | null
           mission_id: string | null
           organization_id: string
+          recommendations: string | null
           report_id: string
           report_type: string
+          sections: Json | null
           site_id: string | null
           status: string
           title: string
           updated_at: string
         }
         Insert: {
+          audience?: string | null
+          completeness_details?: Json | null
+          completeness_score?: number | null
           created_at?: string
+          flight_ids?: Json | null
+          formats?: Json | null
           generated_at?: string
           generated_by: string
+          interpretation?: string | null
+          limitations?: string | null
+          maps_charts?: Json | null
           mission_id?: string | null
           organization_id: string
+          recommendations?: string | null
           report_id?: string
           report_type: string
+          sections?: Json | null
           site_id?: string | null
           status?: string
           title: string
           updated_at?: string
         }
         Update: {
+          audience?: string | null
+          completeness_details?: Json | null
+          completeness_score?: number | null
           created_at?: string
+          flight_ids?: Json | null
+          formats?: Json | null
           generated_at?: string
           generated_by?: string
+          interpretation?: string | null
+          limitations?: string | null
+          maps_charts?: Json | null
           mission_id?: string | null
           organization_id?: string
+          recommendations?: string | null
           report_id?: string
           report_type?: string
+          sections?: Json | null
           site_id?: string | null
           status?: string
           title?: string
@@ -2394,7 +3179,8 @@ export type Database = {
           created_at: string
           is_final: boolean
           model_run_id: string
-          predicted_species_id: string
+          predicted_species_id: string | null
+          predicted_species_name: string | null
           rank_no: number
           tree_observation_id: string
           validation_status: string
@@ -2407,7 +3193,8 @@ export type Database = {
           created_at?: string
           is_final?: boolean
           model_run_id: string
-          predicted_species_id: string
+          predicted_species_id?: string | null
+          predicted_species_name?: string | null
           rank_no: number
           tree_observation_id: string
           validation_status?: string
@@ -2420,7 +3207,8 @@ export type Database = {
           created_at?: string
           is_final?: boolean
           model_run_id?: string
-          predicted_species_id?: string
+          predicted_species_id?: string | null
+          predicted_species_name?: string | null
           rank_no?: number
           tree_observation_id?: string
           validation_status?: string
@@ -2511,6 +3299,7 @@ export type Database = {
           actual_end: string | null
           actual_start: string | null
           approved_by: string | null
+          approved_revision: number | null
           coverage_completed_ha: number
           coverage_target_ha: number | null
           created_at: string
@@ -2523,8 +3312,16 @@ export type Database = {
           planned_end: string
           planned_start: string
           priority: string
+          rejection_reason: string | null
+          requested_changes: string | null
+          review_notes: string | null
+          reviewed_at: string | null
+          reviewed_by: string | null
+          revision: number
           site_id: string
           status: string
+          submitted_at: string | null
+          submitted_by: string | null
           title: string
           updated_at: string
         }
@@ -2532,6 +3329,7 @@ export type Database = {
           actual_end?: string | null
           actual_start?: string | null
           approved_by?: string | null
+          approved_revision?: number | null
           coverage_completed_ha?: number
           coverage_target_ha?: number | null
           created_at?: string
@@ -2544,8 +3342,16 @@ export type Database = {
           planned_end: string
           planned_start: string
           priority?: string
+          rejection_reason?: string | null
+          requested_changes?: string | null
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          revision?: number
           site_id: string
           status?: string
+          submitted_at?: string | null
+          submitted_by?: string | null
           title: string
           updated_at?: string
         }
@@ -2553,6 +3359,7 @@ export type Database = {
           actual_end?: string | null
           actual_start?: string | null
           approved_by?: string | null
+          approved_revision?: number | null
           coverage_completed_ha?: number
           coverage_target_ha?: number | null
           created_at?: string
@@ -2565,8 +3372,16 @@ export type Database = {
           planned_end?: string
           planned_start?: string
           priority?: string
+          rejection_reason?: string | null
+          requested_changes?: string | null
+          review_notes?: string | null
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          revision?: number
           site_id?: string
           status?: string
+          submitted_at?: string | null
+          submitted_by?: string | null
           title?: string
           updated_at?: string
         }
@@ -2593,11 +3408,25 @@ export type Database = {
             referencedColumns: ["organization_id"]
           },
           {
+            foreignKeyName: "survey_missions_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["user_id"]
+          },
+          {
             foreignKeyName: "survey_missions_site_id_fkey"
             columns: ["site_id"]
             isOneToOne: false
             referencedRelation: "survey_sites"
             referencedColumns: ["site_id"]
+          },
+          {
+            foreignKeyName: "survey_missions_submitted_by_fkey"
+            columns: ["submitted_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -2816,6 +3645,7 @@ export type Database = {
           estimated_density_per_hectare: number | null
           mission_id: string
           model_run_id: string | null
+          processing_job_id: string | null
           site_id: string
           species_id: string | null
           total_detected_trees: number
@@ -2829,6 +3659,7 @@ export type Database = {
           estimated_density_per_hectare?: number | null
           mission_id: string
           model_run_id?: string | null
+          processing_job_id?: string | null
           site_id: string
           species_id?: string | null
           total_detected_trees: number
@@ -2842,6 +3673,7 @@ export type Database = {
           estimated_density_per_hectare?: number | null
           mission_id?: string
           model_run_id?: string | null
+          processing_job_id?: string | null
           site_id?: string
           species_id?: string | null
           total_detected_trees?: number
@@ -2863,6 +3695,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "model_runs"
             referencedColumns: ["model_run_id"]
+          },
+          {
+            foreignKeyName: "tree_count_summaries_processing_job_id_fkey"
+            columns: ["processing_job_id"]
+            isOneToOne: false
+            referencedRelation: "processing_jobs"
+            referencedColumns: ["processing_job_id"]
           },
           {
             foreignKeyName: "tree_count_summaries_site_id_fkey"
@@ -2887,14 +3726,17 @@ export type Database = {
           created_at: string
           crown_polygon: unknown
           detection_confidence: number | null
+          detection_index: number | null
           final_estimated_age_years: number | null
           final_height_m: number | null
           flight_session_id: string | null
+          frame_number: number | null
           mission_id: string | null
           model_run_id: string | null
           model_version_id: string | null
           organization_id: string
           predicted_species_id: string | null
+          request_id: string | null
           site_id: string
           source_media_id: string | null
           tree_code: string
@@ -2910,19 +3752,22 @@ export type Database = {
           created_at?: string
           crown_polygon?: unknown
           detection_confidence?: number | null
+          detection_index?: number | null
           final_estimated_age_years?: number | null
           final_height_m?: number | null
           flight_session_id?: string | null
+          frame_number?: number | null
           mission_id?: string | null
           model_run_id?: string | null
           model_version_id?: string | null
           organization_id: string
           predicted_species_id?: string | null
+          request_id?: string | null
           site_id: string
           source_media_id?: string | null
           tree_code: string
           tree_entity_id?: string | null
-          tree_location: unknown
+          tree_location?: unknown
           tree_observation_id?: string
           updated_at?: string
           validation_status?: string
@@ -2933,14 +3778,17 @@ export type Database = {
           created_at?: string
           crown_polygon?: unknown
           detection_confidence?: number | null
+          detection_index?: number | null
           final_estimated_age_years?: number | null
           final_height_m?: number | null
           flight_session_id?: string | null
+          frame_number?: number | null
           mission_id?: string | null
           model_run_id?: string | null
           model_version_id?: string | null
           organization_id?: string
           predicted_species_id?: string | null
+          request_id?: string | null
           site_id?: string
           source_media_id?: string | null
           tree_code?: string
@@ -3226,6 +4074,7 @@ export type Database = {
         Row: {
           assigned_to: string | null
           completed_at: string | null
+          completion_notes: string | null
           created_at: string
           created_by: string
           flight_session_id: string | null
@@ -3233,17 +4082,22 @@ export type Database = {
           notes: string | null
           organization_id: string
           plot_id: string | null
+          processing_job_id: string | null
+          revision: number
           session_name: string | null
           site_id: string
+          source_media_id: string | null
           status: string
           updated_at: string
           validation_date: string | null
           validation_method: string | null
           validation_session_id: string
+          validation_state: string
         }
         Insert: {
           assigned_to?: string | null
           completed_at?: string | null
+          completion_notes?: string | null
           created_at?: string
           created_by: string
           flight_session_id?: string | null
@@ -3251,17 +4105,22 @@ export type Database = {
           notes?: string | null
           organization_id: string
           plot_id?: string | null
+          processing_job_id?: string | null
+          revision?: number
           session_name?: string | null
           site_id: string
+          source_media_id?: string | null
           status?: string
           updated_at?: string
           validation_date?: string | null
           validation_method?: string | null
           validation_session_id?: string
+          validation_state?: string
         }
         Update: {
           assigned_to?: string | null
           completed_at?: string | null
+          completion_notes?: string | null
           created_at?: string
           created_by?: string
           flight_session_id?: string | null
@@ -3269,13 +4128,17 @@ export type Database = {
           notes?: string | null
           organization_id?: string
           plot_id?: string | null
+          processing_job_id?: string | null
+          revision?: number
           session_name?: string | null
           site_id?: string
+          source_media_id?: string | null
           status?: string
           updated_at?: string
           validation_date?: string | null
           validation_method?: string | null
           validation_session_id?: string
+          validation_state?: string
         }
         Relationships: [
           {
@@ -3321,11 +4184,101 @@ export type Database = {
             referencedColumns: ["plot_id"]
           },
           {
+            foreignKeyName: "validation_sessions_processing_job_id_fkey"
+            columns: ["processing_job_id"]
+            isOneToOne: false
+            referencedRelation: "processing_jobs"
+            referencedColumns: ["processing_job_id"]
+          },
+          {
             foreignKeyName: "validation_sessions_site_id_fkey"
             columns: ["site_id"]
             isOneToOne: false
             referencedRelation: "survey_sites"
             referencedColumns: ["site_id"]
+          },
+          {
+            foreignKeyName: "validation_sessions_source_media_id_fkey"
+            columns: ["source_media_id"]
+            isOneToOne: false
+            referencedRelation: "media_assets"
+            referencedColumns: ["media_id"]
+          },
+        ]
+      }
+      workflow_approval_history: {
+        Row: {
+          approval_history_id: string
+          created_at: string
+          decided_at: string | null
+          entity_id: string
+          entity_type: string
+          event_key: string
+          event_type: string
+          new_status: string
+          notes: string | null
+          organization_id: string
+          previous_status: string
+          reviewer_id: string | null
+          revision: number
+          submitted_at: string | null
+          submitted_by: string | null
+        }
+        Insert: {
+          approval_history_id?: string
+          created_at?: string
+          decided_at?: string | null
+          entity_id: string
+          entity_type: string
+          event_key: string
+          event_type: string
+          new_status: string
+          notes?: string | null
+          organization_id: string
+          previous_status: string
+          reviewer_id?: string | null
+          revision: number
+          submitted_at?: string | null
+          submitted_by?: string | null
+        }
+        Update: {
+          approval_history_id?: string
+          created_at?: string
+          decided_at?: string | null
+          entity_id?: string
+          entity_type?: string
+          event_key?: string
+          event_type?: string
+          new_status?: string
+          notes?: string | null
+          organization_id?: string
+          previous_status?: string
+          reviewer_id?: string | null
+          revision?: number
+          submitted_at?: string | null
+          submitted_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workflow_approval_history_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["organization_id"]
+          },
+          {
+            foreignKeyName: "workflow_approval_history_reviewer_id_fkey"
+            columns: ["reviewer_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["user_id"]
+          },
+          {
+            foreignKeyName: "workflow_approval_history_submitted_by_fkey"
+            columns: ["submitted_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -3528,7 +4481,24 @@ export type Database = {
         Args: { p_role_code: string; p_user_id: string }
         Returns: undefined
       }
+      can_access_media_asset: { Args: { p_media: string }; Returns: boolean }
+      can_access_media_storage_path: {
+        Args: { p_name: string }
+        Returns: boolean
+      }
       can_view_mission: { Args: { p_mission: string }; Returns: boolean }
+      check_report_completeness: {
+        Args: { p_mission_id: string; p_site_id: string }
+        Returns: Json
+      }
+      complete_validation_task: {
+        Args: {
+          p_expected_revision: number
+          p_notes: string
+          p_validation_session: string
+        }
+        Returns: Json
+      }
       compute_validation_match_errors: {
         Args: { p_validation_match_id: string }
         Returns: Json
@@ -3554,6 +4524,10 @@ export type Database = {
         Args: { p_payload: Json }
         Returns: Json
       }
+      create_researcher_mission_journey_v2: {
+        Args: { p_payload: Json }
+        Returns: Json
+      }
       create_researcher_monitoring_plot: {
         Args: { p_payload: Json }
         Returns: Json
@@ -3569,6 +4543,24 @@ export type Database = {
       create_researcher_validation_session: {
         Args: { p_payload: Json }
         Returns: Json
+      }
+      create_workflow_notification: {
+        Args: {
+          p_action_route?: string
+          p_actor?: string
+          p_event_key: string
+          p_flight?: string
+          p_media?: string
+          p_message: string
+          p_metadata?: Json
+          p_mission?: string
+          p_processing_job?: string
+          p_recipient: string
+          p_title: string
+          p_type: string
+          p_validation?: string
+        }
+        Returns: string
       }
       current_app_user_id: { Args: never; Returns: string }
       current_user_organization_id: { Args: never; Returns: string }
@@ -3605,6 +4597,15 @@ export type Database = {
         | { Args: { table_name: string }; Returns: string }
       enablelongtransactions: { Args: never; Returns: string }
       equals: { Args: { geom1: unknown; geom2: unknown }; Returns: boolean }
+      finalize_processing_lifecycle: {
+        Args: {
+          p_error?: string
+          p_media: string
+          p_processing_job: string
+          p_succeeded: boolean
+        }
+        Returns: Json
+      }
       find_tree_observations_near_point: {
         Args: {
           p_latitude: number
@@ -3618,14 +4619,17 @@ export type Database = {
           created_at: string
           crown_polygon: unknown
           detection_confidence: number | null
+          detection_index: number | null
           final_estimated_age_years: number | null
           final_height_m: number | null
           flight_session_id: string | null
+          frame_number: number | null
           mission_id: string | null
           model_run_id: string | null
           model_version_id: string | null
           organization_id: string
           predicted_species_id: string | null
+          request_id: string | null
           site_id: string
           source_media_id: string | null
           tree_code: string
@@ -3761,6 +4765,10 @@ export type Database = {
         Returns: Json
       }
       get_ai_management_overview: { Args: never; Returns: Json }
+      get_approval_work_item: {
+        Args: { p_entity: string; p_entity_type: string }
+        Returns: Json
+      }
       get_canopy_height_analysis: {
         Args: {
           p_confidence_max?: number
@@ -3812,6 +4820,10 @@ export type Database = {
       get_flight_route_map: { Args: { p_flight: string }; Returns: Json }
       get_flight_workspace: { Args: { p_flight: string }; Returns: Json }
       get_flights_pending_review: { Args: never; Returns: Json[] }
+      get_media_processing_readiness: {
+        Args: { p_media: string }
+        Returns: Json
+      }
       get_mission_ai_results: { Args: { p_mission: string }; Returns: Json }
       get_mission_coverage_geojson: {
         Args: { p_mission_id: string }
@@ -3819,6 +4831,19 @@ export type Database = {
       }
       get_mission_map: { Args: { p_mission: string }; Returns: Json }
       get_mission_workspace: { Args: { p_mission: string }; Returns: Json }
+      get_mobile_assigned_mission_packages: {
+        Args: { p_mission_id?: string }
+        Returns: Json
+      }
+      get_mobile_assigned_mission_packages_base: {
+        Args: { p_mission_id?: string }
+        Returns: Json
+      }
+      get_mobile_assigned_mission_packages_unfiltered: {
+        Args: { p_mission_id?: string }
+        Returns: Json
+      }
+      get_operational_lifecycle_dashboard: { Args: never; Returns: Json }
       get_researcher_analysis_payload: {
         Args: {
           p_confidence_max?: number
@@ -3916,6 +4941,19 @@ export type Database = {
         }
         Returns: string
       }
+      mark_notification_read: {
+        Args: { p_notification?: string }
+        Returns: number
+      }
+      mobile_can_access_flight: { Args: { p_flight: string }; Returns: boolean }
+      mobile_can_access_mission: {
+        Args: { p_mission: string }
+        Returns: boolean
+      }
+      mobile_media_path_is_authorized: {
+        Args: { p_name: string }
+        Returns: boolean
+      }
       owns_flight: { Args: { p_flight: string }; Returns: boolean }
       populate_geometry_columns:
         | { Args: { tbl_oid: unknown; use_typmod?: boolean }; Returns: number }
@@ -3961,11 +4999,38 @@ export type Database = {
         Args: { p_validation_session_id: string }
         Returns: Json
       }
+      record_mobile_mission_download: {
+        Args: { p_client_metadata?: Json; p_mission: string }
+        Returns: Json
+      }
+      refresh_media_processing_readiness: {
+        Args: { p_media: string; p_notify?: boolean }
+        Returns: Json
+      }
+      register_mobile_media_asset: { Args: { p_payload: Json }; Returns: Json }
       researcher_polygon: { Args: { p_geojson: Json }; Returns: unknown }
       resolve_public_map_share: { Args: { p_token: string }; Returns: Json }
       review_flight: {
         Args: { p_decision: string; p_flight: string; p_notes: string }
         Returns: undefined
+      }
+      review_flight_approval: {
+        Args: {
+          p_decision: string
+          p_expected_revision: number
+          p_flight: string
+          p_notes: string
+        }
+        Returns: Json
+      }
+      review_mission_approval: {
+        Args: {
+          p_decision: string
+          p_expected_revision: number
+          p_mission: string
+          p_notes: string
+        }
+        Returns: Json
       }
       save_researcher_validation_decision: {
         Args: { p_payload: Json }
@@ -4556,10 +5621,19 @@ export type Database = {
         Args: { geom: unknown; move: number; wrap: number }
         Returns: unknown
       }
+      submit_flight_for_approval: {
+        Args: { p_expected_revision: number; p_flight: string }
+        Returns: Json
+      }
       submit_flight_for_review: {
         Args: { p_flight: string }
         Returns: undefined
       }
+      submit_mission_for_approval: {
+        Args: { p_expected_revision: number; p_mission: string }
+        Returns: Json
+      }
+      transition_mobile_flight: { Args: { p_payload: Json }; Returns: Json }
       unlockrows: { Args: { "": string }; Returns: number }
       updategeometrysrid: {
         Args: {
@@ -4574,6 +5648,25 @@ export type Database = {
       upsert_confidence_review_flag: {
         Args: { p_payload: Json }
         Returns: Json
+      }
+      upsert_mobile_flight_checklist: {
+        Args: { p_payload: Json }
+        Returns: Json
+      }
+      upsert_mobile_ground_truth_record: {
+        Args: { p_payload: Json }
+        Returns: Json
+      }
+      write_workflow_audit: {
+        Args: {
+          p_action: string
+          p_actor?: string
+          p_new: Json
+          p_old: Json
+          p_record: string
+          p_table: string
+        }
+        Returns: undefined
       }
     }
     Enums: {
@@ -4711,6 +5804,9 @@ export type CompositeTypes<
     : never
 
 export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
   public: {
     Enums: {},
   },

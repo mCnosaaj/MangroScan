@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 const host = "127.0.0.1";
 const port = "5180";
 const baseUrl = `http://${host}:${port}`;
-const output = "tmp/verification";
+const output = "tmp/verification/responsive";
 await mkdir(output, { recursive: true });
 const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "preview", "--host", host, "--port", port], {
   cwd: process.cwd(), stdio: "ignore",

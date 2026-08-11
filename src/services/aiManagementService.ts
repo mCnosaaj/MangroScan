@@ -1,4 +1,0 @@
-import{supabase}from"./supabaseClient";
-export interface ModelFamilySummary{model_type:string;label:string;model_count:number;deployed_count:number;deployed_version:string|null;precision:number|null;recall:number|null;f1:number|null;accuracy:number|null;rmse:number|null;latest_run:string|null;successful_runs:number;failed_runs:number;result_count:number;low_confidence:number;reference_count:number}
-export interface AIManagementSnapshot{families:ModelFamilySummary[];datasets:{id:string;name:string;type:string;status:string;total:number;approved:number}[];jobs:{total:number;failed:number;running:number;completed:number}}
-export async function getAIManagementOverview():Promise<AIManagementSnapshot>{const{data,error}=await supabase.rpc("get_ai_management_overview");if(error)throw error;return data as AIManagementSnapshot;}

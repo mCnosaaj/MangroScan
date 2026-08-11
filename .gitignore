@@ -1,5 +1,7 @@
 node_modules/
 dist/
+ux-build/
+ux-artifacts/
 *.tsbuildinfo
 .DS_Store
 tmp/verification/

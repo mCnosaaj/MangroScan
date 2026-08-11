@@ -19,7 +19,8 @@ export const PERMISSION_CODES = [
   "hardware.sensors.manage", "hardware.calibrations.read", "hardware.calibrations.manage",
   "audit_logs.read", "users.read", "users.manage", "roles.read", "roles.manage",
   "permissions.read", "permissions.manage", "ai_models.read", "ai_models.manage",
-  "ai_model_versions.read", "ai_model_versions.manage", "dashboard.analytics.read",
+  "ai_model_versions.read", "ai_model_versions.manage", "ai_services.read", "ai_services.manage",
+  "dashboard.analytics.read",
   "confidence_results.read", "confidence_results.flag", "validation_sessions.read",
   "validation_sessions.create", "validation_sessions.manage", "ground_truth_records.read",
   "ground_truth_records.manage", "validation_matches.read", "validation_matches.manage",
@@ -36,6 +37,7 @@ export const PERMISSION_CODES = [
   "flight_checklists.manage_own", "flight_waypoints.manage_own", "flight_environment.manage_own",
   "battery_usage.manage_own", "captured_data.upload_own", "flight_sessions.submit_for_review",
   "flight_reviews.read", "flight_reviews.manage", "processing_jobs.read", "processing_jobs.create",
+  "media_assets.read", "media_assets.process",
 ] as const;
 
 export type PermissionCode = (typeof PERMISSION_CODES)[number];

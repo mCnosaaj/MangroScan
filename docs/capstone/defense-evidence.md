@@ -4,7 +4,7 @@
 
 - Frontend: React, TypeScript, Vite, React Router, Leaflet, client-side exports.
 - Backend: Supabase Auth, Postgres, Row Level Security, Storage, Realtime, Edge Functions.
-- Security boundary: browser uses only the Supabase anon key; PlantNet and device secrets stay in Edge Functions.
+- Security boundary: the browser uses only the Supabase publishable key; FastAPI credentials are encrypted and used only by the trusted Edge Function, while device secrets remain server-side.
 - Data ownership: `created_by`, profile labels, and audit rows are assigned by database triggers.
 
 ## Evidence To Demonstrate
@@ -14,8 +14,8 @@
 3. Sign in as a Viewer / Guest and verify write actions are hidden.
 4. Attempt a write as Viewer / Guest and confirm Supabase RLS rejects it.
 5. Upload a captured dataset with valid `latitude, longitude` metadata.
-6. Start an AI processing job with a plant image under 10 MB.
-7. Review the persisted top candidate summary on the AI Processing page.
+6. As a System Administrator, register the FastAPI origin and `X-API-Key`, then verify health and synchronized detector/classifier metadata.
+7. As a Researcher or Environmental Specialist, select a mission and approved flight, run a detection/classification/combined image or video job, and review its request ID, results, and annotated output.
 8. Open Data Annotation, create or select an annotation project, draw a box,
    approve/correct it for Avicennia marina, Bruguiera gymnorhiza, Rhizophora
    apiculata, or Sonneratia alba, and export COCO or YOLO labels.
@@ -36,7 +36,8 @@ npm run test
 ## Security Claims
 
 - Public signup is disabled by default in `.env.example`.
-- PlantNet API keys are never placed in `VITE_` variables.
+- FastAPI API keys are never placed in `VITE_` variables, browser storage, or browser-readable database rows.
+- Service registration, testing, synchronization, credential rotation, enable/disable actions, and inference runs require explicit permissions and produce audit records.
 - Drone telemetry uses a device secret and validates telemetry ranges before database writes.
 - Table writes are role-gated through Supabase RLS helper functions.
 - Annotation projects, labels, reviews, field truth, and export records are
@@ -46,7 +47,7 @@ npm run test
 
 ## AI Limitations
 
-The current classifier is an interim integration with Pl@ntNet. It is useful for workflow validation and candidate suggestions, but it is not a mangrove-specific trained model. Field validation, confidence review, annotation review, and future model training remain part of the research scope.
+The deployed detector and species classifier are discovered from the registered MangroScan FastAPI service. Predictions remain AI-assisted evidence: field validation, confidence review, annotation review, and model-quality evaluation remain part of the research workflow.
 
 ## Known Improvement Backlog
 
