@@ -15,8 +15,6 @@ import {
   RefreshCw,
   StatusBadge,
   Toolbar,
-  Trash2,
-  canManageSitesMissions,
   label,
   useApp,
   useAuth,
@@ -26,7 +24,7 @@ import { RowActionsMenu } from "../../components/common/RowActionsMenu";
 import { formatDateTime } from "../../utils/date";
 
 export function MissionsPage() {
-  const { missions, openMissionModal, transitionMission, updateMission, deleteMission } = useApp();
+  const { missions, openMissionModal, transitionMission, updateMission } = useApp();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [sortBy, setSortBy] = useState<MissionSort>("date");
@@ -34,9 +32,8 @@ export function MissionsPage() {
   const [action, setAction] = useState<{ mission: Mission; status: MissionStatus } | null>(null);
   const [reason, setReason] = useState("");
   const [newDate, setNewDate] = useState("");
-  const [toDelete, setToDelete] = useState<Mission | null>(null);
   const { profile } = useAuth();
-  const canEditMissions = canManageSitesMissions(profile?.role);
+  const canEditMissions = profile?.permissions.includes("missions.update") ?? false;
 
   const rows = missions
     .filter((mission) =>
@@ -60,11 +57,6 @@ export function MissionsPage() {
     setReason("");
     setNewDate("");
   };
-  const confirmDelete = () => {
-    if (!toDelete) return;
-    deleteMission(toDelete.id);
-    setToDelete(null);
-  };
 
   return (
     <div className="page">
@@ -79,7 +71,7 @@ export function MissionsPage() {
           <Filter size={16} />
           <select aria-label="Mission status filter" value={status} onChange={(event) => setStatus(event.target.value)}>
             <option value="all">All statuses</option>
-            {(["planned", "in_progress", "postponed", "rescheduled", "completed", "cancelled", "failed"] as MissionStatus[]).map((item) => (
+            {(["planned", "in_progress", "completed", "cancelled", "failed"] as MissionStatus[]).map((item) => (
               <option key={item} value={item}>{label(item)}</option>
             ))}
           </select>
@@ -118,10 +110,7 @@ export function MissionsPage() {
                     actions={[
                       { label: "View mission", icon: Eye, onSelect: () => setSelected(mission) },
                       ...canEditMissions && !(["completed", "cancelled", "failed"] as MissionStatus[]).includes(mission.status)
-                        ? [{ label: "Change status", icon: RefreshCw, onSelect: () => setAction({ mission, status: "postponed" as MissionStatus }) }]
-                        : [],
-                      ...canEditMissions
-                        ? [{ label: "Delete mission", icon: Trash2, tone: "danger" as const, onSelect: () => setToDelete(mission) }]
+                        ? [{ label: "Change lifecycle state", icon: RefreshCw, onSelect: () => setAction({ mission, status: mission.status === "planned" ? "in_progress" : "completed" }) }]
                         : [],
                     ]}
                     label={`Actions for ${mission.code}`}
@@ -181,10 +170,10 @@ export function MissionsPage() {
             <label className="field field--wide">
               <span>New status</span>
               <select aria-label="New mission status" value={action.status} onChange={(event) => setAction({ ...action, status: event.target.value as MissionStatus })}>
-                {(["in_progress", "postponed", "rescheduled", "completed", "cancelled", "failed"] as MissionStatus[]).map((item) => <option key={item} value={item}>{label(item)}</option>)}
+                {(["in_progress", "rescheduled", "completed"] as MissionStatus[]).map((item) => <option key={item} value={item}>{label(item)}</option>)}
               </select>
             </label>
-            {(["postponed", "rescheduled"] as MissionStatus[]).includes(action.status) && (
+            {action.status === "rescheduled" && (
               <label className="field field--wide">
                 <span>New planned date</span>
                 <input aria-label="New planned date" required type="date" value={newDate} onChange={(event) => setNewDate(event.target.value)} />
@@ -196,16 +185,8 @@ export function MissionsPage() {
             </label>
             <div className="modal-actions field--wide">
               <Button variant="ghost" onClick={() => setAction(null)}>Cancel</Button>
-              <Button disabled={!reason.trim() || ((action.status === "postponed" || action.status === "rescheduled") && !newDate)} onClick={execute}>Save Status Change</Button>
+              <Button disabled={!reason.trim() || (action.status === "rescheduled" && !newDate)} onClick={execute}>Save Status Change</Button>
             </div>
-          </div>
-        )}
-      </Modal>
-      <Modal title="Delete mission" description="This permanently removes the mission and its history. This cannot be undone." open={Boolean(toDelete)} onClose={() => setToDelete(null)}>
-        {toDelete && (
-          <div className="modal-actions">
-            <Button variant="ghost" onClick={() => setToDelete(null)}>Cancel</Button>
-            <Button variant="danger" icon={<Trash2 size={16} />} onClick={confirmDelete}>Delete {toDelete.code}</Button>
           </div>
         )}
       </Modal>

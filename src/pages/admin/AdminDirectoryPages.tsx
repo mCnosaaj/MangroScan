@@ -6,16 +6,6 @@ const statusOptions = (...statuses: string[]) => statuses.map((status) => ({
   value: status,
 }));
 
-const missionFields: AdminField[] = [
-  { name: "site_id", label: "Survey site", type: "select", required: true, lookup: { table: "survey_sites", value: "site_id", label: "name" } },
-  { name: "mission_code", label: "Mission code", required: true, placeholder: "MISSION-2026-001" },
-  { name: "title", label: "Mission title", required: true },
-  { name: "objective", label: "Objective", type: "textarea", wide: true },
-  { name: "planned_start", label: "Planned start", type: "datetime-local", required: true },
-  { name: "planned_end", label: "Planned end", type: "datetime-local", required: true },
-  { name: "coverage_target_ha", label: "Coverage target (ha)", type: "number" },
-  { name: "status", label: "Status", type: "select", required: true, defaultValue: "planned", options: statusOptions("draft", "planned", "ready_for_flight", "in_progress", "cancelled") },
-];
 
 const aiModelFields: AdminField[] = [
   { name: "name", label: "Model name", required: true, placeholder: "Mangrove Species Classifier" },
@@ -31,18 +21,6 @@ const aiVersionFields: AdminField[] = [
   { name: "status", label: "Status", type: "select", required: true, defaultValue: "draft", options: statusOptions("draft", "training", "validated", "deployed", "retired") },
 ];
 
-export function MissionDirectoryPage() {
-  return <AdminRegistry
-    title="Mission Management"
-    description="Create and manage survey missions, planning windows, coverage targets, and lifecycle state."
-    table="survey_missions"
-    columns={["mission_id", "mission_code", "title", "site_id", "planned_start", "planned_end", "coverage_target_ha", "status"]}
-    entity="mission"
-    fields={missionFields}
-    searchColumns={["mission_code", "title", "objective", "status"]}
-    createLabel="Create mission"
-  />;
-}
 
 export function AIModelsDirectoryPage() {
   return <AdminRegistry

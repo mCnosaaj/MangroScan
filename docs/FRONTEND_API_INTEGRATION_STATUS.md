@@ -18,10 +18,10 @@ work is committed.
 | `SITE-05`, `PLOT-03`, `PERMIT-01..02` | UNDER CONSTRUCTION | Under Construction | Site archive, plot update, permits | No requests or fallback writes are sent; permit routes display explicit unavailable UI. |
 | `DRONE-01..03`, `SENSOR-01` | AVAILABLE | Integrated | Hardware registry | Drone list/register/detail and sensor attachment use Laravel. |
 | `DRONE-04`, `SENSOR-02`, `CAL-01`, `BAT-01..02` | UNDER CONSTRUCTION | Under Construction | Hardware mutations and batteries | Update, calibration, and battery controls are unavailable with no API or mock fallback. |
-| `MSN-01..04`, `TEAM-01`, `MSN-06..08` | AVAILABLE | Pending | Mission planning and lifecycle | Use explicit lifecycle actions. |
-| `MSN-05` | UNDER CONSTRUCTION | Pending | Mission archive | No delete request or Supabase fallback. |
-| `FLT-01..07`, `CHK-01`, `WPT-01` | AVAILABLE | Pending | Flights, checklists, waypoints | Use workflow states returned by Laravel. |
-| `ENV-01`, `BAT-03` | UNDER CONSTRUCTION | Pending | Environment and battery-use logging | Must become unavailable UI. |
+| `MSN-01..04`, `TEAM-01`, `MSN-06..08` | AVAILABLE | Integrated | Mission planning and lifecycle | Mission lists, detail, creation, planning updates, atomic team assignment, approval, start, and completion use explicit Laravel actions. |
+| `MSN-05` | UNDER CONSTRUCTION | Under Construction | Mission archive | Delete controls are removed; no request or Supabase fallback is sent. |
+| `FLT-01..07`, `CHK-01`, `WPT-01` | AVAILABLE | Integrated | Flights, checklists, waypoints | Flight planning, detail, updates, readiness checks, lifecycle actions, and SRID 4326 routes use Laravel workflow states. |
+| `ENV-01`, `BAT-03` | UNDER CONSTRUCTION | Under Construction | Environment and battery-use logging | Environment and battery-use controls are explicitly unavailable with no fallback write. |
 | `SYNC-01..05` | Mixed | Not Applicable to Web | Mobile offline synchronization | Evaluated and intentionally excluded from React web integration. |
 | `MEDIA-01..04`, `MEDIA-06`, `SDS-01..02` | AVAILABLE | Pending | Media metadata, upload, QC, sensor datasets | Upload bytes only to the issued temporary storage URL. |
 | `MEDIA-05`, `MEDIA-07` | Mixed unavailable | Pending | Private download and media deletion | No signed-URL or Supabase fallback. |

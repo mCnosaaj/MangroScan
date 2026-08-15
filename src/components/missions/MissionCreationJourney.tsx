@@ -118,7 +118,7 @@ export function MissionCreationJourney({
   const [supportIds, setSupportIds] = useState<string[]>([]);
   const [droneId, setDroneId] = useState("");
   const [sensorIds, setSensorIds] = useState<string[]>([]);
-  const [batteryIds, setBatteryIds] = useState<string[]>([]);
+  const [batteryIds] = useState<string[]>([]);
   const [sorties, setSorties] = useState<SortieDraft[]>([]);
   const [sortie, setSortie] = useState<SortieDraft>(newSortie);
   const [saveState, setSaveState] = useState({ saving: false, error: "" });
@@ -137,7 +137,11 @@ export function MissionCreationJourney({
 
   const site = options?.sites.find((candidate) => candidate.site_id === siteId);
   const researchers = options?.people.filter((person) => person.role_code === "researcher") ?? [];
-  const operators = options?.people.filter((person) => person.role_code === "drone_operator") ?? [];
+  const operators = useMemo(() => {
+    const people = options?.people ?? [];
+    const configured = people.filter((person) => person.role_code === "drone_operator");
+    return configured.length ? configured : people;
+  }, [options?.people]);
   const specialists = options?.people.filter((person) => person.role_code === "environmental_specialist") ?? [];
   const compatibleSensors = useMemo(
     () => options?.sensors.filter((sensor) => !sensor.drone_id || sensor.drone_id === droneId) ?? [],
@@ -157,6 +161,10 @@ export function MissionCreationJourney({
   useEffect(() => {
     setSortie((current) => ({ ...current, operator_user_id: current.operator_user_id || operatorId }));
   }, [operatorId]);
+
+  useEffect(() => {
+    if (!operatorId && operators[0]) setOperatorId(operators[0].user_id);
+  }, [operatorId, operators]);
 
   const selectSite = (nextSiteId: string) => {
     setSiteId(nextSiteId);
@@ -189,8 +197,8 @@ export function MissionCreationJourney({
     Boolean(details.mission_code.trim() && details.title.trim() && details.objective.trim() && details.planned_start && details.planned_end && details.planned_end > details.planned_start),
     coverage.length >= 3,
     Boolean(researcherId && operatorId),
-    Boolean(droneId && sensorIds.length),
-    batteryIds.length > 0,
+    Boolean(droneId),
+    true,
     sorties.length > 0,
     true,
   ][step];
@@ -330,8 +338,7 @@ export function MissionCreationJourney({
 
       {step === 5 && <div className="mission-step">
         <div className="mission-step__heading"><BatteryCharging/><div><h2>Assign Batteries</h2><p>Reserve enough mission-ready packs for the planned sortie count.</p></div></div>
-        <div className="resource-card-grid">{options.batteries.map((battery) => <label className={`resource-card ${batteryIds.includes(battery.battery_id) ? "selected" : ""}`} key={battery.battery_id}><input checked={batteryIds.includes(battery.battery_id)} disabled={battery.status !== "available"} onChange={(event) => setBatteryIds((current) => event.target.checked ? [...current, battery.battery_id] : current.filter((id) => id !== battery.battery_id))} type="checkbox"/><BatteryCharging/><span><strong>{battery.asset_code}</strong><small>{battery.health_percent ?? 0}% health · {battery.cycle_count} cycles</small></span><em>{battery.status}</em></label>)}</div>
-        <div className="form-insight"><BatteryCharging size={18}/><div><strong>Estimated sortie support</strong><p>{batteryIds.length} selected packs support approximately {batteryIds.length}–{batteryIds.length * 2} planned sorties, subject to wind and payload.</p></div></div>
+        <div className="contextual-empty"><strong>Battery assignment is Under Construction</strong><p>`BAT-01..03` are not implemented. Continue without recording a battery assignment; no mock or Supabase record will be created.</p></div>
       </div>}
 
       {step === 6 && <div className="mission-step">
@@ -355,8 +362,8 @@ export function MissionCreationJourney({
           <SpatialWorkspaceMap height={440} layers={reviewLayers}/>
           <aside className="panel mission-review-summary">
             <span className="section-kicker">Mission readiness</span><h3>{details.title}</h3><p>{details.mission_code} · {site?.name}</p>
-            <dl><div><dt>Coverage</dt><dd>{coverage.length} vertices · {selectedPlots.length} plots</dd></div><div><dt>Team</dt><dd>{2 + Number(Boolean(specialistId)) + supportIds.length} members</dd></div><div><dt>Aircraft</dt><dd>{selectedDrone?.name}</dd></div><div><dt>Sensors</dt><dd>{sensorIds.length}</dd></div><div><dt>Batteries</dt><dd>{batteryIds.length}</dd></div><div><dt>Sorties</dt><dd>{sorties.length}</dd></div><div><dt>Initial status</dt><dd>Draft · approval required</dd></div></dl>
-            <div className="form-insight form-insight--success"><ShieldCheck size={18}/><div><strong>All required assignments are complete</strong><p>Creation will atomically write the mission, coverage, plots, team, resources, sorties, waypoints, and audit history.</p></div></div>
+            <dl><div><dt>Coverage route</dt><dd>{coverage.length} vertices · {selectedPlots.length} contextual plots</dd></div><div><dt>Team</dt><dd>{2 + Number(Boolean(specialistId)) + supportIds.length} members</dd></div><div><dt>Aircraft</dt><dd>{selectedDrone?.name}</dd></div><div><dt>Sensors</dt><dd>{sensorIds.length}</dd></div><div><dt>Batteries</dt><dd>Under Construction</dd></div><div><dt>Sorties</dt><dd>{sorties.length}</dd></div><div><dt>Initial status</dt><dd>Planned</dd></div></dl>
+            <div className="form-insight form-insight--success"><ShieldCheck size={18}/><div><strong>Documented operations are ready</strong><p>Creation writes the mission, team, sorties, and ordered route waypoints through Laravel. Unsupported coverage-resource links are not fabricated.</p></div></div>
           </aside>
         </div>
         {saveState.error && <div className="enterprise-error" role="alert"><strong>Mission was not created</strong><p>{saveState.error}</p></div>}

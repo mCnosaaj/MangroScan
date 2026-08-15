@@ -27,7 +27,6 @@ const Analysis = lazy(() => import("../pages/domain/AIAnalysisPage").then((m) =>
 const MissionWorkspace = lazy(() => import("../pages/workflow/MissionWorkspacePage").then((m) => ({ default: m.MissionWorkspacePage })));
 const FlightWorkspace = lazy(() => import("../pages/workflow/FlightWorkspacePage").then((m) => ({ default: m.FlightWorkspacePage })));
 const TreeResultDetail = lazy(() => import("../pages/workflow/TreeResultDetailPage").then((m) => ({ default: m.TreeResultDetailPage })));
-const MissionDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.MissionDirectoryPage})));
 const TrainingDatasets = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.TrainingDatasetsPage})));
 const TrainingDatasetItems = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.TrainingDatasetItemsPage})));
 const Hardware = lazy(() => import("../pages/domain/HardwarePage").then((m) => ({default:m.HardwarePage})));
@@ -38,7 +37,7 @@ const UsersDirectory = lazy(() => import("../pages/domain/UsersRolesPage").then(
 const ProcessingJobs = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.ProcessingJobsPage})));
 const AIManagement = lazy(() => import("../pages/admin/AIServiceManagementPage").then((m) => ({default:m.AIServiceManagementPage})));
 const MissionIndex = lazy(() => import("../pages/workflow/MissionIndexPage").then((m) => ({default:m.MissionIndexPage})));
-const ValidationDashboard = lazy(() => import("../pages/workflow/ValidationDashboardPage").then((m) => ({default:m.ValidationDashboardPage})));
+const MissionApprovals = lazy(() => import("../pages/workflow/MissionApprovalsPage").then((m) => ({default:m.MissionApprovalsPage})));
 const SurveySiteWorkspace = lazy(() => import("../pages/workflow/SurveySiteWorkspacePage").then((m) => ({default:m.SurveySiteWorkspacePage})));
 const MissionResultsMap = lazy(() => import("../pages/workflow/MissionResultsMapPage").then((m) => ({default:m.MissionResultsMapPage})));
 const RoleDashboard = lazy(() => import("../pages/workflow/RoleDashboardPage").then((m) => ({default:m.RoleDashboardPage})));
@@ -142,7 +141,7 @@ export function AppRoutes() {
           <Route path="/admin/survey-sites/plots" element={<SiteGeometryManagement kind="plot"/>}/>
         </Route>
         <Route element={<PermissionRoute required={["missions.read"]}/>}>
-          <Route path="/admin/missions" element={<MissionDirectory/>}/>
+          <Route path="/admin/missions" element={<MissionIndex/>}/>
         </Route>
 
         <Route element={<PermissionRoute required={["results.read"]}/>}>
@@ -206,7 +205,7 @@ export function AppRoutes() {
           <Route path="/operator/recapture" element={<Flights/>}/>
         </Route>
         <Route element={<PermissionRoute required={["validation.read"]}/>}>
-          <Route path="/environment/validation-dashboard" element={<ValidationDashboard/>}/>
+          <Route path="/environment/validation-dashboard" element={<MissionApprovals/>}/>
         </Route>
         <Route element={<PermissionRoute required={["flights.create"]}/>}>
           <Route path="/operator/flights" element={<Flights/>}/>
