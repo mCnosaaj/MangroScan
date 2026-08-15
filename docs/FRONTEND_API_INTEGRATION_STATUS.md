@@ -25,10 +25,10 @@ work is committed.
 | `SYNC-01..05` | Mixed | Not Applicable to Web | Mobile offline synchronization | Evaluated and intentionally excluded from React web integration. |
 | `MEDIA-01..04`, `MEDIA-06`, `SDS-01..02` | AVAILABLE | Integrated | Media metadata, upload, QC, sensor datasets | Initiation and finalization use idempotency keys; bytes go only to the issued private storage URL. Sensor payloads preserve `EPSG:4326`. |
 | `MEDIA-05`, `MEDIA-07` | Mixed unavailable | Under Construction | Private download and media deletion | Detail is metadata-only; no signed-URL, delete control, storage path exposure, or Supabase fallback. |
-| `AISVC-01..04`, `MODEL-01..02` | AVAILABLE | Pending | AI administration and model registry | Browser communicates only with Laravel. |
-| `AISVC-05`, `MODEL-03` | UNDER CONSTRUCTION | Pending | Credential rotation and deployment | Must become unavailable UI. |
-| `JOB-01..04` | AVAILABLE | Pending | Processing jobs | Queue responses are asynchronous `202` results. |
-| `JOB-05` | UNDER CONSTRUCTION | Pending | Job cancellation | Must become unavailable UI. |
+| `AISVC-01..04`, `MODEL-01..02` | AVAILABLE | Integrated | AI administration and model registry | Registration, health testing, synchronization, model lists, and version detail communicate only with Laravel; secrets are never returned. |
+| `AISVC-05`, `MODEL-03` | UNDER CONSTRUCTION | Under Construction | Credential rotation and deployment | Rotation and deployment controls are unavailable and send no requests. |
+| `JOB-01..04` | AVAILABLE | Integrated | Processing jobs | Queue and retry use idempotency keys; `202` jobs are polled through detail instead of treated as immediate AI results. |
+| `JOB-05` | UNDER CONSTRUCTION | Under Construction | Job cancellation | Cancellation controls are unavailable and send no request. |
 | `TREE-01..03`, `COUNT-01`, `RESULT-01..03`, `LAYER-01` | AVAILABLE | Pending | Result analysis, maps, provenance | `TREE-03` is a top-level GeoJSON FeatureCollection. |
 | `LAYER-02` | BLOCKED / UNDER CONSTRUCTION | Pending | Layer build | Must become unavailable UI. |
 | `CONF-01..02`, `VAL-01..05`, `GT-01`, `MATCH-01`, `ACC-01` | BLOCKED / UNDER CONSTRUCTION | Pending | Confidence and validation | Whole workflows require Under construction states. |

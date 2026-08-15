@@ -34,7 +34,7 @@ const PermissionsDirectory = lazy(() => import("../pages/admin/AccessAdministrat
 const RolesDirectory = lazy(() => import("../pages/admin/AccessAdministrationPages").then((m) => ({default:m.RolesDirectoryPage})));
 const OrganizationsDirectory = lazy(() => import("../pages/admin/AccessAdministrationPages").then((m) => ({default:m.OrganizationsDirectoryPage})));
 const UsersDirectory = lazy(() => import("../pages/domain/UsersRolesPage").then((m) => ({default:m.UsersRolesPage})));
-const ProcessingJobs = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.ProcessingJobsPage})));
+const ProcessingJobs = lazy(() => import("../pages/admin/ProcessingJobsPage").then((m) => ({default:m.ProcessingJobsPage})));
 const AIManagement = lazy(() => import("../pages/admin/AIServiceManagementPage").then((m) => ({default:m.AIServiceManagementPage})));
 const MissionIndex = lazy(() => import("../pages/workflow/MissionIndexPage").then((m) => ({default:m.MissionIndexPage})));
 const MissionApprovals = lazy(() => import("../pages/workflow/MissionApprovalsPage").then((m) => ({default:m.MissionApprovalsPage})));
