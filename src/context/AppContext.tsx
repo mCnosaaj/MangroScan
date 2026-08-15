@@ -58,7 +58,7 @@ type NewGroundTruthRecord = Omit<GroundTruthRecord, "id" | "createdBy">;
 interface AppContextValue {
   dataLoading: boolean;
   missions: Mission[]; drones: Drone[]; droneTelemetry: DroneTelemetry[]; notifications: Notification[]; settings: DashboardSettings;
-  notificationsLoading: boolean; notificationsError: string;
+  notificationsLoading: boolean; notificationsError: string; notificationsUnreadCount: number;
   processingJobs: ProcessingJob[]; treeObservations: TreeObservation[];
   surveySites: SurveySite[]; sensors: Sensor[]; batteryPacks: BatteryPack[];
   flightSessions: FlightSession[]; checklists: Checklist[];
@@ -100,7 +100,7 @@ interface AppContextValue {
   recordAnnotationExport: (input: { projectId: string; format: AnnotationExportFormat; itemCount: number; objectCount: number; manifest: Record<string, unknown> }) => Promise<AnnotationExportRecord | null>;
 
   updateSettings: (settings: DashboardSettings) => void;
-  markNotificationRead: (id: string) => void; markNotificationsRead: () => void;
+  markNotificationRead: (id: string) => void;
   refreshNotifications: () => Promise<void>; showToast: (message: string, type?: ToastMessage["type"]) => void;
   closeToast: () => void; openMissionModal: () => void; closeMissionModal: () => void;
 }
@@ -111,6 +111,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [missions, setMissions] = useState<Mission[]>([]);
   const [settings, setSettings] = useState<DashboardSettings>(defaultSettings);
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [notificationsUnreadCount, setNotificationsUnreadCount] = useState(0);
   const [notificationsLoading, setNotificationsLoading] = useState(false);
   const [notificationsError, setNotificationsError] = useState("");
   const [processingJobs, setProcessingJobs] = useState<ProcessingJob[]>([]);
@@ -195,13 +196,19 @@ export function AppProvider({ children }: PropsWithChildren) {
   const refreshNotifications = useCallback(async () => {
     if (!user) {
       setNotifications([]);
+      setNotificationsUnreadCount(0);
       setNotificationsError("");
       setNotificationsLoading(false);
       return;
     }
     setNotificationsLoading(true);
     try {
-      setNotifications(await notificationService.list());
+      const [items, unreadCount] = await Promise.all([
+        notificationService.list(),
+        notificationService.unreadCount(),
+      ]);
+      setNotifications(items);
+      setNotificationsUnreadCount(unreadCount);
       setNotificationsError("");
     } catch (failure) {
       setNotificationsError(failure instanceof Error ? failure.message : "Could not load notifications.");
@@ -213,12 +220,12 @@ export function AppProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (!user) {
       setNotifications([]);
+      setNotificationsUnreadCount(0);
       setNotificationsError("");
       return undefined;
     }
     void refreshNotifications();
-    const unsubscribe = notificationService.subscribe(user.id, () => void refreshNotifications());
-    return unsubscribe;
+    return undefined;
   }, [refreshNotifications, user]);
 
   useEffect(() => {
@@ -565,31 +572,25 @@ export function AppProvider({ children }: PropsWithChildren) {
     },
     markNotificationRead: (id) => {
       const previous = notifications;
+      const previousUnreadCount = notificationsUnreadCount;
       setNotifications((current) => current.map((notification) =>
         notification.id === id ? { ...notification, read: true } : notification
       ));
+      setNotificationsUnreadCount((current) => Math.max(0, current - 1));
       void notificationService.markRead(id)
         .then(() => flash("Notification marked as read."))
         .catch(() => {
           setNotifications(previous);
+          setNotificationsUnreadCount(previousUnreadCount);
           flash("Could not mark the notification as read.", "error");
         });
     },
-    markNotificationsRead: () => {
-      const previous = notifications;
-      setNotifications((current) => current.map((n) => ({ ...n, read: true })));
-      void notificationService.markAllRead()
-        .then(() => flash("All notifications marked as read."))
-        .catch(() => {
-          setNotifications(previous);
-          flash("Could not mark notifications as read.", "error");
-        });
-    },
+    notificationsUnreadCount,
     refreshNotifications,
     showToast: flash, closeToast: () => setToast(null), openMissionModal: () => setMissionModalOpen(true), closeMissionModal: () => setMissionModalOpen(false),
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [
-    dataLoading, drones, droneTelemetry, isMissionModalOpen, missions, notifications, notificationsError, notificationsLoading, processingJobs, profile, refreshNotifications, settings, toast, treeObservations, user,
+    dataLoading, drones, droneTelemetry, isMissionModalOpen, missions, notifications, notificationsError, notificationsLoading, notificationsUnreadCount, processingJobs, profile, refreshNotifications, settings, toast, treeObservations, user,
     surveySites, sensors, batteryPacks, flightSessions, checklists, validationSessions, reports, exportedFiles, speciesReferences, growthModels, capturedAssets,
     annotationProjects, annotationItems, annotationObjects, annotationReviews, groundTruthRecords, annotationExports,
   ]);

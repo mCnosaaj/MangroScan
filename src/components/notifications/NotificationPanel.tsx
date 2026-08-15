@@ -2,7 +2,6 @@ import {
   AlertCircle,
   Bell,
   Check,
-  CheckCheck,
   ChevronRight,
   CircleCheck,
   ClipboardCheck,
@@ -61,7 +60,6 @@ export function NotificationPanel({
   loading,
   notifications,
   onClose,
-  onMarkAllRead,
   onMarkRead,
   onRetry,
 }: {
@@ -69,7 +67,6 @@ export function NotificationPanel({
   loading: boolean;
   notifications: Notification[];
   onClose: () => void;
-  onMarkAllRead: () => void;
   onMarkRead: (id: string) => void;
   onRetry: () => void;
 }) {
@@ -86,18 +83,9 @@ export function NotificationPanel({
       <header className="notification-panel__header">
         <div>
           <strong>Notifications</strong>
-          <small>{unreadCount ? `${unreadCount} unread update${unreadCount === 1 ? "" : "s"}` : "You are all caught up"}</small>
+          <small>{unreadCount ? `${unreadCount} unread update${unreadCount === 1 ? "" : "s"}` : "You are all caught up"} · Mark all read: Under Construction</small>
         </div>
         <div className="notification-panel__header-actions">
-          <Button
-            aria-label="Mark all notifications read"
-            disabled={!unreadCount || loading}
-            icon={<CheckCheck size={17} />}
-            onClick={onMarkAllRead}
-            size="icon"
-            title="Mark all as read"
-            variant="ghost"
-          />
           <Button
             aria-label="Close notifications"
             icon={<X size={18} />}

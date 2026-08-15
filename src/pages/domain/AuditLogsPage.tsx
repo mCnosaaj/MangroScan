@@ -7,9 +7,13 @@ export function AuditLogsPage() {
   const [query, setQuery] = useState("");
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    auditService.list().then(setLogs).catch(() => undefined).finally(() => setLoading(false));
+    auditService.list()
+      .then((items) => { setLogs(items); setError(""); })
+      .catch((failure) => setError(failure instanceof Error ? failure.message : "Could not load the audit trail."))
+      .finally(() => setLoading(false));
   }, []);
 
   const rows = logs.filter((log) =>
@@ -20,10 +24,11 @@ export function AuditLogsPage() {
   return (
     <div className="page">
       <PageHeader
-        description="Trace mission, upload, AI, validation, reporting, account, and settings activity."
-        eyebrow="audit_logs - immutable activity trail"
+        description="Search the immutable audit trail returned by the MangroScan API. Audit event detail is Under Construction (AUD-02)."
+        eyebrow="AUD-01 · Laravel API"
         title="Audit Logs & System Activity"
       />
+      {error ? <section className="panel"><div className="empty-state">{error}</div></section> : null}
       <Toolbar query={query} setQuery={(value) => { setQuery(value); pagination.resetPage(); }} placeholder="Search user, action, record, or entity" />
       <section className="panel table-panel">
         <div className="table-scroll">
