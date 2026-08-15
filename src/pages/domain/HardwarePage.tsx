@@ -1,9 +1,30 @@
-import { Plus, useState, Button, PageHeader, StatusBadge, DroneFormModal, SensorFormModal, useApp, useAuth, canManageFlightsUploads, label } from "./shared";
+import { Plus, useState, Button, PageHeader, StatusBadge, DroneFormModal, SensorFormModal, useApp, useAuth, label } from "./shared";
 
 export function HardwarePage() {
-  const { drones, sensors, batteryPacks, toggleDroneMaintenance } = useApp();
-  const { profile } = useAuth(); const canEditHardware = canManageFlightsUploads(profile?.role);
+  const { drones, sensors } = useApp();
+  const { profile } = useAuth();
+  const canAddDrone = profile?.permissions.includes("drones.manage") ?? false;
+  const canAddSensor = profile?.permissions.includes("sensors.manage") ?? false;
   const [addingDrone, setAddingDrone] = useState(false);
   const [addingSensor, setAddingSensor] = useState(false);
-  return <div className="page"><PageHeader eyebrow="drones · drone_sensors · calibrations · battery_usage_logs" title="Drones, Sensors & Batteries" description="Track mission availability, serials, sensor calibration, battery cycles, and equipment status." actions={canEditHardware ? <><Button variant="outline" icon={<Plus size={17} />} onClick={() => setAddingSensor(true)}>Add Sensor</Button><Button icon={<Plus size={17} />} onClick={() => setAddingDrone(true)}>Add Drone</Button></> : undefined} /><section className="hardware-grid">{drones.map((d) => <article className="panel hardware-card" key={d.id}><div><span className="drone-icon">✦</span><StatusBadge status={d.status} /></div><h3>{d.name}</h3><p>{d.model} · {d.serialNumber}</p><dl><div><dt>Battery</dt><dd>{d.battery}%</dd></div><div><dt>Cycles</dt><dd>{d.cycleCount}</dd></div><div><dt>Calibration</dt><dd>{label(d.calibrationStatus)}</dd></div><div><dt>Flight hours</dt><dd>{d.flightHours}</dd></div></dl><small>{d.sensors.join(" · ")}</small>{canEditHardware && <Button variant={d.status === "maintenance" ? "primary" : "outline"} onClick={() => toggleDroneMaintenance(d.id)}>{d.status === "maintenance" ? "Return to Available" : "Start Maintenance"}</Button>}</article>)}</section><section className="module-split"><div className="panel table-panel"><div className="panel__header"><div><span className="eyebrow">drone_sensors</span><h3>Sensor calibration records</h3></div>{canEditHardware && <Button size="sm" variant="outline" onClick={()=>setAddingSensor(true)}>Add Sensor</Button>}</div><div className="table-scroll"><table><thead><tr><th>Sensor</th><th>Type / model</th><th>Serial</th><th>Status</th><th>Calibration</th></tr></thead><tbody>{sensors.map((s) => <tr key={s.id}><td>{s.name}</td><td>{s.type}<small className="table-subtext">{s.model}</small></td><td>{s.serialNumber}</td><td><StatusBadge status={s.status} /></td><td><StatusBadge status={s.calibrationStatus} /><small className="table-subtext">{s.lastCalibrated}</small></td></tr>)}</tbody></table></div></div><div className="panel table-panel"><div className="panel__header"><div><span className="eyebrow">battery_packs</span><h3>Battery usage and health</h3></div></div><div className="table-scroll"><table><thead><tr><th>Battery</th><th>Charge</th><th>Cycles</th><th>Health</th><th>Status</th></tr></thead><tbody>{batteryPacks.map((b) => <tr key={b.id}><td>{b.id}<small className="table-subtext">{b.serialNumber}</small></td><td>{b.percentage}%</td><td>{b.cycleCount}</td><td>{b.health}%</td><td><StatusBadge status={b.status} /></td></tr>)}</tbody></table></div></div></section><DroneFormModal open={addingDrone} onClose={()=>setAddingDrone(false)}/><SensorFormModal open={addingSensor} onClose={()=>setAddingSensor(false)}/></div>;
+  return <div className="page">
+    <PageHeader
+      eyebrow="drones · drone sensors"
+      title="Drones & Sensors"
+      description="Review registered aircraft and attached sensors from the Laravel API. Hardware updates, calibrations, and batteries remain unavailable."
+      actions={<>{canAddSensor ? <Button variant="outline" icon={<Plus size={17}/>} onClick={() => setAddingSensor(true)}>Attach sensor</Button> : null}{canAddDrone ? <Button icon={<Plus size={17}/>} onClick={() => setAddingDrone(true)}>Register drone</Button> : null}</>}
+    />
+    <section className="hardware-grid">{drones.map((drone) => <article className="panel hardware-card" key={drone.id}>
+      <div><span className="drone-icon">✦</span><StatusBadge status={drone.status}/></div>
+      <h3>{drone.name}</h3><p>{drone.model || "Model not recorded"} · {drone.serialNumber || "No serial"}</p>
+      <dl><div><dt>Availability</dt><dd>{drone.availability}</dd></div><div><dt>Attached sensors</dt><dd>{drone.sensors.length}</dd></div></dl>
+      <small>{drone.sensors.join(" · ") || "No sensors attached"}</small>
+    </article>)}</section>
+    <section className="panel table-panel"><div className="panel__header"><div><span className="eyebrow">drone sensors</span><h3>Attached sensors</h3></div>{canAddSensor ? <Button size="sm" variant="outline" onClick={()=>setAddingSensor(true)}>Attach sensor</Button> : null}</div>
+      <div className="table-scroll"><table><thead><tr><th>Sensor</th><th>Type / model</th><th>Serial</th><th>Status</th><th>Calibration requirement</th></tr></thead><tbody>{sensors.map((sensor) => <tr key={sensor.id}><td>{sensor.name}</td><td>{sensor.type}<small className="table-subtext">{sensor.model}</small></td><td>{sensor.serialNumber || "—"}</td><td><StatusBadge status={sensor.status}/></td><td>{label(sensor.calibrationStatus)}</td></tr>)}</tbody></table></div>
+    </section>
+    <section className="contextual-empty"><strong>Calibrations and battery inventory are Under Construction</strong><p>`CAL-01` and `BAT-01..02` are not implemented. No Supabase or mock fallback is used.</p></section>
+    <DroneFormModal open={addingDrone} onClose={()=>setAddingDrone(false)}/>
+    <SensorFormModal open={addingSensor} onClose={()=>setAddingSensor(false)}/>
+  </div>;
 }

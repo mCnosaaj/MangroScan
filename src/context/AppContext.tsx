@@ -74,8 +74,8 @@ interface AppContextValue {
   transitionMission: (id: string, status: MissionStatus, reason: string, newDate?: string) => void;
 
   addSite: (site: SurveySite) => void;
-  addDrone: (drone: Drone) => void; toggleDroneMaintenance: (id: string) => void;
-  addSensor: (sensor: Sensor) => void;
+  addDrone: (drone: Drone) => void;
+  addSensor: (sensor: Sensor, droneId: string) => void;
   addFlightSession: (session: FlightSession) => void;
   resolveChecklistIssue: (checklistId: string, notes: string) => void;
   addValidationSession: (session: ValidationSession) => void;
@@ -330,22 +330,8 @@ export function AppProvider({ children }: PropsWithChildren) {
     addDrone: (drone) => {
       dronesService.create(drone, actor).then(() => dronesService.list().then((items) => { setDrones(items); flash(`${drone.name} registered.`); })).catch(() => flash("Could not register drone.", "error"));
     },
-    toggleDroneMaintenance: (id) => {
-      const drone = drones.find((d) => d.id === id);
-      if (!drone) return;
-      const updated: Drone = {
-        ...drone,
-        status: drone.status === "maintenance" ? "available" : "maintenance",
-        availability: drone.status === "maintenance" ? "Mission-ready" : "Unavailable",
-      };
-      setDrones((current) => current.map((d) => (d.id === id ? updated : d)));
-      dronesService.update(updated, actor).then(() => flash("Equipment availability updated.")).catch(() => {
-        setDrones((current) => current.map((d) => (d.id === id ? drone : d)));
-        flash("Could not update drone status.", "error");
-      });
-    },
-    addSensor: (sensor) => {
-      sensorsService.create(sensor, actor).then(() => sensorsService.list().then((items) => { setSensors(items); flash(`${sensor.name} registered.`); })).catch(() => flash("Could not register sensor.", "error"));
+    addSensor: (sensor, droneId) => {
+      sensorsService.create(sensor, actor, droneId).then(() => sensorsService.list().then((items) => { setSensors(items); flash(`${sensor.name} registered.`); })).catch(() => flash("Could not register sensor.", "error"));
     },
     addFlightSession: (session) => {
       flightSessionsService.create(session, actor).then(() => flightSessionsService.list().then((items) => { setFlightSessions(items); flash(`${session.code} created.`); })).catch(() => flash("Could not create flight session.", "error"));

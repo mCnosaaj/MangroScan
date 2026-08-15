@@ -31,37 +31,6 @@ const aiVersionFields: AdminField[] = [
   { name: "status", label: "Status", type: "select", required: true, defaultValue: "draft", options: statusOptions("draft", "training", "validated", "deployed", "retired") },
 ];
 
-const droneFields: AdminField[] = [
-  { name: "asset_code", label: "Asset code", required: true, placeholder: "DRN-001" },
-  { name: "name", label: "Drone name", required: true },
-  { name: "manufacturer", label: "Manufacturer" },
-  { name: "model", label: "Model" },
-  { name: "serial_number", label: "Serial number" },
-  { name: "status", label: "Status", type: "select", required: true, defaultValue: "available", options: statusOptions("available", "assigned", "maintenance", "retired") },
-];
-
-const sensorFields: AdminField[] = [
-  { name: "drone_id", label: "Assigned drone", type: "select", lookup: { table: "drones", value: "drone_id", label: "name" } },
-  { name: "asset_code", label: "Asset code", required: true, placeholder: "SNS-001" },
-  { name: "name", label: "Sensor name", required: true },
-  { name: "sensor_type", label: "Sensor type", required: true, placeholder: "multispectral" },
-  { name: "manufacturer", label: "Manufacturer" },
-  { name: "model", label: "Model" },
-  { name: "serial_number", label: "Serial number" },
-  { name: "status", label: "Status", type: "select", required: true, defaultValue: "active", options: statusOptions("active", "calibration_due", "maintenance", "retired") },
-];
-
-const calibrationFields: AdminField[] = [
-  { name: "sensor_id", label: "Sensor", type: "select", required: true, lookup: { table: "drone_sensors", value: "sensor_id", label: "name" } },
-  { name: "calibrated_at", label: "Calibrated at", type: "datetime-local", required: true },
-  { name: "calibrated_by", label: "Calibrated by", required: true },
-  { name: "method", label: "Method", required: true },
-  { name: "valid_until", label: "Valid until", type: "datetime-local" },
-  { name: "is_valid", label: "Calibration is valid", type: "checkbox", defaultValue: true },
-  { name: "file_path", label: "Evidence file path", wide: true },
-  { name: "notes", label: "Notes", type: "textarea", wide: true },
-];
-
 export function MissionDirectoryPage() {
   return <AdminRegistry
     title="Mission Management"
@@ -88,18 +57,6 @@ export function AIModelsDirectoryPage() {
   />;
 }
 
-export function DronesDirectoryPage() {
-  return <AdminRegistry
-    title="Drone Fleet"
-    description="Create and maintain the organization drone fleet and operational availability."
-    table="drones"
-    columns={["drone_id", "asset_code", "name", "manufacturer", "model", "serial_number", "status"]}
-    entity="drone"
-    fields={droneFields}
-    searchColumns={["asset_code", "name", "manufacturer", "model", "serial_number", "status"]}
-    createLabel="Create drone"
-  />;
-}
 
 export function ModelVersionsPage() {
   return <AdminRegistry title="AI Model Versions" description="Create model versions and manage deployment lifecycle and artifact provenance." table="ai_model_versions" columns={["version_id", "model_id", "version", "status", "artifact_path", "created_at"]} entity="ai_model_version" fields={aiVersionFields} searchColumns={["version", "status", "artifact_path"]} createLabel="Create model version" />;
@@ -109,12 +66,6 @@ export function TrainingDatasetsPage() {
 }
 export function TrainingDatasetItemsPage() {
   return <AdminRegistry title="Training Dataset Items" description="Annotations, review state, and train/validation/test assignment." table="training_dataset_items" columns={["training_dataset_item_id", "training_dataset_id", "storage_path", "review_status", "dataset_split", "review_notes"]} searchColumns={["storage_path", "review_status", "dataset_split", "review_notes"]} />;
-}
-export function SensorsDirectoryPage() {
-  return <AdminRegistry title="Sensors" description="Create and manage sensor inventory, drone assignment, and operational state." table="drone_sensors" columns={["sensor_id", "asset_code", "name", "sensor_type", "drone_id", "manufacturer", "model", "status"]} entity="sensor" fields={sensorFields} searchColumns={["asset_code", "name", "sensor_type", "manufacturer", "model", "status"]} createLabel="Create sensor" />;
-}
-export function CalibrationsDirectoryPage() {
-  return <AdminRegistry title="Sensor Calibrations" description="Record calibration method, validity period, evidence file, and notes." table="sensor_calibrations" columns={["calibration_id", "sensor_id", "calibrated_at", "calibrated_by", "method", "valid_until", "is_valid", "file_path", "notes"]} entity="calibration" fields={calibrationFields} searchColumns={["calibrated_by", "method", "file_path", "notes"]} createLabel="Record calibration" />;
 }
 export function UsersDirectoryPage() {
   return <UsersRolesPage />;

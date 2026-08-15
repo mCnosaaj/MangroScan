@@ -30,9 +30,7 @@ const TreeResultDetail = lazy(() => import("../pages/workflow/TreeResultDetailPa
 const MissionDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.MissionDirectoryPage})));
 const TrainingDatasets = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.TrainingDatasetsPage})));
 const TrainingDatasetItems = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.TrainingDatasetItemsPage})));
-const SensorsDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.SensorsDirectoryPage})));
-const CalibrationsDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.CalibrationsDirectoryPage})));
-const DronesDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.DronesDirectoryPage})));
+const Hardware = lazy(() => import("../pages/domain/HardwarePage").then((m) => ({default:m.HardwarePage})));
 const PermissionsDirectory = lazy(() => import("../pages/admin/AccessAdministrationPages").then((m) => ({default:m.PermissionsDirectoryPage})));
 const RolesDirectory = lazy(() => import("../pages/admin/AccessAdministrationPages").then((m) => ({default:m.RolesDirectoryPage})));
 const OrganizationsDirectory = lazy(() => import("../pages/admin/AccessAdministrationPages").then((m) => ({default:m.OrganizationsDirectoryPage})));
@@ -93,16 +91,16 @@ export function AppRoutes() {
 
         <Route element={<PermissionRoute required={["drones.read"]}/>}>
           <Route path="/admin/hardware" element={<Navigate replace to="/admin/hardware/drones"/>}/>
-          <Route path="/admin/hardware/drones" element={<DronesDirectory/>}/>
-          <Route path="/admin/hardware/drones/:droneId" element={<DronesDirectory/>}/>
+          <Route path="/admin/hardware/drones" element={<Hardware/>}/>
+          <Route path="/admin/hardware/drones/:droneId" element={<Hardware/>}/>
         </Route>
         <Route element={<PermissionRoute required={["sensors.manage"]}/>}>
-          <Route path="/admin/hardware/sensors" element={<SensorsDirectory/>}/>
-          <Route path="/admin/hardware/sensors/:sensorId" element={<SensorsDirectory/>}/>
+          <Route path="/admin/hardware/sensors" element={<Hardware/>}/>
+          <Route path="/admin/hardware/sensors/:sensorId" element={<Hardware/>}/>
         </Route>
         <Route element={<PermissionRoute required={["sensor_calibrations.manage"]}/>}>
-          <Route path="/admin/hardware/calibrations" element={<CalibrationsDirectory/>}/>
-          <Route path="/admin/hardware/calibrations/:calibrationId" element={<CalibrationsDirectory/>}/>
+          <Route path="/admin/hardware/calibrations" element={<EndpointUnavailablePage endpointIds="CAL-01" feature="Sensor calibration records"/>}/>
+          <Route path="/admin/hardware/calibrations/:calibrationId" element={<EndpointUnavailablePage endpointIds="CAL-01" feature="Sensor calibration records"/>}/>
         </Route>
         <Route element={<PermissionRoute required={["users.manage"]}/>}>
           <Route path="/admin/users" element={<UsersDirectory/>}/><Route path="/admin/users/:userId" element={<UsersDirectory/>}/>

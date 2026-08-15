@@ -13,11 +13,13 @@ interface SensorFormModalProps {
 const blank = { name: "", type: "RGB camera" as Sensor["type"], model: "", serialNumber: "" };
 
 export function SensorFormModal({ open, onClose }: SensorFormModalProps) {
-  const { addSensor } = useApp();
+  const { addSensor, drones } = useApp();
   const [form, setForm] = useState(blank);
+  const [droneId, setDroneId] = useState("");
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => setForm({ ...form, [key]: value });
   const close = () => {
     setForm(blank);
+    setDroneId("");
     onClose();
   };
 
@@ -33,13 +35,14 @@ export function SensorFormModal({ open, onClose }: SensorFormModalProps) {
       calibrationStatus: "current",
       lastCalibrated: new Date().toISOString().slice(0, 10),
     };
-    addSensor(sensor);
+    addSensor(sensor, droneId);
     close();
   };
 
   return (
     <Modal description="Register a payload or navigation sensor and its calibration requirements." onClose={close} open={open} title="Add Sensor">
       <form className="form-grid" onSubmit={submit}>
+        <label className="field field--wide"><span>Attached drone <b>*</b></span><select required value={droneId} onChange={(event)=>setDroneId(event.target.value)}><option value="">Select drone</option>{drones.map((drone)=><option key={drone.id} value={drone.id}>{drone.name}</option>)}</select></label>
         <label className="field field--wide">
           <span>Sensor name <b>*</b></span>
           <input required value={form.name} onChange={(e) => set("name", e.target.value)} />

@@ -16,8 +16,8 @@ work is committed.
 | `ORG-01..04`, `USR-01..05`, `RBAC-01..04` | AVAILABLE | Integrated | Administration and access control | Organization, managed-user lifecycle, role assignment, and role-permission replacement use Laravel. Unsupported role/permission creation controls were removed. |
 | `SITE-01..04`, `BOUND-01..03`, `PLOT-01..02` | AVAILABLE | Integrated | Survey planning and site workspaces | GeoJSON remains SRID 4326 with `[longitude, latitude]` ordering; list/detail/create/update and spatial editors use Laravel. |
 | `SITE-05`, `PLOT-03`, `PERMIT-01..02` | UNDER CONSTRUCTION | Under Construction | Site archive, plot update, permits | No requests or fallback writes are sent; permit routes display explicit unavailable UI. |
-| `DRONE-01..03`, `SENSOR-01` | AVAILABLE | Pending | Hardware registry | Read/register/detail/attach only. |
-| `DRONE-04`, `SENSOR-02`, `CAL-01`, `BAT-01..02` | UNDER CONSTRUCTION | Pending | Hardware mutations and batteries | Must become unavailable UI with no fallback. |
+| `DRONE-01..03`, `SENSOR-01` | AVAILABLE | Integrated | Hardware registry | Drone list/register/detail and sensor attachment use Laravel. |
+| `DRONE-04`, `SENSOR-02`, `CAL-01`, `BAT-01..02` | UNDER CONSTRUCTION | Under Construction | Hardware mutations and batteries | Update, calibration, and battery controls are unavailable with no API or mock fallback. |
 | `MSN-01..04`, `TEAM-01`, `MSN-06..08` | AVAILABLE | Pending | Mission planning and lifecycle | Use explicit lifecycle actions. |
 | `MSN-05` | UNDER CONSTRUCTION | Pending | Mission archive | No delete request or Supabase fallback. |
 | `FLT-01..07`, `CHK-01`, `WPT-01` | AVAILABLE | Pending | Flights, checklists, waypoints | Use workflow states returned by Laravel. |

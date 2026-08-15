@@ -59,7 +59,6 @@ export function DroneFormModal({ open, onClose }: DroneFormModalProps) {
           <AppSelect id="drone-status" value={form.status} onChange={(e) => set("status", e.target.value as Drone["status"])}>
             <option value="available">Available</option>
             <option value="maintenance">Maintenance</option>
-            <option value="charging">Charging</option>
             <option value="retired">Retired</option>
           </AppSelect>
         </AppFormField>
