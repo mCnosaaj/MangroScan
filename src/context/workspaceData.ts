@@ -110,7 +110,7 @@ export async function loadWorkspaceData(): Promise<{ data: WorkspaceData; errors
     processingJobs,
     treeObservations,
   ] = await Promise.all([
-    load(missionsService.list(), [] as Mission[], "Could not load missions from Supabase."),
+    load(missionsService.list(), [] as Mission[], "Could not load missions."),
     load(surveySitesService.list(), [] as SurveySite[], "Could not load survey sites."),
     load(dronesService.list(), [] as Drone[], "Could not load drones."),
     load(sensorsService.list(), [] as Sensor[], "Could not load sensors."),

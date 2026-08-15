@@ -16,7 +16,7 @@ const blank = {
   barangay: "",
   city: "",
   province: "",
-  environmentType: "Estuarine mangrove",
+  environmentType: "estuarine",
   areaHectares: "",
   monitoringPlots: "",
   accessNotes: "",
@@ -90,19 +90,14 @@ export function SiteFormModal({ open, onClose }: SiteFormModalProps) {
         <label className="field">
           <span>Environment type</span>
           <select value={form.environmentType} onChange={(e) => set("environmentType", e.target.value)}>
-            <option>Estuarine mangrove</option>
-            <option>Fringing mangrove</option>
-            <option>Riverine mangrove</option>
-            <option>Restoration plantation</option>
+            <option value="estuarine">Estuarine mangrove</option>
+            <option value="coastal">Coastal mangrove</option>
+            <option value="riverine">Riverine mangrove</option>
           </select>
         </label>
         <label className="field">
           <span>Area (hectares) <b>*</b></span>
           <input required min="0.1" step="0.1" type="number" value={form.areaHectares} onChange={(e) => set("areaHectares", e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Monitoring plots</span>
-          <input min="0" type="number" value={form.monitoringPlots} onChange={(e) => set("monitoringPlots", e.target.value)} />
         </label>
         <label className="field">
           <span>Latitude</span>
@@ -111,18 +106,6 @@ export function SiteFormModal({ open, onClose }: SiteFormModalProps) {
         <label className="field">
           <span>Longitude</span>
           <input max="180" min="-180" step="any" type="number" value={form.longitude} onChange={(e) => set("longitude", e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Access permission</span>
-          <input value={form.accessPermission} onChange={(e) => set("accessPermission", e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Site status</span>
-          <select value={form.status} onChange={(e) => set("status", e.target.value as SurveySite["status"])}>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
-            <option value="archived">Archived</option>
-          </select>
         </label>
         <label className="field field--wide">
           <span>Access notes</span>

@@ -101,12 +101,6 @@ export function DronesDirectoryPage() {
   />;
 }
 
-export function BoundaryDirectoryPage() {
-  return <AdminRegistry title="Survey Site Boundaries" description="Global directory of site boundaries, geometry sources, types, and validity evidence." table="site_boundaries" columns={["boundary_id", "site_id", "name", "boundary_type", "source", "notes"]} searchColumns={["name", "boundary_type", "source", "notes"]} />;
-}
-export function PlotDirectoryPage() {
-  return <AdminRegistry title="Monitoring Plots" description="Global directory of mission and field-validation plots." table="monitoring_plots" columns={["plot_id", "site_id", "plot_code", "name", "area_square_meters", "description"]} searchColumns={["plot_code", "name", "description"]} />;
-}
 export function ModelVersionsPage() {
   return <AdminRegistry title="AI Model Versions" description="Create model versions and manage deployment lifecycle and artifact provenance." table="ai_model_versions" columns={["version_id", "model_id", "version", "status", "artifact_path", "created_at"]} entity="ai_model_version" fields={aiVersionFields} searchColumns={["version", "status", "artifact_path"]} createLabel="Create model version" />;
 }

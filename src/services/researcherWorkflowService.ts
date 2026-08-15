@@ -1,4 +1,5 @@
 import type { Geometry, Polygon } from "geojson";
+import { surveyPlanningApi } from "../api/surveyPlanning";
 import { supabase } from "./supabaseClient";
 
 export type Coordinate = [longitude: number, latitude: number];
@@ -166,12 +167,58 @@ export function polygonFromCoordinates(coordinates: Coordinate[]): Polygon {
 }
 
 export const researcherWorkflowService = {
-  planningOptions(siteId?: string): Promise<MissionPlanningOptions> {
-    return rpc("get_researcher_mission_planning_options", { p_site_id: siteId ?? null });
+  async planningOptions(siteId?: string): Promise<MissionPlanningOptions> {
+    const sites = await surveyPlanningApi.listSites({ per_page: 100 });
+    const selected = siteId ? sites.filter((site) => site.site_id === siteId) : sites;
+    const planningSites = await Promise.all(selected.map(async (site): Promise<PlanningSite> => {
+      const [boundaries, plots] = await Promise.all([
+        surveyPlanningApi.listBoundaries(site.site_id),
+        surveyPlanningApi.listPlots(site.site_id),
+      ]);
+      return {
+        site_id: site.site_id,
+        site_code: site.site_code,
+        name: site.site_name,
+        area_hectares: site.area_hectares ?? null,
+        location: [site.barangay, site.city_municipality, site.province].filter(Boolean).join(", "),
+        access_notes: site.access_notes ?? "",
+        center: site.center_point ?? { type: "Point", coordinates: [0, 0] },
+        boundaries: boundaries.map((boundary) => ({
+          boundary_id: boundary.boundary_id,
+          name: boundary.boundary_name,
+          boundary_type: boundary.boundary_type === "survey_area"
+            ? "main"
+            : boundary.boundary_type === "restoration_area" ? "restoration" : "exclusion",
+          geometry: boundary.boundary_geom,
+        })),
+        plots: plots.map((plot) => ({
+          plot_id: plot.plot_id,
+          plot_code: plot.plot_code,
+          name: plot.plot_name ?? plot.plot_code,
+          area_square_meters: plot.area_square_meters ?? null,
+          geometry: plot.plot_geom,
+        })),
+        latest_mission: null,
+      };
+    }));
+    return { sites: planningSites, people: [], drones: [], sensors: [], batteries: [] };
   },
 
-  createSite(input: SurveySiteInput): Promise<{ site_id: string; site_code: string; name: string }> {
-    return rpc("create_researcher_survey_site", { p_payload: input });
+  async createSite(input: SurveySiteInput): Promise<{ site_id: string; site_code: string; name: string }> {
+    if (input.status === "archived") throw new Error("New sites cannot be archived.");
+    const site = await surveyPlanningApi.createSite({
+      site_code: input.site_code,
+      site_name: input.name,
+      description: input.description || undefined,
+      province: input.province,
+      city_municipality: input.city_municipality,
+      barangay: input.barangay || undefined,
+      area_hectares: input.area_hectares,
+      environment_type: input.environment_type,
+      access_notes: input.access_notes || undefined,
+      center_point: { type: "Point", coordinates: [input.longitude, input.latitude] },
+    });
+    return { site_id: site.site_id, site_code: site.site_code, name: site.site_name };
   },
 
   createBoundary(input: {
@@ -182,7 +229,14 @@ export const researcherWorkflowService = {
     source?: string;
     notes?: string;
   }): Promise<{ boundary_id: string; site_id: string; area_hectares: number }> {
-    return rpc("create_researcher_site_boundary", { p_payload: input });
+    return surveyPlanningApi.createBoundary(input.site_id, {
+      boundary_name: input.name,
+      boundary_type: input.boundary_type === "main"
+        ? "survey_area"
+        : input.boundary_type === "restoration" ? "restoration_area" : "no_fly_zone",
+      boundary_geom: input.geometry,
+      source: input.source === "imported_geojson" ? "imported_geojson" : "manual",
+    }).then((boundary) => ({ boundary_id: boundary.boundary_id, site_id: boundary.site_id, area_hectares: 0 }));
   },
 
   createPlot(input: {
@@ -192,7 +246,16 @@ export const researcherWorkflowService = {
     geometry: Polygon;
     description?: string;
   }): Promise<{ plot_id: string; site_id: string; area_square_meters: number }> {
-    return rpc("create_researcher_monitoring_plot", { p_payload: input });
+    return surveyPlanningApi.createPlot(input.site_id, {
+      plot_code: input.plot_code,
+      plot_name: input.name || undefined,
+      plot_geom: input.geometry,
+      description: input.description || undefined,
+    }).then((plot) => ({
+      plot_id: plot.plot_id,
+      site_id: plot.site_id,
+      area_square_meters: plot.area_square_meters ?? 0,
+    }));
   },
 
   createMission(input: MissionJourneyInput): Promise<MissionJourneyResult> {

@@ -5,6 +5,7 @@ import { Check, MapPinned, Plus } from "lucide-react";
 import { Button } from "../../components/common/Button";
 import { PageHeader } from "../../components/common/PageHeader";
 import { GeometryEditorMap } from "../../components/maps/GeometryEditorMap";
+import { surveyPlanningApi } from "../../api/surveyPlanning";
 import {
   polygonFromCoordinates,
   researcherWorkflowService,
@@ -69,7 +70,7 @@ export function SurveySiteCreatePage() {
           <label className="field"><span>Province</span><input value={form.province} onChange={(event) => set("province", event.target.value)}/></label>
           <label className="field"><span>City / Municipality <b>*</b></span><input required value={form.city_municipality} onChange={(event) => set("city_municipality", event.target.value)}/></label>
           <label className="field"><span>Barangay</span><input value={form.barangay} onChange={(event) => set("barangay", event.target.value)}/></label>
-          <label className="field"><span>Environment type</span><select value={form.environment_type} onChange={(event) => set("environment_type", event.target.value)}><option value="estuarine">Estuarine</option><option value="coastal">Coastal</option><option value="riverine">Riverine</option><option value="restoration">Restoration plantation</option></select></label>
+          <label className="field"><span>Environment type</span><select value={form.environment_type} onChange={(event) => set("environment_type", event.target.value)}><option value="estuarine">Estuarine</option><option value="coastal">Coastal</option><option value="riverine">Riverine</option></select></label>
           <label className="field"><span>Estimated area (ha)</span><input min=".01" step=".01" type="number" value={form.area_hectares} onChange={(event) => set("area_hectares", event.target.value)}/></label>
           <label className="field field--wide"><span>Site access information</span><textarea aria-label="Site access information" rows={3} value={form.access_notes} onChange={(event) => set("access_notes", event.target.value)}/></label>
         </div>
@@ -95,6 +96,7 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
   const [code, setCode] = useState("");
   const [boundaryType, setBoundaryType] = useState<"main" | "restoration" | "exclusion">("main");
   const [description, setDescription] = useState("");
+  const [editingBoundaryId, setEditingBoundaryId] = useState<string | null>(null);
   const [state, setState] = useState({ loading: true, saving: false, error: "", message: "" });
 
   const load = async (preferredSiteId?: string) => {
@@ -136,14 +138,23 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
     try {
       const geometry = polygonFromCoordinates(coordinates);
       if (kind === "boundary") {
-        await researcherWorkflowService.createBoundary({
-          site_id: siteId,
-          name: name || "Main survey boundary",
-          boundary_type: boundaryType,
-          geometry,
-          notes: description,
-          source: "researcher_map",
-        });
+        if (editingBoundaryId) {
+          await surveyPlanningApi.updateBoundary(editingBoundaryId, {
+            boundary_name: name || "Main survey boundary",
+            boundary_type: boundaryType === "main" ? "survey_area" : boundaryType === "restoration" ? "restoration_area" : "no_fly_zone",
+            boundary_geom: geometry,
+            source: "manual",
+          });
+        } else {
+          await researcherWorkflowService.createBoundary({
+            site_id: siteId,
+            name: name || "Main survey boundary",
+            boundary_type: boundaryType,
+            geometry,
+            notes: description,
+            source: "researcher_map",
+          });
+        }
       } else {
         await researcherWorkflowService.createPlot({
           site_id: siteId,
@@ -157,8 +168,9 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
       setName("");
       setCode("");
       setDescription("");
+      setEditingBoundaryId(null);
       await load(siteId);
-      setState((current) => ({ ...current, saving: false, message: `${kind === "boundary" ? "Boundary" : "Monitoring plot"} saved to Supabase.` }));
+      setState((current) => ({ ...current, saving: false, message: `${kind === "boundary" ? "Boundary" : "Monitoring plot"} saved through the MangroScan API.` }));
     } catch (error) {
       setState((current) => ({ ...current, saving: false, error: error instanceof Error ? error.message : "Geometry could not be saved." }));
     }
@@ -198,14 +210,19 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
     {state.message && <div className="enterprise-success" role="status">{state.message}</div>}
     {site && <section className="panel table-panel">
       <div className="panel__header"><div><span className="section-kicker">Saved records</span><h3>{records.length} {kind === "boundary" ? "boundaries" : "monitoring plots"}</h3></div></div>
-      <div className="table-scroll"><table><thead><tr><th>{kind === "boundary" ? "Boundary" : "Plot"}</th><th>Type / code</th><th>Measured area</th></tr></thead><tbody>
+      <div className="table-scroll"><table><thead><tr><th>{kind === "boundary" ? "Boundary" : "Plot"}</th><th>Type / code</th><th>Measured area</th>{kind === "boundary" ? <th>Action</th> : null}</tr></thead><tbody>
         {records.map((record) => <tr key={kind === "boundary" ? "boundary_id" in record ? record.boundary_id : "" : "plot_id" in record ? record.plot_id : ""}>
           <td><strong>{record.name}</strong></td>
           <td>{"boundary_type" in record ? record.boundary_type : record.plot_code}</td>
           <td>{"area_square_meters" in record && record.area_square_meters ? `${record.area_square_meters.toFixed(2)} m²` : "Derived from polygon"}</td>
+          {kind === "boundary" && "boundary_id" in record ? <td><Button size="sm" variant="outline" onClick={() => {
+            setEditingBoundaryId(record.boundary_id);
+            setName(record.name);
+            setBoundaryType(record.boundary_type);
+            setCoordinates(record.geometry.coordinates[0].slice(0, -1).map(([longitude, latitude]) => [longitude, latitude]));
+          }}>Edit geometry</Button></td> : null}
         </tr>)}
       </tbody></table></div>
     </section>}
   </div>;
 }
-

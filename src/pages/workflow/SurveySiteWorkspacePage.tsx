@@ -1,14 +1,42 @@
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
+import { surveyPlanningApi, type SiteResource } from "../../api/surveyPlanning";
+import { Button } from "../../components/common/Button";
 import { PageHeader } from "../../components/common/PageHeader";
 import { SurveySiteMap } from "../../components/maps/DomainMaps";
 
 export function SurveySiteWorkspacePage() {
   const { siteId = "" } = useParams();
+  const [site, setSite] = useState<SiteResource | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  useEffect(() => { void surveyPlanningApi.getSite(siteId).then((detail) => setSite(detail.site)).catch((failure) => setError(failure instanceof Error ? failure.message : "Site unavailable.")); }, [siteId]);
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!site) return;
+    setSaving(true); setError("");
+    try {
+      setSite(await surveyPlanningApi.updateSite(site.site_id, {
+        site_name: site.site_name,
+        site_code: site.site_code,
+        description: site.description ?? undefined,
+        province: site.province,
+        city_municipality: site.city_municipality,
+        barangay: site.barangay ?? undefined,
+        center_point: site.center_point ?? undefined,
+        area_hectares: site.area_hectares ?? undefined,
+        environment_type: site.environment_type,
+        access_notes: site.access_notes ?? undefined,
+      }));
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Site update failed."); }
+    finally { setSaving(false); }
+  };
+  const set = (key: keyof SiteResource, value: string | number) => setSite((current) => current ? { ...current, [key]: value } : current);
   return <div className="page site-workspace-page">
     <PageHeader
       eyebrow="Survey management · Spatial workspace"
-      title="Survey Site Map"
-      description="Explore the site boundary, monitoring plots, detected trees, and ground-truth evidence using live PostGIS layers."
+      title={site?.site_name ?? "Survey Site Map"}
+      description="Explore and maintain the site center, boundary, and monitoring plots using API-backed SRID 4326 GeoJSON."
       actions={<div className="page-header__actions">
         <Link className="button button--outline" to={`/research/sites/${siteId}/boundaries`}>Manage Boundaries</Link>
         <Link className="button button--outline" to={`/research/sites/${siteId}/plots`}>Manage Plots</Link>
@@ -16,9 +44,20 @@ export function SurveySiteWorkspacePage() {
       </div>}
     />
     <SurveySiteMap siteId={siteId}/>
-    <section className="contextual-empty">
-      <strong>Mission and flight layers are contextual</strong>
-      <p>Select map features for their linked identifiers, then open the related mission to inspect coverage, flight routes, processing, and AI results.</p>
-    </section>
+    {error ? <p className="error-message" role="alert">{error}</p> : null}
+    {site ? <section className="panel"><div className="panel__header"><div><span className="eyebrow">SITE-04</span><h3>Site metadata</h3></div></div>
+      <form className="form-grid" onSubmit={save}>
+        <label className="field"><span>Site code</span><input required value={site.site_code} onChange={(event)=>set("site_code",event.target.value)}/></label>
+        <label className="field"><span>Site name</span><input required value={site.site_name} onChange={(event)=>set("site_name",event.target.value)}/></label>
+        <label className="field"><span>Province</span><input required value={site.province} onChange={(event)=>set("province",event.target.value)}/></label>
+        <label className="field"><span>City / Municipality</span><input required value={site.city_municipality} onChange={(event)=>set("city_municipality",event.target.value)}/></label>
+        <label className="field"><span>Barangay</span><input value={site.barangay??""} onChange={(event)=>set("barangay",event.target.value)}/></label>
+        <label className="field"><span>Environment</span><select value={site.environment_type} onChange={(event)=>set("environment_type",event.target.value)}><option value="coastal">Coastal</option><option value="riverine">Riverine</option><option value="estuarine">Estuarine</option></select></label>
+        <label className="field"><span>Area (ha)</span><input min="0" step="0.0001" type="number" value={site.area_hectares??""} onChange={(event)=>set("area_hectares",Number(event.target.value))}/></label>
+        <label className="field field--wide"><span>Description</span><textarea value={site.description??""} onChange={(event)=>set("description",event.target.value)}/></label>
+        <label className="field field--wide"><span>Access notes</span><textarea value={site.access_notes??""} onChange={(event)=>set("access_notes",event.target.value)}/></label>
+        <div className="modal-actions field--wide"><Button disabled={saving} type="submit">{saving?"Saving…":"Save site metadata"}</Button></div>
+      </form>
+    </section> : null}
   </div>;
 }

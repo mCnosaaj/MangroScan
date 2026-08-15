@@ -14,8 +14,8 @@ work is committed.
 | `AUTH-01..03`, `AUTH-05..08` | AVAILABLE | Integrated | Login, session, logout, password, permissions | Laravel is authoritative for the bearer session and effective access. Password reset/change enforce the documented payloads. |
 | `AUTH-04` | BLOCKED / UNDER CONSTRUCTION | Under Construction | Token refresh | No request is sent. Expired or rejected sessions are cleared and the user must sign in again. |
 | `ORG-01..04`, `USR-01..05`, `RBAC-01..04` | AVAILABLE | Integrated | Administration and access control | Organization, managed-user lifecycle, role assignment, and role-permission replacement use Laravel. Unsupported role/permission creation controls were removed. |
-| `SITE-01..04`, `BOUND-01..03`, `PLOT-01..02` | AVAILABLE | Pending | Survey planning and site workspaces | Preserve SRID 4326 and longitude/latitude order. |
-| `SITE-05`, `PLOT-03`, `PERMIT-01..02` | UNDER CONSTRUCTION | Pending | Site archive, plot update, permits | Must become unavailable UI with no fallback. |
+| `SITE-01..04`, `BOUND-01..03`, `PLOT-01..02` | AVAILABLE | Integrated | Survey planning and site workspaces | GeoJSON remains SRID 4326 with `[longitude, latitude]` ordering; list/detail/create/update and spatial editors use Laravel. |
+| `SITE-05`, `PLOT-03`, `PERMIT-01..02` | UNDER CONSTRUCTION | Under Construction | Site archive, plot update, permits | No requests or fallback writes are sent; permit routes display explicit unavailable UI. |
 | `DRONE-01..03`, `SENSOR-01` | AVAILABLE | Pending | Hardware registry | Read/register/detail/attach only. |
 | `DRONE-04`, `SENSOR-02`, `CAL-01`, `BAT-01..02` | UNDER CONSTRUCTION | Pending | Hardware mutations and batteries | Must become unavailable UI with no fallback. |
 | `MSN-01..04`, `TEAM-01`, `MSN-06..08` | AVAILABLE | Pending | Mission planning and lifecycle | Use explicit lifecycle actions. |

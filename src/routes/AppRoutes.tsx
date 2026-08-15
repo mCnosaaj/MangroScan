@@ -10,6 +10,7 @@ import { LoginPage } from "../pages/LoginPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { ChangePasswordPage, ForgotPasswordPage, ResetPasswordPage } from "../pages/PasswordPages";
 import { UnauthorizedPage } from "../pages/UnauthorizedPage";
+import { EndpointUnavailablePage } from "../pages/EndpointUnavailablePage";
 
 const Dashboard = lazy(() => import("../pages/domain/DashboardPage").then((m) => ({ default: m.DashboardPage })));
 const Sites = lazy(() => import("../pages/domain/SurveySitesPage").then((m) => ({ default: m.SurveySitesPage })));
@@ -26,8 +27,6 @@ const Analysis = lazy(() => import("../pages/domain/AIAnalysisPage").then((m) =>
 const MissionWorkspace = lazy(() => import("../pages/workflow/MissionWorkspacePage").then((m) => ({ default: m.MissionWorkspacePage })));
 const FlightWorkspace = lazy(() => import("../pages/workflow/FlightWorkspacePage").then((m) => ({ default: m.FlightWorkspacePage })));
 const TreeResultDetail = lazy(() => import("../pages/workflow/TreeResultDetailPage").then((m) => ({ default: m.TreeResultDetailPage })));
-const BoundaryDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.BoundaryDirectoryPage})));
-const PlotDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.PlotDirectoryPage})));
 const MissionDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.MissionDirectoryPage})));
 const TrainingDatasets = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.TrainingDatasetsPage})));
 const TrainingDatasetItems = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.TrainingDatasetItemsPage})));
@@ -138,11 +137,11 @@ export function AppRoutes() {
           <Route path="/admin/survey-sites" element={<Sites/>}/>
           <Route path="/admin/survey-sites/new" element={<Sites/>}/>
           <Route path="/admin/survey-sites/:siteId" element={<SurveySiteWorkspace/>}/>
-          <Route path="/admin/survey-sites/:siteId/boundaries" element={<BoundaryDirectory/>}/>
-          <Route path="/admin/survey-sites/:siteId/plots" element={<PlotDirectory/>}/>
-          <Route path="/admin/survey-sites/:siteId/access" element={<Sites/>}/>
-          <Route path="/admin/survey-sites/boundaries" element={<BoundaryDirectory/>}/>
-          <Route path="/admin/survey-sites/plots" element={<PlotDirectory/>}/>
+          <Route path="/admin/survey-sites/:siteId/boundaries" element={<SiteGeometryManagement kind="boundary"/>}/>
+          <Route path="/admin/survey-sites/:siteId/plots" element={<SiteGeometryManagement kind="plot"/>}/>
+          <Route path="/admin/survey-sites/:siteId/access" element={<EndpointUnavailablePage endpointIds="PERMIT-01..02" feature="Site access permits"/>}/>
+          <Route path="/admin/survey-sites/boundaries" element={<SiteGeometryManagement kind="boundary"/>}/>
+          <Route path="/admin/survey-sites/plots" element={<SiteGeometryManagement kind="plot"/>}/>
         </Route>
         <Route element={<PermissionRoute required={["missions.read"]}/>}>
           <Route path="/admin/missions" element={<MissionDirectory/>}/>
