@@ -1,0 +1,286 @@
+export type ApiQueryPrimitive = string | number | boolean;
+export type ApiQueryValue = ApiQueryPrimitive | ApiQueryPrimitive[] | null | undefined;
+export type ApiQuery = Record<string, ApiQueryValue>;
+export type ApiFieldErrors = Record<string, string[]>;
+
+export interface LaravelErrorEnvelope {
+  error?: {
+    code?: string;
+    message?: string;
+    details?: Record<string, unknown>;
+    request_id?: string;
+  } | string;
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly details: Record<string, unknown>;
+  readonly requestId?: string;
+
+  constructor(
+    message: string,
+    options: {
+      status?: number;
+      code?: string;
+      details?: Record<string, unknown>;
+      requestId?: string;
+      cause?: unknown;
+    } = {},
+  ) {
+    super(message, { cause: options.cause });
+    this.name = "ApiError";
+    this.status = options.status ?? 0;
+    this.code = options.code ?? "API_ERROR";
+    this.details = options.details ?? {};
+    this.requestId = options.requestId;
+  }
+
+  get fieldErrors(): ApiFieldErrors {
+    return Object.fromEntries(
+      Object.entries(this.details)
+        .filter((entry): entry is [string, string[]] => (
+          Array.isArray(entry[1]) && entry[1].every((message) => typeof message === "string")
+        )),
+    );
+  }
+}
+
+export interface ApiRequestOptions {
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  auth?: boolean;
+  query?: ApiQuery;
+  body?: unknown;
+  rawBody?: BodyInit;
+  headers?: HeadersInit;
+  requestId?: string;
+  idempotencyKey?: string;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}
+
+export interface ApiClientConfiguration {
+  baseUrl: string;
+  getAccessToken?: () => string | null;
+  clearAccessToken?: () => void;
+  fetchImplementation?: typeof fetch;
+  defaultTimeoutMs?: number;
+  createRequestId?: () => string;
+  onUnauthorized?: (error: ApiError) => void;
+}
+
+export interface ApiClient {
+  readonly baseUrl: string;
+  request<T>(path: string, options?: ApiRequestOptions): Promise<T>;
+  setUnauthorizedHandler(handler?: (error: ApiError) => void): void;
+}
+
+const STATUS_MESSAGES: Record<number, string> = {
+  400: "The request is invalid.",
+  401: "Your session is missing, expired, or no longer valid.",
+  403: "You do not have permission to perform this action.",
+  404: "The requested resource is unavailable.",
+  409: "The request conflicts with the resource's current state.",
+  422: "The request contains invalid fields.",
+  429: "Too many requests. Please try again shortly.",
+  500: "The server could not complete the request.",
+  502: "A required backend service is unavailable.",
+  503: "The service is temporarily unavailable.",
+};
+
+function normalizeBaseUrl(value: string): string {
+  return value.trim().replace(/\/+$/, "");
+}
+
+function requestUrl(baseUrl: string, path: string, query?: ApiQuery): string {
+  const normalizedPath = path.trim().replace(/^\/+/, "");
+  const url = `${baseUrl}/${normalizedPath}`;
+  if (!query) return url;
+
+  const parameters = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) {
+    if (value === null || value === undefined || value === "") continue;
+    const values = Array.isArray(value) ? value : [value];
+    values.forEach((item) => parameters.append(key, String(item)));
+  }
+  const queryString = parameters.toString();
+  return queryString ? `${url}?${queryString}` : url;
+}
+
+function defaultRequestId(): string {
+  if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();
+  return `web-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+}
+
+function validateIdempotencyKey(value: string | undefined): void {
+  if (value === undefined) return;
+  if (!value.trim() || value.length > 100) {
+    throw new ApiError("The idempotency key must contain 1 to 100 characters.", {
+      status: 400,
+      code: "INVALID_IDEMPOTENCY_KEY",
+    });
+  }
+}
+
+async function parseResponse(response: Response): Promise<unknown> {
+  if (response.status === 204) return null;
+  const text = await response.text();
+  if (!text) return null;
+
+  const contentType = response.headers.get("content-type")?.toLowerCase() ?? "";
+  if (contentType.includes("json") || contentType.includes("geo+json")) {
+    try {
+      return JSON.parse(text) as unknown;
+    } catch (cause) {
+      throw new ApiError("The API returned malformed JSON.", {
+        status: response.status,
+        code: "INVALID_API_RESPONSE",
+        requestId: response.headers.get("x-request-id") ?? undefined,
+        cause,
+      });
+    }
+  }
+  return text;
+}
+
+function errorFromResponse(response: Response, payload: unknown): ApiError {
+  const envelope = payload && typeof payload === "object"
+    ? payload as LaravelErrorEnvelope
+    : null;
+  const nested = envelope?.error && typeof envelope.error === "object"
+    ? envelope.error
+    : null;
+  const message = nested?.message
+    ?? (typeof envelope?.error === "string" ? envelope.error : undefined)
+    ?? (typeof payload === "string" && payload.trim() ? payload : undefined)
+    ?? STATUS_MESSAGES[response.status]
+    ?? `The API request failed with HTTP ${response.status}.`;
+  const requestId = nested?.request_id
+    ?? response.headers.get("x-request-id")
+    ?? undefined;
+
+  return new ApiError(message, {
+    status: response.status,
+    code: nested?.code ?? `HTTP_${response.status}`,
+    details: nested?.details ?? {},
+    requestId,
+  });
+}
+
+export function createApiClient(configuration: ApiClientConfiguration): ApiClient {
+  const baseUrl = normalizeBaseUrl(configuration.baseUrl);
+  const fetchImplementation = configuration.fetchImplementation ?? globalThis.fetch;
+  const defaultTimeoutMs = configuration.defaultTimeoutMs ?? 30_000;
+  const createRequestId = configuration.createRequestId ?? defaultRequestId;
+  let unauthorizedHandler = configuration.onUnauthorized;
+
+  return {
+    baseUrl,
+    setUnauthorizedHandler(handler) {
+      unauthorizedHandler = handler;
+    },
+    async request<T>(path: string, options: ApiRequestOptions = {}): Promise<T> {
+      if (!baseUrl) {
+        throw new ApiError("The MangroScan API is not configured. Set VITE_API_BASE_URL.", {
+          status: 0,
+          code: "API_NOT_CONFIGURED",
+        });
+      }
+      if (typeof fetchImplementation !== "function") {
+        throw new ApiError("This browser cannot send API requests.", {
+          status: 0,
+          code: "FETCH_UNAVAILABLE",
+        });
+      }
+      if (options.body !== undefined && options.rawBody !== undefined) {
+        throw new ApiError("Use either a JSON body or a raw body, not both.", {
+          status: 0,
+          code: "AMBIGUOUS_REQUEST_BODY",
+        });
+      }
+
+      validateIdempotencyKey(options.idempotencyKey);
+      const requiresAuthentication = options.auth !== false;
+      const token = requiresAuthentication ? configuration.getAccessToken?.() ?? null : null;
+      if (requiresAuthentication && !token) {
+        const error = new ApiError(STATUS_MESSAGES[401], {
+          status: 401,
+          code: "AUTHENTICATION_REQUIRED",
+        });
+        unauthorizedHandler?.(error);
+        throw error;
+      }
+
+      const requestId = options.requestId ?? createRequestId();
+      const headers = new Headers(options.headers);
+      if (!headers.has("Accept")) headers.set("Accept", "application/json");
+      if (!headers.has("X-Request-ID")) headers.set("X-Request-ID", requestId);
+      if (token && !headers.has("Authorization")) headers.set("Authorization", `Bearer ${token}`);
+      if (options.idempotencyKey) headers.set("Idempotency-Key", options.idempotencyKey);
+
+      let body: BodyInit | undefined;
+      if (options.body !== undefined) {
+        if (!headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+        body = JSON.stringify(options.body);
+      } else if (options.rawBody !== undefined) {
+        body = options.rawBody;
+      }
+
+      const controller = new AbortController();
+      let timedOut = false;
+      const timeoutMs = options.timeoutMs ?? defaultTimeoutMs;
+      const timeout = timeoutMs > 0
+        ? globalThis.setTimeout(() => {
+            timedOut = true;
+            controller.abort();
+          }, timeoutMs)
+        : undefined;
+      const abortFromCaller = () => controller.abort(options.signal?.reason);
+      if (options.signal?.aborted) abortFromCaller();
+      else options.signal?.addEventListener("abort", abortFromCaller, { once: true });
+
+      try {
+        const response = await fetchImplementation(
+          requestUrl(baseUrl, path, options.query),
+          {
+            method: options.method ?? "GET",
+            headers,
+            body,
+            signal: controller.signal,
+          },
+        );
+        const payload = await parseResponse(response);
+        if (response.ok) return payload as T;
+
+        const error = errorFromResponse(response, payload);
+        if (response.status === 401) {
+          configuration.clearAccessToken?.();
+          unauthorizedHandler?.(error);
+        }
+        throw error;
+      } catch (cause) {
+        if (cause instanceof ApiError) throw cause;
+        if (controller.signal.aborted) {
+          throw new ApiError(
+            timedOut ? "The API request timed out." : "The API request was cancelled.",
+            {
+              status: 0,
+              code: timedOut ? "REQUEST_TIMEOUT" : "REQUEST_ABORTED",
+              requestId,
+              cause,
+            },
+          );
+        }
+        throw new ApiError("Could not reach the MangroScan API.", {
+          status: 0,
+          code: "NETWORK_ERROR",
+          requestId,
+          cause,
+        });
+      } finally {
+        if (timeout !== undefined) globalThis.clearTimeout(timeout);
+        options.signal?.removeEventListener("abort", abortFromCaller);
+      }
+    },
+  };
+}

@@ -1,0 +1,41 @@
+# Frontend API integration status
+
+API contract: `docs/FRONTEND_API_MANUAL.md`
+
+This tracker records frontend delivery only. It does not change backend endpoint
+status. `Pending` means the endpoint family has been evaluated but its owning frontend
+task has not been completed. Endpoint-specific rows replace grouped rows as integration
+work is committed.
+
+| Endpoint ID | Backend Status | Frontend Status | View/Feature | Notes |
+| --- | --- | --- | --- | --- |
+| Shared API client | N/A | Integrated | All API-backed web features | Environment base URL, bearer injection, request IDs, idempotency, timeout, 204/JSON/GeoJSON parsing, Laravel error normalization, and expiring session-token storage. |
+| `SYS-01..02` | AVAILABLE | Pending | API readiness and capabilities | Client foundation is ready; endpoint adapters are not yet connected. |
+| `AUTH-01..03`, `AUTH-05..08` | AVAILABLE | Pending | Login, session, logout, password, permissions | Next dependency-valid task. |
+| `AUTH-04` | BLOCKED / UNDER CONSTRUCTION | Pending | Token refresh | Frontend must re-authenticate after expiry. |
+| `ORG-01..04`, `USR-01..05`, `RBAC-01..04` | AVAILABLE | Pending | Administration and access control | Permission namespace migration is required first. |
+| `SITE-01..04`, `BOUND-01..03`, `PLOT-01..02` | AVAILABLE | Pending | Survey planning and site workspaces | Preserve SRID 4326 and longitude/latitude order. |
+| `SITE-05`, `PLOT-03`, `PERMIT-01..02` | UNDER CONSTRUCTION | Pending | Site archive, plot update, permits | Must become unavailable UI with no fallback. |
+| `DRONE-01..03`, `SENSOR-01` | AVAILABLE | Pending | Hardware registry | Read/register/detail/attach only. |
+| `DRONE-04`, `SENSOR-02`, `CAL-01`, `BAT-01..02` | UNDER CONSTRUCTION | Pending | Hardware mutations and batteries | Must become unavailable UI with no fallback. |
+| `MSN-01..04`, `TEAM-01`, `MSN-06..08` | AVAILABLE | Pending | Mission planning and lifecycle | Use explicit lifecycle actions. |
+| `MSN-05` | UNDER CONSTRUCTION | Pending | Mission archive | No delete request or Supabase fallback. |
+| `FLT-01..07`, `CHK-01`, `WPT-01` | AVAILABLE | Pending | Flights, checklists, waypoints | Use workflow states returned by Laravel. |
+| `ENV-01`, `BAT-03` | UNDER CONSTRUCTION | Pending | Environment and battery-use logging | Must become unavailable UI. |
+| `SYNC-01..05` | Mixed | Not Applicable to Web | Mobile offline synchronization | Evaluated and intentionally excluded from React web integration. |
+| `MEDIA-01..04`, `MEDIA-06`, `SDS-01..02` | AVAILABLE | Pending | Media metadata, upload, QC, sensor datasets | Upload bytes only to the issued temporary storage URL. |
+| `MEDIA-05`, `MEDIA-07` | Mixed unavailable | Pending | Private download and media deletion | No signed-URL or Supabase fallback. |
+| `AISVC-01..04`, `MODEL-01..02` | AVAILABLE | Pending | AI administration and model registry | Browser communicates only with Laravel. |
+| `AISVC-05`, `MODEL-03` | UNDER CONSTRUCTION | Pending | Credential rotation and deployment | Must become unavailable UI. |
+| `JOB-01..04` | AVAILABLE | Pending | Processing jobs | Queue responses are asynchronous `202` results. |
+| `JOB-05` | UNDER CONSTRUCTION | Pending | Job cancellation | Must become unavailable UI. |
+| `TREE-01..03`, `COUNT-01`, `RESULT-01..03`, `LAYER-01` | AVAILABLE | Pending | Result analysis, maps, provenance | `TREE-03` is a top-level GeoJSON FeatureCollection. |
+| `LAYER-02` | BLOCKED / UNDER CONSTRUCTION | Pending | Layer build | Must become unavailable UI. |
+| `CONF-01..02`, `VAL-01..05`, `GT-01`, `MATCH-01`, `ACC-01` | BLOCKED / UNDER CONSTRUCTION | Pending | Confidence and validation | Whole workflows require Under construction states. |
+| `RPT-01` | AVAILABLE | Pending | Report registry | Read-only integration is possible. |
+| `RPT-02..06`, `EXP-01..03`, `DASH-01..02` | BLOCKED / UNDER CONSTRUCTION | Pending | Report actions, exports, dashboards | No production-looking Supabase or mock fallback. |
+| `VIEW-01..04` | UNDER CONSTRUCTION | Pending | Saved views | Must become unavailable UI if exposed. |
+| `NOTIF-01..03` | AVAILABLE | Pending | Notifications | No realtime API is documented. |
+| `NOTIF-04`, `SET-01..02`, `AUD-02` | UNDER CONSTRUCTION | Pending | Read-all, managed settings, audit detail | Must become unavailable UI. |
+| `AUD-01` | AVAILABLE | Pending | Audit log search/list | Administrator permission `audit.read`. |
+| `DATASET-01..03`, `ANN-01..04` | UNDER CONSTRUCTION | Pending | Training datasets and annotation | Must become unavailable UI without mock data. |
