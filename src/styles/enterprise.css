@@ -958,3 +958,26 @@ table tbody tr:hover { background: color-mix(in srgb, var(--primary-soft) 42%, t
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
 }
+/* Public API readiness feedback remains visible on authentication and workspace routes. */
+.api-status-banner {
+  align-items: center;
+  background: #7f1d1d;
+  color: #fff;
+  display: flex;
+  gap: .65rem;
+  justify-content: center;
+  min-height: 2.5rem;
+  padding: .5rem 1rem;
+  position: relative;
+  z-index: 1000;
+}
+.api-status-banner button {
+  align-items: center;
+  background: transparent;
+  border: 1px solid rgb(255 255 255 / .65);
+  border-radius: .4rem;
+  color: inherit;
+  display: inline-flex;
+  gap: .35rem;
+  padding: .25rem .6rem;
+}

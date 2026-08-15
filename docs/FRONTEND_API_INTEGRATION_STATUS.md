@@ -10,7 +10,7 @@ work is committed.
 | Endpoint ID | Backend Status | Frontend Status | View/Feature | Notes |
 | --- | --- | --- | --- | --- |
 | Shared API client | N/A | Integrated | All API-backed web features | Environment base URL, bearer injection, request IDs, idempotency, timeout, 204/JSON/GeoJSON parsing, Laravel error normalization, and expiring session-token storage. |
-| `SYS-01..02` | AVAILABLE | Pending | API readiness and capabilities | Client foundation is ready; endpoint adapters are not yet connected. |
+| `SYS-01..02` | AVAILABLE | Integrated | API readiness and capabilities | Public startup check exposes degraded API state with retry; capabilities are retained in platform context. |
 | `AUTH-01..03`, `AUTH-05..08` | AVAILABLE | Integrated | Login, session, logout, password, permissions | Laravel is authoritative for the bearer session and effective access. Password reset/change enforce the documented payloads. |
 | `AUTH-04` | BLOCKED / UNDER CONSTRUCTION | Under Construction | Token refresh | No request is sent. Expired or rejected sessions are cleared and the user must sign in again. |
 | `ORG-01..04`, `USR-01..05`, `RBAC-01..04` | AVAILABLE | Pending | Administration and access control | Permission namespace migration is required first. |
