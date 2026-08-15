@@ -959,8 +959,6 @@ export function ReportsExportsPage() {
         </section>
 
         <ReportWizardModal
-          annotationItems={undefined}
-          annotationObjects={undefined}
           flightSessions={flightSessions}
           missions={missions}
           onClose={() => setWizardOpen(false)}

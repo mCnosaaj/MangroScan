@@ -1,11 +1,4 @@
-import {
-  BatteryCharging,
-  Bell,
-  LogOut,
-  Menu,
-  Radio,
-  Wifi,
-} from "lucide-react";
+import { Bell, LogOut, Menu } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useApp } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
@@ -19,8 +12,6 @@ interface HeaderProps {
   onNavigationToggle: () => void;
 }
 
-const TELEMETRY_STALE_AFTER_MS = 30_000;
-
 function initials(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
   if (!parts.length) return "?";
@@ -29,8 +20,6 @@ function initials(name: string) {
 
 export function Header({ navigationCollapsed, onNavigationToggle }: HeaderProps) {
   const {
-    drones,
-    droneTelemetry,
     markNotificationRead,
     markNotificationsRead,
     notifications,
@@ -42,13 +31,7 @@ export function Header({ navigationCollapsed, onNavigationToggle }: HeaderProps)
   const [notificationOpen, setNotificationOpen] = useState(false);
   const notificationRef = useRef<HTMLDivElement | null>(null);
   const notificationTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const [now, setNow] = useState(() => Date.now());
   const unreadCount = notifications.filter((notification) => !notification.read).length;
-
-  useEffect(() => {
-    const interval = window.setInterval(() => setNow(Date.now()), 5_000);
-    return () => window.clearInterval(interval);
-  }, []);
 
   useEffect(() => {
     if (!notificationOpen) return undefined;
@@ -71,31 +54,6 @@ export function Header({ navigationCollapsed, onNavigationToggle }: HeaderProps)
     };
   }, [notificationOpen]);
 
-  const latestTelemetry = droneTelemetry.reduce<(typeof droneTelemetry)[number] | undefined>(
-    (latest, item) => !latest || Date.parse(item.lastSeenAt) > Date.parse(latest.lastSeenAt) ? item : latest,
-    undefined,
-  );
-  const lastSeenAt = latestTelemetry ? Date.parse(latestTelemetry.lastSeenAt) : Number.NaN;
-  const telemetryAge = now - lastSeenAt;
-  const isLive = Boolean(
-    latestTelemetry?.linkStatus === "online" &&
-    Number.isFinite(lastSeenAt) &&
-    telemetryAge >= -5_000 &&
-    telemetryAge <= TELEMETRY_STALE_AFTER_MS,
-  );
-  const leadDrone = drones.find((drone) => drone.id === latestTelemetry?.droneId);
-  const rtkLabel = !isLive
-    ? "RTK --"
-    : latestTelemetry?.rtkStatus === "fixed"
-      ? "RTK Fixed"
-      : latestTelemetry?.rtkStatus === "float"
-        ? "RTK Float"
-        : latestTelemetry?.rtkStatus === "single"
-          ? "GPS"
-          : "No RTK";
-  const batteryLabel = isLive && latestTelemetry ? `${Math.round(latestTelemetry.battery)}%` : "--%";
-  const deviceLabel = leadDrone ? `${leadDrone.name} (${leadDrone.id})` : latestTelemetry?.droneId ?? "No linked device";
-
   const toggleNotifications = () => {
     setNotificationOpen((current) => !current);
   };
@@ -116,8 +74,6 @@ export function Header({ navigationCollapsed, onNavigationToggle }: HeaderProps)
       </div>
 
       <div className="topbar__right">
-        <div aria-label="Live drone telemetry" aria-live="polite" className="system-metrics">
-        </div>
         <div className="notification-control" ref={notificationRef}>
           <Button
             aria-controls="notification-panel"
