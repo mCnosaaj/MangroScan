@@ -1,5 +1,6 @@
-import { Bell, LogOut, Menu } from "lucide-react";
+import { Bell, KeyRound, LogOut, Menu } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { useApp } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
 import { Button } from "../common/Button";
@@ -19,6 +20,7 @@ function initials(name: string) {
 }
 
 export function Header({ navigationCollapsed, onNavigationToggle }: HeaderProps) {
+  const navigate = useNavigate();
   const {
     markNotificationRead,
     markNotificationsRead,
@@ -61,6 +63,13 @@ export function Header({ navigationCollapsed, onNavigationToggle }: HeaderProps)
   return (
     <header className="topbar">
       <div className="topbar__left">
+        <Button
+          aria-label="Change password"
+          icon={<KeyRound size={17} />}
+          onClick={() => navigate("/change-password")}
+          size="icon"
+          variant="ghost"
+        />
         <Button
           aria-label={navigationCollapsed ? "Expand navigation" : "Collapse navigation"}
           className="topbar__menu"

@@ -1,0 +1,16 @@
+import { apiClient } from "./client";
+import { createAuthApi } from "./authCore";
+
+export const authApi = createAuthApi(apiClient);
+
+export { createAuthApi } from "./authCore";
+export type {
+  ApiEnvelope,
+  AuthAccess,
+  AuthApi,
+  AuthOrganization,
+  AuthUser,
+  CurrentIdentityResponse,
+  LoginResponse,
+  PasswordResetMessage,
+} from "./authCore";

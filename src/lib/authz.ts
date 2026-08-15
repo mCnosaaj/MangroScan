@@ -15,32 +15,22 @@ export const ROLE_LABEL: Record<string, string> = {
 };
 
 export const PERMISSION_CODES = [
-  "hardware.drones.read", "hardware.drones.manage", "hardware.sensors.read",
-  "hardware.sensors.manage", "hardware.calibrations.read", "hardware.calibrations.manage",
-  "audit_logs.read", "users.read", "users.manage", "roles.read", "roles.manage",
-  "permissions.read", "permissions.manage", "ai_models.read", "ai_models.manage",
-  "ai_model_versions.read", "ai_model_versions.manage", "ai_services.read", "ai_services.manage",
-  "dashboard.analytics.read",
-  "confidence_results.read", "confidence_results.flag", "validation_sessions.read",
-  "validation_sessions.create", "validation_sessions.manage", "ground_truth_records.read",
-  "ground_truth_records.manage", "validation_matches.read", "validation_matches.manage",
-  "accuracy_metrics.read", "accuracy_metrics.compute", "reports.read", "reports.generate",
-  "exports.create", "exports.download", "survey_sites.read", "survey_sites.manage",
-  "site_boundaries.read", "site_boundaries.manage", "monitoring_plots.read",
-  "monitoring_plots.manage", "missions.read", "missions.plan", "mission_team.manage",
-  "mission_resources.manage", "flight_sessions.read", "flight_sessions.manage",
-  "flight_waypoints.manage", "share_links.read", "share_links.create", "share_links.revoke",
-  "species_reference.read", "species_reference.manage", "species_growth_models.read",
-  "species_growth_models.manage",
-  "site_access_permissions.read", "site_access_permissions.manage",
-  "assigned_missions.read", "flight_sessions.create", "flight_sessions.update_own",
-  "flight_checklists.manage_own", "flight_waypoints.manage_own", "flight_environment.manage_own",
-  "battery_usage.manage_own", "captured_data.upload_own", "flight_sessions.submit_for_review",
-  "flight_reviews.read", "flight_reviews.manage", "processing_jobs.read", "processing_jobs.create",
-  "media_assets.read", "media_assets.process",
+  "organizations.manage", "users.manage", "roles.manage", "permissions.manage",
+  "drones.read", "drones.manage", "sensors.manage", "sensor_calibrations.manage",
+  "batteries.read", "ai_services.manage", "ai_models.read", "ai_models.manage",
+  "settings.manage", "audit.read", "notifications.read", "sites.read", "sites.manage",
+  "boundaries.manage", "plots.manage", "site_permissions.manage", "missions.read",
+  "missions.create", "missions.update", "missions.approve", "missions.complete",
+  "mission_team.manage", "flights.read", "flights.create", "flights.update",
+  "flights.start", "flights.complete", "checklists.submit", "media.read", "media.upload",
+  "media.quality_review", "processing_jobs.create", "processing_jobs.manage", "results.read",
+  "results.export", "maps.read", "validation.read", "validation.create",
+  "validation.record_ground_truth", "validation.decide", "validation.complete",
+  "accuracy.recompute", "reports.read", "reports.create", "reports.generate",
+  "exports.download", "share_links.manage", "species.manage",
 ] as const;
 
-export type PermissionCode = (typeof PERMISSION_CODES)[number];
+export type PermissionCode = string;
 
 const legacyRoleMap: Record<string, AppRole | undefined> = {
   "System Administrator": APP_ROLE.systemAdministrator,

@@ -8,7 +8,7 @@ import { MainLayout } from "../layouts/MainLayout";
 import { AdminLoginPage } from "../pages/AdminLoginPage";
 import { LoginPage } from "../pages/LoginPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
-import { SetPasswordPage } from "../pages/SetPasswordPage";
+import { ChangePasswordPage, ForgotPasswordPage, ResetPasswordPage } from "../pages/PasswordPages";
 import { UnauthorizedPage } from "../pages/UnauthorizedPage";
 
 const Dashboard = lazy(() => import("../pages/domain/DashboardPage").then((m) => ({ default: m.DashboardPage })));
@@ -75,11 +75,14 @@ export function AppRoutes() {
   return <Suspense fallback={<Fallback/>}><Routes>
     <Route path="/login" element={<LoginPage/>}/>
     <Route path="/admin/login" element={<AdminLoginPage/>}/>
+    <Route path="/forgot-password" element={<ForgotPasswordPage/>}/>
+    <Route path="/reset-password" element={<ResetPasswordPage/>}/>
     <Route path="/unauthorized" element={<UnauthorizedPage/>}/>
     <Route path="/share/:token" element={<PublicShare/>}/>
     <Route element={<ProtectedRoute/>}>
-      <Route path="/set-password" element={<SetPasswordPage/>}/>
+      <Route path="/set-password" element={<Navigate replace to="/change-password"/>}/>
       <Route element={<MainLayout/>}>
+        <Route path="/change-password" element={<ChangePasswordPage/>}/>
         <Route index element={<HomeRedirect/>}/>
         <Route element={<PermissionRoute required={["ai_models.read"]}/>}>
           <Route path="/admin/dashboard" element={<AdminDashboard/>}/>
@@ -88,31 +91,31 @@ export function AppRoutes() {
           <Route path="/admin/training-datasets/:datasetId/items" element={<TrainingDatasetItems/>}/>
         </Route>
 
-        <Route element={<PermissionRoute required={["hardware.drones.read"]}/>}>
+        <Route element={<PermissionRoute required={["drones.read"]}/>}>
           <Route path="/admin/hardware" element={<Navigate replace to="/admin/hardware/drones"/>}/>
           <Route path="/admin/hardware/drones" element={<DronesDirectory/>}/>
           <Route path="/admin/hardware/drones/:droneId" element={<DronesDirectory/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["hardware.sensors.read"]}/>}>
+        <Route element={<PermissionRoute required={["sensors.manage"]}/>}>
           <Route path="/admin/hardware/sensors" element={<SensorsDirectory/>}/>
           <Route path="/admin/hardware/sensors/:sensorId" element={<SensorsDirectory/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["hardware.calibrations.read"]}/>}>
+        <Route element={<PermissionRoute required={["sensor_calibrations.manage"]}/>}>
           <Route path="/admin/hardware/calibrations" element={<CalibrationsDirectory/>}/>
           <Route path="/admin/hardware/calibrations/:calibrationId" element={<CalibrationsDirectory/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["users.read"]}/>}>
+        <Route element={<PermissionRoute required={["users.manage"]}/>}>
           <Route path="/admin/users" element={<UsersDirectory/>}/><Route path="/admin/users/:userId" element={<UsersDirectory/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["roles.read"]}/>}>
+        <Route element={<PermissionRoute required={["roles.manage"]}/>}>
           <Route path="/admin/access" element={<Navigate replace to="/admin/access/roles"/>}/>
           <Route path="/admin/access/roles" element={<RolesDirectory/>}/>
           <Route path="/admin/access/roles/:roleId" element={<RolesDirectory/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["permissions.read"]}/>}>
+        <Route element={<PermissionRoute required={["permissions.manage"]}/>}>
           <Route path="/admin/access/permissions" element={<PermissionsDirectory/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["ai_services.read"]}/>}>
+        <Route element={<PermissionRoute required={["ai_services.manage"]}/>}>
           <Route path="/admin/ai-models" element={<AIManagement/>}/>
           <Route path="/admin/ai-models/registry" element={<Navigate replace to="/admin/ai-models"/>}/>
           <Route path="/admin/ai-models/tree-detection" element={<Navigate replace to="/admin/ai-models"/>}/>
@@ -121,13 +124,13 @@ export function AppRoutes() {
           <Route path="/admin/ai-models/age-approximation" element={<Navigate replace to="/admin/ai-models"/>}/>
           <Route path="/admin/ai-models/versions" element={<Navigate replace to="/admin/ai-models"/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["processing_jobs.read"]}/>}>
+        <Route element={<PermissionRoute required={["processing_jobs.manage"]}/>}>
           <Route path="/admin/processing-jobs" element={<ProcessingJobs/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["audit_logs.read"]}/>}>
+        <Route element={<PermissionRoute required={["audit.read"]}/>}>
           <Route path="/admin/audit-logs" element={<Audit/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["survey_sites.read"]}/>}>
+        <Route element={<PermissionRoute required={["sites.read"]}/>}>
           <Route path="/admin/survey-sites" element={<Sites/>}/>
           <Route path="/admin/survey-sites/new" element={<Sites/>}/>
           <Route path="/admin/survey-sites/:siteId" element={<SurveySiteWorkspace/>}/>
@@ -141,13 +144,13 @@ export function AppRoutes() {
           <Route path="/admin/missions" element={<MissionDirectory/>}/>
         </Route>
 
-        <Route element={<PermissionRoute required={["dashboard.analytics.read"]}/>}>
+        <Route element={<PermissionRoute required={["results.read"]}/>}>
           <Route path="/research/dashboard" element={<RoleDashboard/>}/><Route path="/environment/dashboard" element={<Dashboard/>}/>
           <Route path="/research/analysis/geospatial-results" element={<Navigate replace to="/research/dashboard"/>}/>
           <Route path="/research/analysis/:analysisKind" element={<Analysis/>}/>
           <Route path="/environment/analysis/:analysisKind" element={<Analysis/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["survey_sites.read"]}/>}>
+        <Route element={<PermissionRoute required={["sites.read"]}/>}>
           <Route path="/research/sites/new" element={<SurveySiteCreate/>}/>
           <Route path="/research/sites/boundaries" element={<SiteGeometryManagement kind="boundary"/>}/>
           <Route path="/research/sites/plots" element={<SiteGeometryManagement kind="plot"/>}/>
@@ -167,16 +170,16 @@ export function AppRoutes() {
           <Route path="/research/missions/:missionId/resources" element={<Missions/>}/>
           <Route path="/research/missions/:missionId/flights/*" element={<Flights/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["confidence_results.read"]}/>}>
+        <Route element={<PermissionRoute required={["results.read"]}/>}>
           <Route path="/research/confidence-review" element={<ResearcherConfidenceReview/>}/>
           <Route path="/research/confidence/*" element={<Confidence/>}/><Route path="/environment/confidence/*" element={<Confidence/>}/>
           <Route path="/results/trees/:treeObservationId" element={<TreeResultDetail/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["media_assets.read"]}/>}>
+        <Route element={<PermissionRoute required={["media.read"]}/>}>
           <Route path="/research/captured-assets" element={<ResearcherCapturedAssets/>}/>
           <Route path="/research/captured-assets/:mediaId" element={<ResearcherCapturedAssets/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["validation_sessions.read"]}/>}>
+        <Route element={<PermissionRoute required={["validation.read"]}/>}>
           <Route path="/research/validation" element={<Navigate replace to="/environment/validation"/>}/>
           <Route path="/research/validation/new" element={<Navigate replace to="/environment/validation/new"/>}/>
           <Route path="/research/validation/ground-truth" element={<Navigate replace to="/environment/validation"/>}/>
@@ -189,25 +192,25 @@ export function AppRoutes() {
         <Route element={<PermissionRoute required={["reports.read"]}/>}>
           <Route path="/research/reports/*" element={<Reports/>}/><Route path="/research/exports" element={<Reports/>}/><Route path="/environment/reports/*" element={<Reports/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["share_links.read"]}/>}>
+        <Route element={<PermissionRoute required={["share_links.manage"]}/>}>
           <Route path="/research/share-links" element={<ShareLinks/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["species_reference.read"]}/>}>
+        <Route element={<PermissionRoute required={["species.manage"]}/>}>
           <Route path="/environment/species/*" element={<Species/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["assigned_missions.read"]}/>}>
+        <Route element={<PermissionRoute required={["missions.read"]}/>}>
           <Route path="/operator/dashboard" element={<RoleDashboard/>}/>
           <Route path="/operator/missions" element={<MissionIndex/>}/>
           <Route path="/operator/missions/:missionId" element={<MissionWorkspace/>}/>
           <Route path="/operator/recapture" element={<Flights/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["flight_reviews.read"]}/>}>
+        <Route element={<PermissionRoute required={["validation.read"]}/>}>
           <Route path="/environment/validation-dashboard" element={<ValidationDashboard/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["flight_sessions.create"]}/>}>
+        <Route element={<PermissionRoute required={["flights.create"]}/>}>
           <Route path="/operator/flights" element={<Flights/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["flight_sessions.read"]}/>}>
+        <Route element={<PermissionRoute required={["flights.read"]}/>}>
           <Route path="/missions/:missionId/flights/:flightSessionId" element={<FlightWorkspace/>}/>
         </Route>
         <Route path="*" element={<NotFoundPage/>}/>

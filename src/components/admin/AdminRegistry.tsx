@@ -42,12 +42,12 @@ type FormValue = string | boolean | string[];
 const EMPTY_FIELDS: AdminField[] = [];
 const EMPTY_SEARCH_COLUMNS: string[] = [];
 const MANAGE_PERMISSION: Record<AdminEntity, PermissionCode> = {
-  mission: "missions.plan",
+  mission: "missions.update",
   ai_model: "ai_models.manage",
-  ai_model_version: "ai_model_versions.manage",
-  drone: "hardware.drones.manage",
-  sensor: "hardware.sensors.manage",
-  calibration: "hardware.calibrations.manage",
+  ai_model_version: "ai_models.manage",
+  drone: "drones.manage",
+  sensor: "sensors.manage",
+  calibration: "sensor_calibrations.manage",
   role: "roles.manage",
   permission: "permissions.manage",
 };

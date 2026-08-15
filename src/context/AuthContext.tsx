@@ -1,161 +1,174 @@
-import type { Session, User } from "@supabase/supabase-js";
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
-  useRef,
   useState,
   type PropsWithChildren,
 } from "react";
-import { profilesService, type Profile } from "../services/profilesService";
-import {
-  isSupabaseConfigured,
-  supabase,
-  supabaseConfigError,
-} from "../services/supabaseClient";
+import { authApi, type AuthAccess, type AuthUser, type CurrentIdentityResponse } from "../api/auth";
+import { ApiError, apiClient, apiConfigError, isApiConfigured } from "../api/client";
+import { apiTokenStore } from "../api/tokenStore";
+import { normalizeRole } from "../lib/authz";
+import type { Profile } from "../services/profilesService";
 
 export type { Profile };
 
+export interface AuthenticatedUser extends AuthUser {
+  id: string;
+}
+
 interface AuthResult {
   error: string | null;
+  profile?: Profile;
 }
 
 interface AuthContextValue {
-  user: User | null;
+  user: AuthenticatedUser | null;
   profile: Profile | null;
   loading: boolean;
   signIn: (email: string, password: string) => Promise<AuthResult>;
-  signUp: (email: string, password: string, name: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
+  refreshPermissions: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 const AUTH_CONNECTION_ERROR =
-  "Could not connect to Supabase. Check VITE_SUPABASE_URL, VITE_SUPABASE_ANON_KEY, and your network connection.";
+  "Could not connect to the MangroScan API. Check VITE_API_BASE_URL and your network connection.";
 
-export const isPublicSignupEnabled = import.meta.env.VITE_ENABLE_PUBLIC_SIGNUP === "true";
+export const isPublicSignupEnabled = false;
 
-function formatAuthError(message: string | null | undefined) {
-  if (!message) return null;
-  if (message.toLowerCase().includes("failed to fetch")) {
+function displayName(user: AuthUser): string {
+  const name = [user.first_name, user.middle_name, user.last_name]
+    .filter((part): part is string => Boolean(part?.trim()))
+    .join(" ");
+  return name || user.email;
+}
+
+function toAuthenticatedUser(user: AuthUser): AuthenticatedUser {
+  return { ...user, id: user.user_id };
+}
+
+function toProfile(
+  identity: Pick<CurrentIdentityResponse, "user" | "organization"> & AuthAccess,
+): Profile {
+  return {
+    id: identity.user.user_id,
+    name: displayName(identity.user),
+    email: identity.user.email,
+    role: normalizeRole(identity.roles[0]),
+    permissions: identity.permissions,
+    organization: identity.organization?.organization_name ?? "",
+    status: identity.user.is_active === false ? "inactive" : "active",
+    lastLogin: "",
+  };
+}
+
+function formatAuthError(error: unknown): string {
+  if (error instanceof ApiError) {
+    const validationMessage = Object.values(error.fieldErrors)[0]?.[0];
+    return validationMessage ?? error.message;
+  }
+  if (error instanceof TypeError || (error instanceof Error && /fetch|network/i.test(error.message))) {
     return AUTH_CONNECTION_ERROR;
   }
-  return message;
+  return error instanceof Error ? error.message : "Authentication failed.";
 }
 
 export function AuthProvider({ children }: PropsWithChildren) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AuthenticatedUser | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
-  const currentUserIdRef = useRef<string | null>(null);
-  const sessionSyncRef = useRef<Promise<void> | null>(null);
-  const sessionInitializedRef = useRef(false);
 
-  useEffect(() => {
-    if (!isSupabaseConfigured) {
-      setLoading(false);
-      return;
-    }
-
-    const loadProfile = async (userId: string) => {
-      const loadedProfile = await profilesService.getById(userId);
-      setProfile(loadedProfile);
-      return loadedProfile;
-    };
-
-    // Supabase re-emits auth events on token refresh and whenever the tab regains
-    // focus, each time with a fresh user object. Only react when the signed-in
-    // identity actually changes -- otherwise `user` churns, which re-runs the
-    // workspace data load and unmounts the current page, wiping in-progress UI
-    // state (e.g. a detection result).
-    const syncSession = async (session: Session | null) => {
-      const nextUser = session?.user ?? null;
-      const nextUserId = nextUser?.id ?? null;
-      if (nextUserId === currentUserIdRef.current && sessionSyncRef.current) {
-        await sessionSyncRef.current;
-        return;
-      }
-      if (nextUserId === currentUserIdRef.current && sessionInitializedRef.current) return;
-      currentUserIdRef.current = nextUserId;
-      setLoading(true);
-      const sync = (async () => {
-        setUser(nextUser);
-        if (nextUser) {
-          await loadProfile(nextUser.id).catch(() => setProfile(null));
-        } else {
-          setProfile(null);
-        }
-      })();
-      sessionSyncRef.current = sync;
-      try {
-        await sync;
-      } finally {
-        if (currentUserIdRef.current === nextUserId && sessionSyncRef.current === sync) {
-          sessionSyncRef.current = null;
-          sessionInitializedRef.current = true;
-          setLoading(false);
-        }
-      }
-    };
-
-    supabase.auth.getSession()
-      .then(({ data: { session } }) => syncSession(session))
-      .catch(() => {
-        sessionInitializedRef.current = true;
-        setLoading(false);
-      });
-
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      void syncSession(session);
-    });
-
-    return () => listener.subscription.unsubscribe();
+  const clearIdentity = useCallback(() => {
+    apiTokenStore.clear();
+    setUser(null);
+    setProfile(null);
   }, []);
 
+  useEffect(() => {
+    apiClient.setUnauthorizedHandler(clearIdentity);
+    return () => apiClient.setUnauthorizedHandler(undefined);
+  }, [clearIdentity]);
+
+  useEffect(() => {
+    let active = true;
+    const restore = async () => {
+      if (!isApiConfigured || !apiTokenStore.getSession()) {
+        if (active) setLoading(false);
+        return;
+      }
+      try {
+        const identity = await authApi.me();
+        if (!active) return;
+        setUser(toAuthenticatedUser(identity.user));
+        setProfile(toProfile(identity));
+      } catch {
+        if (active) clearIdentity();
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void restore();
+    return () => { active = false; };
+  }, [clearIdentity]);
+
   const signIn = async (email: string, password: string): Promise<AuthResult> => {
-    if (!isSupabaseConfigured) {
-      return { error: supabaseConfigError ?? "Supabase is not configured." };
-    }
-
+    if (!isApiConfigured) return { error: apiConfigError ?? "The MangroScan API is not configured." };
+    setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
-      return { error: formatAuthError(error?.message) };
-    } catch (error) {
-      return {
-        error: formatAuthError(error instanceof Error ? error.message : "Authentication failed."),
-      };
-    }
-  };
-
-  const signUp = async (email: string, password: string, name: string): Promise<AuthResult> => {
-    if (!isPublicSignupEnabled) {
-      return { error: "Public registration is disabled. Ask a System Administrator to create or invite your account." };
-    }
-
-    if (!isSupabaseConfigured) {
-      return { error: supabaseConfigError ?? "Supabase is not configured." };
-    }
-
-    try {
-      const { error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: { data: { name } },
+      const response = await authApi.login(email, password);
+      apiTokenStore.setSession({ accessToken: response.access_token, expiresAt: response.expires_at });
+      const nextUser = toAuthenticatedUser(response.user);
+      const nextProfile = toProfile({
+        user: response.user,
+        organization: null,
+        roles: response.roles,
+        permissions: response.permissions,
       });
-      return { error: formatAuthError(error?.message) };
+      setUser(nextUser);
+      setProfile(nextProfile);
+      return { error: null, profile: nextProfile };
     } catch (error) {
-      return {
-        error: formatAuthError(error instanceof Error ? error.message : "Account registration failed."),
-      };
+      clearIdentity();
+      return { error: formatAuthError(error) };
+    } finally {
+      setLoading(false);
     }
   };
 
   const signOut = async () => {
-    await supabase.auth.signOut();
+    try {
+      if (apiTokenStore.getAccessToken()) await authApi.logout();
+    } catch {
+      // Local logout must still complete if the token is invalid or the API is unreachable.
+    } finally {
+      clearIdentity();
+    }
   };
 
+  const refreshPermissions = useCallback(async () => {
+    if (!apiTokenStore.getAccessToken()) return;
+    const access = await authApi.permissions();
+    setProfile((current) => current ? {
+      ...current,
+      role: normalizeRole(access.roles[0]),
+      permissions: access.permissions,
+    } : current);
+  }, []);
+
+  useEffect(() => {
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === "visible" && user) {
+        void refreshPermissions().catch(() => undefined);
+      }
+    };
+    document.addEventListener("visibilitychange", refreshWhenVisible);
+    return () => document.removeEventListener("visibilitychange", refreshWhenVisible);
+  }, [refreshPermissions, user]);
+
   return (
-    <AuthContext.Provider value={{ user, profile, loading, signIn, signUp, signOut }}>
+    <AuthContext.Provider value={{ user, profile, loading, signIn, signOut, refreshPermissions }}>
       {children}
     </AuthContext.Provider>
   );

@@ -11,8 +11,8 @@ work is committed.
 | --- | --- | --- | --- | --- |
 | Shared API client | N/A | Integrated | All API-backed web features | Environment base URL, bearer injection, request IDs, idempotency, timeout, 204/JSON/GeoJSON parsing, Laravel error normalization, and expiring session-token storage. |
 | `SYS-01..02` | AVAILABLE | Pending | API readiness and capabilities | Client foundation is ready; endpoint adapters are not yet connected. |
-| `AUTH-01..03`, `AUTH-05..08` | AVAILABLE | Pending | Login, session, logout, password, permissions | Next dependency-valid task. |
-| `AUTH-04` | BLOCKED / UNDER CONSTRUCTION | Pending | Token refresh | Frontend must re-authenticate after expiry. |
+| `AUTH-01..03`, `AUTH-05..08` | AVAILABLE | Integrated | Login, session, logout, password, permissions | Laravel is authoritative for the bearer session and effective access. Password reset/change enforce the documented payloads. |
+| `AUTH-04` | BLOCKED / UNDER CONSTRUCTION | Under Construction | Token refresh | No request is sent. Expired or rejected sessions are cleared and the user must sign in again. |
 | `ORG-01..04`, `USR-01..05`, `RBAC-01..04` | AVAILABLE | Pending | Administration and access control | Permission namespace migration is required first. |
 | `SITE-01..04`, `BOUND-01..03`, `PLOT-01..02` | AVAILABLE | Pending | Survey planning and site workspaces | Preserve SRID 4326 and longitude/latitude order. |
 | `SITE-05`, `PLOT-03`, `PERMIT-01..02` | UNDER CONSTRUCTION | Pending | Site archive, plot update, permits | Must become unavailable UI with no fallback. |

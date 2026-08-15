@@ -5,8 +5,6 @@ import { PasswordField } from "../components/auth/PasswordField";
 import { Button } from "../components/common/Button";
 import { BrandLogo } from "../components/common/BrandLogo";
 import { useAuth } from "../context/AuthContext";
-import { profilesService } from "../services/profilesService";
-import { supabase } from "../services/supabaseClient";
 
 export function AdminLoginPage() {
   const { signIn, signOut } = useAuth();
@@ -23,15 +21,13 @@ export function AdminLoginPage() {
     setSubmitting(true);
     setError(null);
 
-    const { error: signInError } = await signIn(email, password);
+    const { error: signInError, profile } = await signIn(email.trim(), password);
     if (signInError) {
       setSubmitting(false);
       setError(signInError);
       return;
     }
 
-    const { data } = await supabase.auth.getUser();
-    const profile = data.user ? await profilesService.getById(data.user.id) : null;
     if (profile?.role !== "system_administrator") {
       await signOut();
       setSubmitting(false);

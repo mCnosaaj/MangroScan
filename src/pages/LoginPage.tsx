@@ -9,14 +9,12 @@ import {
 import { PasswordField } from "../components/auth/PasswordField";
 import { Button } from "../components/common/Button";
 import { BrandLogo } from "../components/common/BrandLogo";
-import {
-  isPublicSignupEnabled,
-  useAuth,
-} from "../context/AuthContext";
+import { useAuth } from "../context/AuthContext";
 
 export function LoginPage() {
   const { user, signIn } = useAuth();
   const location = useLocation();
+  const successMessage = (location.state as { message?: string } | null)?.message;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -107,6 +105,7 @@ export function LoginPage() {
             {error}
           </div>
         ) : null}
+        {successMessage ? <div className="success-message" role="status">{successMessage}</div> : null}
 
         <form className="space-y-5" onSubmit={submit}>
           <label className="block">
@@ -215,21 +214,12 @@ export function LoginPage() {
         </form>
 
         <footer className="mt-7 border-t border-slate-200 pt-5 text-center">
-          {isPublicSignupEnabled ? (
-            <p className="text-sm leading-6 text-slate-600">
-              Don&apos;t have an account?{" "}
-              <Link
-                className="font-semibold text-emerald-700 underline-offset-4 hover:underline"
-                to="/signup"
-              >
-                Create one
-              </Link>
-            </p>
-          ) : (
-            <p className="text-sm leading-6 text-slate-600">
-              Need access? Ask a System Administrator for an account.
-            </p>
-          )}
+          <p className="text-sm leading-6 text-slate-600">
+            <Link className="font-semibold text-emerald-700 underline-offset-4 hover:underline" to="/forgot-password">Forgot your password?</Link>
+          </p>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            Need access? Ask a System Administrator for an account.
+          </p>
 
           <p className="mt-2 text-xs leading-5 text-slate-500">
             Administrator?{" "}

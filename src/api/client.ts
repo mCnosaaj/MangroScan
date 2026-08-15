@@ -1,7 +1,7 @@
 import { createApiClient } from "./clientCore";
 import { apiTokenStore } from "./tokenStore";
 
-const configuredBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? "").trim();
+const configuredBaseUrl = (import.meta.env?.VITE_API_BASE_URL ?? "").trim();
 
 export const apiConfigError = configuredBaseUrl
   ? null
