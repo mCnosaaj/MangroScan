@@ -188,7 +188,7 @@ export function AppProvider({ children }: PropsWithChildren) {
         if (loaded) setSettings(loaded);
         else settingsService.upsert(user.id, defaultSettings).catch(() => undefined);
       })
-      .catch(() => flash("Could not load settings from Supabase.", "error"));
+      .catch(() => flash("Managed settings are under construction in the MangroScan API.", "info"));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
 
