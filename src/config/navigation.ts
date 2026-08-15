@@ -41,6 +41,7 @@ export const navigation: NavigationItem[] = [
     ],
   },
   { id: "admin-users", label: "Users", href: "/admin/users", icon: Users, requiredPermissions: ["users.manage"] },
+  { id: "admin-organizations", label: "Organizations", href: "/admin/organizations", icon: Users, requiredPermissions: ["organizations.manage"] },
   {
     id: "admin-access", label: "Access Control", icon: ShieldCheck,
     children: [

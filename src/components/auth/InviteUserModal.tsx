@@ -33,7 +33,7 @@ export function InviteUserModal({ open, onClose, onInvited, assignableRoles }: I
     setError(null);
     try {
       const { warning } = await profilesService.inviteUser(form);
-      showToast(warning ?? `Invitation sent to ${form.email}.`, warning ? "info" : "success");
+      showToast(warning ?? `Managed account created for ${form.email}.`, warning ? "info" : "success");
       onInvited();
       close();
     } catch (inviteError) {
@@ -45,10 +45,10 @@ export function InviteUserModal({ open, onClose, onInvited, assignableRoles }: I
 
   return (
     <Modal
-      description="Send an email invitation. The recipient sets their own password through the invite link."
+      description="Create a managed Laravel account. Enter the exact organization name and an available role."
       onClose={close}
       open={open}
-      title="Invite User"
+      title="Create user"
     >
       {error ? <p className="auth-error">{error}</p> : null}
       <form className="form-grid" onSubmit={submit}>
@@ -62,12 +62,12 @@ export function InviteUserModal({ open, onClose, onInvited, assignableRoles }: I
           />
         </label>
         <label className="field">
-          <span>Full name</span>
-          <input value={form.name} onChange={(e) => set("name", e.target.value)} />
+          <span>Full name <b>*</b></span>
+          <input required value={form.name} onChange={(e) => set("name", e.target.value)} />
         </label>
         <label className="field">
-          <span>Organization</span>
-          <input value={form.organization} onChange={(e) => set("organization", e.target.value)} />
+          <span>Organization name <b>*</b></span>
+          <input required value={form.organization} onChange={(e) => set("organization", e.target.value)} />
         </label>
         <label className="field field--wide">
           <span>Assigned role</span>
@@ -80,7 +80,7 @@ export function InviteUserModal({ open, onClose, onInvited, assignableRoles }: I
         <div className="modal-actions field--wide">
           <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
           <Button disabled={submitting} icon={<Send size={16} />} type="submit">
-            {submitting ? "Sending invite..." : "Send Invitation"}
+            {submitting ? "Creating user..." : "Create user"}
           </Button>
         </div>
       </form>

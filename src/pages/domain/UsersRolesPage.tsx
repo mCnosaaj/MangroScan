@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   Button,
   InviteUserModal,
+  Modal,
   PageHeader,
   Plus,
   Search,
@@ -15,11 +16,13 @@ import {
   useEffect,
   useState,
 } from "./shared";
+import type { FormEvent } from "react";
+import { adminAccessApi, type UserResource } from "../../api/adminAccess";
 import { formatDateTime } from "../../utils/date";
 import { normalizeRole } from "../../lib/authz";
 import { TablePagination } from "../../components/common/TablePagination";
 
-const ACCOUNT_STATUSES = ["active", "suspended", "disabled"] as const;
+const ACCOUNT_STATUSES = ["active", "inactive"] as const;
 
 export function UsersRolesPage() {
   const { profile: currentProfile } = useAuth();
@@ -31,6 +34,8 @@ export function UsersRolesPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [assignableRoles, setAssignableRoles] = useState<string[]>([...ASSIGNABLE_ROLES]);
+  const [editingUser, setEditingUser] = useState<UserResource | null>(null);
+  const [savingUser, setSavingUser] = useState(false);
   const isAdmin = canManageAccounts(currentProfile?.role);
   const filtered = records.filter((record) =>
     `${record.name} ${record.email} ${record.organization} ${record.role} ${record.status}`
@@ -46,7 +51,7 @@ export function UsersRolesPage() {
         setRecords(items);
         setError(null);
       })
-      .catch(() => setError("Could not load users from Supabase."));
+      .catch(() => setError("Could not load users from the MangroScan API."));
 
   useEffect(() => {
     if (!isAdmin) {
@@ -81,10 +86,38 @@ export function UsersRolesPage() {
     });
   };
 
+  const openUser = (userId: string) => {
+    setError(null);
+    void adminAccessApi.getUser(userId)
+      .then((detail) => setEditingUser(detail.user))
+      .catch((failure) => setError(failure instanceof Error ? failure.message : "Could not load user details."));
+  };
+
+  const saveUser = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!editingUser) return;
+    setSavingUser(true);
+    try {
+      await adminAccessApi.updateUser(editingUser.user_id, {
+        first_name: editingUser.first_name,
+        middle_name: editingUser.middle_name,
+        last_name: editingUser.last_name,
+        position_title: editingUser.position_title,
+        email: editingUser.email,
+      });
+      setEditingUser(null);
+      await reload();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not update the user.");
+    } finally {
+      setSavingUser(false);
+    }
+  };
+
   return (
     <div className="page">
       <PageHeader
-        actions={isAdmin ? <Button icon={<Plus size={17} />} onClick={() => setInviting(true)}>Invite User</Button> : undefined}
+        actions={isAdmin ? <Button icon={<Plus size={17} />} onClick={() => setInviting(true)}>Create user</Button> : undefined}
         description="Manage MangroScan accounts, lifecycle state, and module permissions for each role."
         eyebrow="users - roles - permissions - organizations"
         title="Users & Role-Based Access"
@@ -115,11 +148,12 @@ export function UsersRolesPage() {
                 <th>Assigned role</th>
                 <th>Status</th>
                 <th>Last login</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={5}>Loading accounts...</td></tr>
+                <tr><td colSpan={6}>Loading accounts...</td></tr>
               ) : visible.map((user) => {
                 const isSelf = user.id === currentProfile?.id;
                 return (
@@ -147,6 +181,7 @@ export function UsersRolesPage() {
                       ) : <StatusBadge status={user.status} />}
                     </td>
                     <td>{user.lastLogin ? formatDateTime(user.lastLogin) : "Not yet signed in"}</td>
+                    <td><Button size="sm" variant="outline" onClick={() => openUser(user.id)}>Edit details</Button></td>
                   </tr>
                 );
               })}
@@ -174,7 +209,7 @@ export function UsersRolesPage() {
           ].flatMap((row) => row.map((cell, index) => <span key={`${row[0]}-${index}`}>{cell}</span>))}
         </div>
         <p className="prototype-note">
-          <ShieldCheck size={17} /> Accounts and module writes are enforced by Supabase row-level security policies.
+          <ShieldCheck size={17} /> Accounts and effective permissions are enforced by Laravel authorization middleware.
         </p>
       </section>
       <InviteUserModal
@@ -183,6 +218,16 @@ export function UsersRolesPage() {
         onInvited={() => { void reload(); }}
         open={inviting}
       />
+      <Modal open={Boolean(editingUser)} onClose={() => setEditingUser(null)} title="Edit user" description="Update the Laravel-managed profile fields for this account.">
+        {editingUser ? <form className="form-grid" onSubmit={saveUser}>
+          <label className="field"><span>First name</span><input required value={editingUser.first_name} onChange={(event)=>setEditingUser({...editingUser,first_name:event.target.value})}/></label>
+          <label className="field"><span>Middle name</span><input value={editingUser.middle_name??""} onChange={(event)=>setEditingUser({...editingUser,middle_name:event.target.value||null})}/></label>
+          <label className="field"><span>Last name</span><input required value={editingUser.last_name} onChange={(event)=>setEditingUser({...editingUser,last_name:event.target.value})}/></label>
+          <label className="field"><span>Position</span><input value={editingUser.position_title??""} onChange={(event)=>setEditingUser({...editingUser,position_title:event.target.value||null})}/></label>
+          <label className="field field--wide"><span>Email</span><input required type="email" value={editingUser.email} onChange={(event)=>setEditingUser({...editingUser,email:event.target.value})}/></label>
+          <div className="modal-actions field--wide"><Button type="button" variant="ghost" onClick={()=>setEditingUser(null)}>Cancel</Button><Button disabled={savingUser} type="submit">{savingUser?"Saving…":"Save user"}</Button></div>
+        </form> : null}
+      </Modal>
     </div>
   );
 }

@@ -34,8 +34,9 @@ const TrainingDatasetItems = lazy(() => import("../pages/admin/AdminDirectoryPag
 const SensorsDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.SensorsDirectoryPage})));
 const CalibrationsDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.CalibrationsDirectoryPage})));
 const DronesDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.DronesDirectoryPage})));
-const PermissionsDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.PermissionsDirectoryPage})));
-const RolesDirectory = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.RolesDirectoryPage})));
+const PermissionsDirectory = lazy(() => import("../pages/admin/AccessAdministrationPages").then((m) => ({default:m.PermissionsDirectoryPage})));
+const RolesDirectory = lazy(() => import("../pages/admin/AccessAdministrationPages").then((m) => ({default:m.RolesDirectoryPage})));
+const OrganizationsDirectory = lazy(() => import("../pages/admin/AccessAdministrationPages").then((m) => ({default:m.OrganizationsDirectoryPage})));
 const UsersDirectory = lazy(() => import("../pages/domain/UsersRolesPage").then((m) => ({default:m.UsersRolesPage})));
 const ProcessingJobs = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.ProcessingJobsPage})));
 const AIManagement = lazy(() => import("../pages/admin/AIServiceManagementPage").then((m) => ({default:m.AIServiceManagementPage})));
@@ -106,6 +107,9 @@ export function AppRoutes() {
         </Route>
         <Route element={<PermissionRoute required={["users.manage"]}/>}>
           <Route path="/admin/users" element={<UsersDirectory/>}/><Route path="/admin/users/:userId" element={<UsersDirectory/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["organizations.manage"]}/>}>
+          <Route path="/admin/organizations" element={<OrganizationsDirectory/>}/>
         </Route>
         <Route element={<PermissionRoute required={["roles.manage"]}/>}>
           <Route path="/admin/access" element={<Navigate replace to="/admin/access/roles"/>}/>

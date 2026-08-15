@@ -1,150 +1,91 @@
-import { supabase } from "./supabaseClient";
+import { adminAccessApi, type OrganizationResource, type RoleResource, type UserDetail, type UserResource } from "../api/adminAccess";
 import { normalizeRole, type AppRole, type PermissionCode } from "../lib/authz";
 
 export interface Profile {
-  id: string;
-  name: string;
-  email: string;
-  role: AppRole | null;
-  permissions: PermissionCode[];
-  organization: string;
-  status: string;
-  lastLogin: string;
+  id: string; name: string; email: string; role: AppRole | null; permissions: PermissionCode[];
+  organization: string; status: string; lastLogin: string;
+}
+export interface ProfileDirectoryEntry { id: string; name: string; role: string }
+export interface RoleOption { id: string; code: string; displayName: string }
+
+function fullName(user: UserResource) {
+  return [user.first_name, user.middle_name, user.last_name].filter(Boolean).join(" ");
 }
 
-export interface ProfileDirectoryEntry {
-  id: string;
-  name: string;
-  role: string;
-}
-
-interface ProfileRow {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-  organization: string;
-  status: string;
-  last_login: string | null;
-}
-
-export interface RoleOption {
-  code: string;
-  displayName: string;
-}
-
-interface AuthorizationRow {
-  user_id: string;
-  name: string;
-  email: string;
-  organization: string;
-  status: string;
-  role_code: string | null;
-  permissions: string[] | null;
-}
-interface DirectoryRow {
-  user_id: string; name: string; email: string; organization: string;
-  status: string; role_code: string | null; last_login_at: string | null;
-}
-
-const COLUMNS = "id, name, email, role, organization, status, last_login";
-
-function toProfile(row: ProfileRow): Profile {
+function toProfile(user: UserResource, organization?: OrganizationResource, roles: RoleResource[] = []): Profile {
   return {
-    id: row.id,
-    name: row.name,
-    email: row.email,
-    role: normalizeRole(row.role),
+    id: user.user_id,
+    name: fullName(user),
+    email: user.email,
+    role: normalizeRole(roles[0]?.role_code),
     permissions: [],
-    organization: row.organization,
-    status: row.status,
-    lastLogin: row.last_login ?? "",
+    organization: organization?.organization_name ?? user.organization_id,
+    status: user.is_active === false ? "inactive" : "active",
+    lastLogin: "",
   };
 }
 
 export const profilesService = {
   async getById(id: string): Promise<Profile | null> {
-    const authorization = await supabase.rpc("get_current_authorization").maybeSingle();
-    if (!authorization.error && authorization.data) {
-      const row = authorization.data as AuthorizationRow;
-      return {
-        id: row.user_id,
-        name: row.name,
-        email: row.email,
-        organization: row.organization,
-        status: row.status,
-        role: normalizeRole(row.role_code),
-        permissions: (row.permissions ?? []) as PermissionCode[],
-        lastLogin: "",
-      };
-    }
-    const { data, error } = await supabase
-      .from("profiles")
-      .select(COLUMNS)
-      .eq("id", id)
-      .maybeSingle();
-    if (error) throw error;
-    return data ? toProfile(data) : null;
+    const detail = await adminAccessApi.getUser(id);
+    const organization = (await adminAccessApi.listOrganizations({ per_page: 100 }))
+      .find((item) => item.organization_id === detail.user.organization_id);
+    return toProfile(detail.user, organization, detail.roles);
   },
-
   async list(): Promise<Profile[]> {
-    const { data, error } = await supabase.rpc("list_users_with_roles");
-    if (error) throw error;
-    return ((data ?? []) as DirectoryRow[]).map((row) => ({
-      id: row.user_id, name: row.name, email: row.email, organization: row.organization,
-      status: row.status, role: normalizeRole(row.role_code), permissions: [],
-      lastLogin: row.last_login_at ?? "",
+    const [users, organizations] = await Promise.all([
+      adminAccessApi.listUsers({ per_page: 100 }),
+      adminAccessApi.listOrganizations({ per_page: 100 }),
+    ]);
+    const organizationById = new Map(organizations.map((item) => [item.organization_id, item]));
+    const details = await Promise.all(users.map((user) =>
+      adminAccessApi.getUser(user.user_id).catch((): UserDetail => ({ user, roles: [] })),
+    ));
+    return details.map((detail) => toProfile(
+      detail.user,
+      organizationById.get(detail.user.organization_id),
+      detail.roles,
+    ));
+  },
+  async listDirectory(): Promise<ProfileDirectoryEntry[]> {
+    return (await this.list()).map((profile) => ({
+      id: profile.id, name: profile.name, role: profile.role ?? "",
     }));
   },
-
-  async listDirectory(): Promise<ProfileDirectoryEntry[]> {
-    const { data, error } = await supabase.rpc("list_profile_directory");
-    if (error) throw error;
-    return (data ?? []) as ProfileDirectoryEntry[];
-  },
-
   async listRoles(): Promise<RoleOption[]> {
-    const { data, error } = await supabase.from("roles").select("code,display_name").order("display_name");
-    if (error) throw error;
-    return (data ?? []).map((row) => ({ code: row.code, displayName: row.display_name }));
+    return (await adminAccessApi.listRoles()).map((role) => ({
+      id: role.role_id, code: role.role_code, displayName: role.role_name,
+    }));
   },
-
-  async updateRole(id: string, role: string): Promise<void> {
-    const { error } = await supabase.rpc("assign_user_role", { p_user_id: id, p_role_code: role });
-    if (error) throw error;
+  async updateRole(id: string, roleCode: string): Promise<void> {
+    const role = (await adminAccessApi.listRoles()).find((item) => item.role_code === roleCode);
+    if (!role) throw new Error(`Role ${roleCode} is not available.`);
+    await adminAccessApi.setUserRoles(id, [role.role_id]);
   },
-
   async updateStatus(id: string, status: string): Promise<void> {
-    const { error } = await supabase.from("users").update({ status }).eq("user_id", id);
-    if (error) throw error;
+    await adminAccessApi.setUserActivation(id, status === "active");
   },
-
   async inviteUser(input: { email: string; name: string; organization: string; role: string }): Promise<{ warning?: string }> {
-    const { data: { session } } = await supabase.auth.getSession();
-    if (!session?.access_token) throw new Error("Sign in again before inviting users.");
-
-    const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL ?? "").trim().replace(/\/$/, "");
-    const anonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY ?? "").trim();
-
-    let response: Response;
-    try {
-      response = await fetch(`${supabaseUrl}/functions/v1/invite-user`, {
-        method: "POST",
-        headers: {
-          apikey: anonKey,
-          authorization: `Bearer ${session.access_token}`,
-          "content-type": "application/json",
-        },
-        body: JSON.stringify(input),
-      });
-    } catch {
-      throw new Error("Could not reach the invite function. Is it deployed?");
-    }
-
-    const data = await response.json().catch(() => null) as { error?: string; warning?: string } | null;
-    if (!response.ok) {
-      throw new Error(data?.error ?? `Invite request failed (HTTP ${response.status}).`);
-    }
-    return { warning: data?.warning };
+    const [organizations, roles] = await Promise.all([
+      adminAccessApi.listOrganizations({ per_page: 100 }),
+      adminAccessApi.listRoles(),
+    ]);
+    const organization = organizations.find((item) =>
+      item.organization_id === input.organization
+      || item.organization_name.toLowerCase() === input.organization.trim().toLowerCase(),
+    );
+    const role = roles.find((item) => item.role_id === input.role || item.role_code === input.role);
+    if (!organization) throw new Error("Select an organization by its exact name.");
+    if (!role) throw new Error("Select an available Laravel role.");
+    const parts = input.name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length < 2) throw new Error("Enter the user's first and last name.");
+    await adminAccessApi.createUser({
+      organization_id: organization.organization_id,
+      first_name: parts[0],
+      last_name: parts.slice(1).join(" "),
+      email: input.email.trim(),
+      roles: [role.role_id],
+    });
+    return {};
   },
 };

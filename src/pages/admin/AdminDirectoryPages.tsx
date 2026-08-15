@@ -62,17 +62,6 @@ const calibrationFields: AdminField[] = [
   { name: "notes", label: "Notes", type: "textarea", wide: true },
 ];
 
-const roleFields: AdminField[] = [
-  { name: "code", label: "Role code", required: true, placeholder: "field_coordinator" },
-  { name: "display_name", label: "Display name", required: true, placeholder: "Field Coordinator" },
-  { name: "permission_codes", label: "Granted permissions", type: "multiselect", lookup: { table: "permissions", value: "code", label: "code" }, wide: true },
-];
-
-const permissionFields: AdminField[] = [
-  { name: "code", label: "Permission code", required: true, placeholder: "custom.module.action" },
-  { name: "description", label: "Description", type: "textarea", required: true, wide: true },
-];
-
 export function MissionDirectoryPage() {
   return <AdminRegistry
     title="Mission Management"
@@ -132,12 +121,6 @@ export function SensorsDirectoryPage() {
 }
 export function CalibrationsDirectoryPage() {
   return <AdminRegistry title="Sensor Calibrations" description="Record calibration method, validity period, evidence file, and notes." table="sensor_calibrations" columns={["calibration_id", "sensor_id", "calibrated_at", "calibrated_by", "method", "valid_until", "is_valid", "file_path", "notes"]} entity="calibration" fields={calibrationFields} searchColumns={["calibrated_by", "method", "file_path", "notes"]} createLabel="Record calibration" />;
-}
-export function PermissionsDirectoryPage() {
-  return <AdminRegistry title="Permission Catalog" description="Create custom permission definitions for role-based access control." table="permissions" columns={["permission_id", "code", "description"]} entity="permission" fields={permissionFields} searchColumns={["code", "description"]} createLabel="Create permission" />;
-}
-export function RolesDirectoryPage() {
-  return <AdminRegistry title="Roles and Access Profiles" description="Create custom access profiles and grant their module permissions. Seeded system roles remain protected." table="role_access_profiles" columns={["role_id", "code", "display_name", "is_system"]} selectColumns={["permission_codes"]} entity="role" fields={roleFields} searchColumns={["code", "display_name"]} createLabel="Create role" protectSystemRecords />;
 }
 export function UsersDirectoryPage() {
   return <UsersRolesPage />;
