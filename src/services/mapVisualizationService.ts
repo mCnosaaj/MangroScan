@@ -1,6 +1,7 @@
 import { surveyPlanningApi } from "../api/surveyPlanning";
-import{supabase}from"./supabaseClient";
-async function rpc<T>(name:string,args:Record<string,unknown>):Promise<T>{const{data,error}=await supabase.rpc(name,args);if(error)throw error;return data as T;}
+import { operationsApi } from "../api/operations";
+import { resultsApi } from "../api/results";
+import { mediaApi } from "../api/media";
 export const mapVisualizationService={
  site:async(id:string)=>{
   const [{site},boundaries,plots]=await Promise.all([
@@ -13,17 +14,21 @@ export const mapVisualizationService={
   } satisfies Record<string,unknown>;
  },
  mission:async(id:string)=>{
-  const [workspace,coverage]=await Promise.all([
-   rpc<Record<string,unknown>>("get_mission_map",{p_mission:id}),
-   rpc<{features:GeoJSON.Feature[]}>("get_mission_coverage_geojson",{p_mission_id:id}),
+  const detail=await operationsApi.getMission(id);
+  const[boundaries,plots,flights,trees]=await Promise.all([
+   surveyPlanningApi.listBoundaries(detail.mission.site_id),surveyPlanningApi.listPlots(detail.mission.site_id),operationsApi.listFlights(id,{per_page:100}),resultsApi.getTreeGeoJson(id),
   ]);
-  const coverageFeatures=coverage.features??[];
+  const media=(await Promise.all(flights.map((flight)=>mediaApi.listMedia(flight.flight_session_id,{per_page:100})))).flat();
   return {
-   ...workspace,
-   coverage:coverageFeatures,
-   recapture_areas:coverageFeatures.filter((item)=>["recapture","uncovered","excluded"].includes(String(item.properties?.coverage_type))),
+   site:{
+    boundaries:boundaries.map((boundary)=>({type:"Feature",geometry:boundary.boundary_geom,properties:{name:boundary.boundary_name}})),
+    plots:plots.map((plot)=>({type:"Feature",geometry:plot.plot_geom,properties:{name:plot.plot_name??plot.plot_code}})),
+    trees:trees.features,
+   },
+   flights:flights.map((flight)=>({...flight,route:null})),coverage:[],recapture_areas:[],
+   media:media.filter((item)=>item.capture_location).map((item)=>({type:"Feature",geometry:item.capture_location,properties:{media_asset_id:item.media_asset_id,file_name:item.file_name}})),
   };
  },
- flight:(id:string)=>rpc<Record<string,unknown>>("get_flight_route_map",{p_flight:id}),
- results:(id:string)=>rpc<{type:"FeatureCollection";features:GeoJSON.Feature[]}>("get_mission_ai_results",{p_mission:id}),
+ flight:async(id:string)=>{const[detail,media]=await Promise.all([operationsApi.getFlight(id),mediaApi.listMedia(id,{per_page:100})]);return{waypoints:[],captures:media.filter((item)=>item.capture_location).map((item)=>({type:"Feature",geometry:item.capture_location,properties:{media_asset_id:item.media_asset_id,file_name:item.file_name}})),takeoff:detail.flight.takeoff_location,landing:detail.flight.landing_location,plots:[],recapture_areas:[]};},
+ results:(id:string)=>resultsApi.getTreeGeoJson(id),
 };

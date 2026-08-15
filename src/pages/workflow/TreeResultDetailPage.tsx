@@ -69,7 +69,6 @@ export function TreeResultDetailPage() {
   const species = (data?.species_predictions ?? []) as DetailRecord[];
   const heights = (data?.height_estimations ?? []) as DetailRecord[];
   const ages = (data?.age_estimations ?? []) as DetailRecord[];
-  const validations = (data?.validation_matches ?? []) as DetailRecord[];
   const map = data?.map as GeoJSON.FeatureCollection | undefined;
   const mapLayers = useMemo<SpatialLayer[]>(() => [{
     id: "tree",
@@ -84,14 +83,14 @@ export function TreeResultDetailPage() {
       description="Mission-contextual detection, ranked species predictions, height estimates, approximate age, source evidence, model provenance, and validation history."
       actions={<Link className="button button--outline" to={`/research/analysis/tree-detection?mission=${text(mission, "id", "")}`}><ArrowLeft size={15}/> Back to analysis</Link>}
     />
-    {loading && <div className="analysis-loading" role="status">Loading tree provenance from Supabase…</div>}
+    {loading && <div className="analysis-loading" role="status">Loading tree provenance from the MangroScan API…</div>}
     {error && <section className="enterprise-error"><div><strong>Tree result could not be loaded</strong><p>{error}</p></div></section>}
     {data && !loading && <>
       <section className="tree-detail-context">
         <article className="panel"><MapPinned/><span>Survey context</span><strong>{text(site, "name")}</strong><small>{text(mission, "code")} · {text(flight, "code")}</small></article>
         <article className="panel"><Database/><span>Model provenance</span><strong>{text(model, "name")}</strong><small>{text(model, "version")} · {text(run, "run_status")}</small></article>
         <article className="panel"><FileImage/><span>Source evidence</span><strong>{text(source, "file_name")}</strong><small>{text(source, "quality_status")}</small></article>
-        <article className="panel"><span>Validation</span><StatusBadge status={text(observation, "validation_status", "unvalidated")}/><small>{validations.length} linked match records</small></article>
+        <article className="panel"><span>Validation</span><StatusBadge status={text(observation, "validation_status", "unvalidated")}/><small>Mutation workflow Under Construction</small></article>
       </section>
 
       <section className="panel tree-detail-map">
@@ -142,14 +141,7 @@ export function TreeResultDetailPage() {
         { key: "assumptions", label: "Assumptions" },
       ]}/></section>}
 
-      {activeTab === "validation" && <section className="panel table-panel tree-detail-section"><div className="panel__header"><div><span className="section-kicker">Ground-truth history</span><h2>Validation matches</h2></div></div><DataTable empty="No validation matches" rows={validations} columns={[
-        { key: "decision", label: "Decision" },
-        { key: "distance_error_m", label: "Spatial error" },
-        { key: "height_error_m", label: "Height error" },
-        { key: "age_error_years", label: "Age error" },
-        { key: "species_correct", label: "Species correct" },
-        { key: "matched_at", label: "Matched" },
-      ]}/></section>}
+      {activeTab === "validation" && <section className="panel tree-detail-section"><div className="panel__header"><div><span className="section-kicker">CONF / VAL / MATCH</span><h2>Validation matches</h2></div></div><div className="contextual-empty"><strong>Under Construction</strong><p>The Laravel confidence, validation-session, ground-truth, and matching endpoints are unavailable. Original AI predictions remain visible and unchanged.</p></div></section>}
     </>}
   </div>;
 }

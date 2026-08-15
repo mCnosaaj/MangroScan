@@ -1,5 +1,8 @@
 import type { FeatureCollection } from "geojson";
-import { supabase } from "./supabaseClient";
+import { operationsApi } from "../api/operations";
+import { surveyPlanningApi } from "../api/surveyPlanning";
+import { resultsApi, type TreeObservationResource } from "../api/results";
+import { aiApi } from "../api/ai";
 
 export type AnalysisKind =
   | "tree-detection"
@@ -175,34 +178,87 @@ export interface AnalysisPayload {
   missing_reasons: string[];
 }
 
-const RPC_BY_KIND: Record<AnalysisKind, string> = {
-  "tree-detection": "get_tree_detection_analysis",
-  "species-classification": "get_species_analysis",
-  "canopy-height": "get_canopy_height_analysis",
-  "age-approximation": "get_age_analysis",
-};
-
 export async function getResearcherAnalysisScopes(): Promise<ResearcherAnalysisScope> {
-  const { data, error } = await supabase.rpc("get_researcher_analysis_scopes");
-  if (error) throw error;
-  return data as ResearcherAnalysisScope;
+  const [sites, missions, models] = await Promise.all([
+    surveyPlanningApi.listSites({ per_page: 100 }), operationsApi.listMissions({ per_page: 100 }), aiApi.listModels(),
+  ]);
+  const siteNames = new Map(sites.map((site) => [site.site_id, site.site_name]));
+  const modelDetails = await Promise.all(models.map((model) => aiApi.getModel(model.model_id)));
+  const modelVersions = modelDetails.flatMap(({ model, versions }) => versions.map((version) => ({
+    model_version_id: version.model_version_id, version_label: version.version_label, model_name: model.model_name, task_type: model.model_type,
+  })));
+  const scopedMissions = await Promise.all(missions.map(async (mission) => {
+    const [flights, trees] = await Promise.all([
+      operationsApi.listFlights(mission.mission_id, { per_page: 100 }), resultsApi.listTrees({ mission_id: mission.mission_id, per_page: 100 }),
+    ]);
+    return {
+      site_id: mission.site_id, site_name: siteNames.get(mission.site_id) ?? "Unknown site", mission_id: mission.mission_id,
+      mission_code: mission.mission_code, mission_title: mission.mission_title, mission_status: mission.status,
+      planned_start: mission.planned_start_at ?? "", coverage_target_ha: mission.coverage_target_hectares ?? null,
+      coverage_completed_ha: Number(mission.coverage_completed_hectares ?? 0),
+      result_counts: {
+        tree_detection: trees.length,
+        species_classification: trees.filter((tree) => tree.final_species_id).length,
+        canopy_height: trees.filter((tree) => tree.final_height_meters != null).length,
+        age_approximation: trees.filter((tree) => tree.final_estimated_age_years != null).length,
+      },
+      flights: flights.map((flight) => ({ flight_session_id: flight.flight_session_id, flight_code: flight.flight_code, status: flight.status, review_status: flight.status, started_at: flight.started_at ?? null })),
+      model_versions: modelVersions,
+    };
+  }));
+  return {
+    sites: sites.map((site) => ({ site_id: site.site_id, site_code: site.site_code, site_name: site.site_name, status: site.status, mission_count: missions.filter((mission) => mission.site_id === site.site_id).length })),
+    missions: scopedMissions,
+  };
 }
 
 export async function getAnalysisPayload(kind: AnalysisKind, filters: AnalysisFilters): Promise<AnalysisPayload> {
-  const args: Record<string, unknown> = {
-    p_mission_id: filters.missionId,
-    p_page: filters.page,
-    p_page_size: filters.pageSize,
+  const missionDetail = await operationsApi.getMission(filters.missionId);
+  const mission = missionDetail.mission;
+  const [siteDetail, flights, rawTrees, treeMap, boundaries, jobs] = await Promise.all([
+    surveyPlanningApi.getSite(mission.site_id), operationsApi.listFlights(mission.mission_id, { per_page: 100 }),
+    resultsApi.listTrees({ mission_id: mission.mission_id, ...(filters.flightId ? { flight_id: filters.flightId } : {}), ...(filters.validationStatus && ["unvalidated", "validated", "corrected", "rejected"].includes(filters.validationStatus) ? { validation_status: filters.validationStatus } : {}), ...(filters.confidenceMin !== undefined ? { min_confidence: filters.confidenceMin } : {}), per_page: 100 }),
+    resultsApi.getTreeGeoJson(mission.mission_id), surveyPlanningApi.listBoundaries(mission.site_id), aiApi.listJobs({ mission_id: mission.mission_id, per_page: 100 }),
+  ]);
+  const site = siteDetail.site;
+  const flightCodes = new Map(flights.map((flight) => [flight.flight_session_id, flight.flight_code]));
+  const trees = rawTrees.filter((tree) => {
+    const created = new Date(tree.created_at ?? 0);
+    return (filters.confidenceMax === undefined || Number(tree.detection_confidence ?? 0) <= filters.confidenceMax)
+      && (!filters.dateFrom || created >= new Date(`${filters.dateFrom}T00:00:00Z`))
+      && (!filters.dateTo || created <= new Date(`${filters.dateTo}T23:59:59Z`));
+  });
+  const base = (tree: TreeObservationResource): Omit<AnalysisRecord, "result_id" | "confidence" | "result_label" | "numeric_value" | "species_name" | "rank_no" | "classification_basis" | "estimation_method" | "source_dataset_id" | "min_age_years" | "max_age_years" | "assumptions"> => ({
+    tree_observation_id: tree.tree_observation_id, tree_code: tree.tree_code, site_id: site.site_id, site_code: site.site_code, site_name: site.site_name,
+    mission_id: mission.mission_id, mission_code: mission.mission_code, mission_title: mission.mission_title, mission_status: mission.status,
+    survey_date: mission.actual_start_at ?? mission.planned_start_at ?? "", coverage_target_ha: mission.coverage_target_hectares ?? null,
+    coverage_completed_ha: Number(mission.coverage_completed_hectares ?? 0), flight_session_id: tree.flight_session_id ?? null,
+    flight_code: tree.flight_session_id ? flightCodes.get(tree.flight_session_id) ?? tree.flight_session_id : null, flight_review_status: null,
+    processing_job_id: null, model_run_id: tree.model_run_id ?? null, model_version_id: null, version_label: null, model_id: null, model_name: null,
+    model_task_type: null, source_media_id: tree.source_media_id ?? null, source_file_name: null, source_product_id: null,
+    validation_status: tree.validation_status, ground_truth_height_m: null, height_error_m: null, ground_truth_age_years: null, age_error_years: null,
+    growth_model_name: null, location: tree.tree_location ?? { type: "GeometryCollection", geometries: [] }, crown_polygon: tree.crown_polygon ?? null,
+    bounding_box: tree.bounding_box ?? null, created_at: tree.created_at ?? "",
+  });
+  const groups = await Promise.all(trees.map(async (tree): Promise<AnalysisRecord[]> => {
+    if (kind === "tree-detection") return [{ ...base(tree), result_id: tree.tree_observation_id, confidence: tree.detection_confidence ?? null, result_label: "Tree detection", numeric_value: null, species_name: null, rank_no: null, classification_basis: null, estimation_method: null, source_dataset_id: null, min_age_years: null, max_age_years: null, assumptions: null }];
+    if (kind === "species-classification") return (await resultsApi.getSpeciesResults(tree.tree_observation_id)).map((result) => ({ ...base(tree), result_id: result.classification_result_id, confidence: result.confidence_score ?? null, result_label: result.predicted_species_id ?? "Unclassified", numeric_value: null, species_name: result.predicted_species_id ?? null, rank_no: result.rank_no ?? null, classification_basis: result.classification_basis ?? null, estimation_method: null, source_dataset_id: null, min_age_years: null, max_age_years: null, assumptions: null }));
+    if (kind === "canopy-height") return (await resultsApi.getHeightResults(tree.tree_observation_id)).map((result) => ({ ...base(tree), result_id: result.height_estimation_id, confidence: result.height_confidence_score ?? null, result_label: result.method ?? "Height estimate", numeric_value: result.height_meters ?? null, species_name: null, rank_no: null, classification_basis: null, estimation_method: result.method ?? null, source_dataset_id: result.source_dataset_id ?? null, min_age_years: null, max_age_years: null, assumptions: result.measurement_notes ?? null }));
+    return (await resultsApi.getAgeResults(tree.tree_observation_id)).map((result) => ({ ...base(tree), result_id: result.age_estimation_id, confidence: result.confidence_score ?? null, result_label: "Approximate age", numeric_value: result.estimated_age_years ?? null, species_name: null, rank_no: null, classification_basis: null, estimation_method: null, source_dataset_id: null, min_age_years: result.min_estimated_age_years ?? null, max_age_years: result.max_estimated_age_years ?? null, assumptions: result.assumptions ?? null, growth_model_name: result.growth_model_id ?? null }));
+  }));
+  const allRecords = groups.flat();
+  const start = (filters.page - 1) * filters.pageSize;
+  const records = allRecords.slice(start, start + filters.pageSize);
+  const confidences = allRecords.map((record) => record.confidence).filter((value): value is number => value != null);
+  const values = allRecords.map((record) => record.numeric_value).filter((value): value is number => value != null).sort((a, b) => a - b);
+  const series = (items: string[]) => [...new Set(items)].map((label) => ({ label, value: items.filter((item) => item === label).length }));
+  const emptyCollection: FeatureCollection = { type: "FeatureCollection", features: [] };
+  return {
+    kind,
+    context: { site_id: site.site_id, site_code: site.site_code, site_name: site.site_name, mission_id: mission.mission_id, mission_code: mission.mission_code, mission_title: mission.mission_title, mission_status: mission.status, survey_date: mission.actual_start_at ?? mission.planned_start_at ?? "", flight_count: flights.length, approved_flights: flights.filter((flight) => flight.status === "completed").length, coverage_target_ha: mission.coverage_target_hectares ?? null, coverage_completed_ha: Number(mission.coverage_completed_hectares ?? 0), processing_complete: jobs.some((job) => job.job_status === "completed"), validation_progress: { total: trees.length, validated: trees.filter((tree) => tree.validation_status !== "unvalidated").length } },
+    summary: { total: allRecords.length, validated: allRecords.filter((record) => record.validation_status !== "unvalidated").length, high_confidence: confidences.filter((value) => value >= .85).length, low_confidence: confidences.filter((value) => value < .65).length, average: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null, median: values.length ? values[Math.floor(values.length / 2)] : null, minimum: values[0] ?? null, maximum: values.at(-1) ?? null },
+    charts: { confidence_distribution: [{ label: "High (≥85%)", value: confidences.filter((value) => value >= .85).length }, { label: "Medium", value: confidences.filter((value) => value >= .65 && value < .85).length }, { label: "Low (<65%)", value: confidences.filter((value) => value < .65).length }], by_flight: series(allRecords.map((record) => record.flight_code ?? "Mission-level")), by_plot: [], by_species: series(allRecords.map((record) => record.species_name).filter((value): value is string => Boolean(value))), validation: series(allRecords.map((record) => record.validation_status)), value_distribution: [], trend: [], ground_truth_comparison: [] },
+    layers: { site_boundary: { type: "FeatureCollection", features: boundaries.map((boundary) => ({ type: "Feature", geometry: boundary.boundary_geom, properties: { boundary_id: boundary.boundary_id, name: boundary.boundary_name } })) }, mission_coverage: emptyCollection, flight_routes: emptyCollection, results: treeMap, validation_points: emptyCollection },
+    records, total_count: allRecords.length, page: filters.page, page_size: filters.pageSize, missing_reasons: allRecords.length ? [] : ["processing_results_not_available"],
   };
-  if (filters.flightId) args.p_flight_id = filters.flightId;
-  if (filters.modelVersionId) args.p_model_version_id = filters.modelVersionId;
-  if (filters.dateFrom) args.p_date_from = `${filters.dateFrom}T00:00:00.000Z`;
-  if (filters.dateTo) args.p_date_to = `${filters.dateTo}T23:59:59.999Z`;
-  if (filters.validationStatus) args.p_validation_status = filters.validationStatus;
-  if (filters.confidenceMin !== undefined) args.p_confidence_min = filters.confidenceMin;
-  if (filters.confidenceMax !== undefined) args.p_confidence_max = filters.confidenceMax;
-
-  const { data, error } = await supabase.rpc(RPC_BY_KIND[kind], args);
-  if (error) throw error;
-  return data as AnalysisPayload;
 }

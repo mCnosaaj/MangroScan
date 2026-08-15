@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { PageHeader } from "../../components/common/PageHeader";
 import { SpatialWorkspaceMap, type SpatialLayer } from "../../components/maps/SpatialWorkspaceMap";
 import { mapVisualizationService } from "../../services/mapVisualizationService";
+import { resultsApi, type LayerResource } from "../../api/results";
 
 const MODES = [
   { id: "tree", label: "Tree Detection", color: "#167755" },
@@ -16,13 +17,14 @@ export function MissionResultsMapPage() {
   const { missionId = "" } = useParams();
   const [mode, setMode] = useState<(typeof MODES)[number]["id"]>("tree");
   const [features, setFeatures] = useState<GeoJSON.Feature[]>([]);
+  const [configuredLayers, setConfiguredLayers] = useState<LayerResource[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     setLoading(true); setError("");
-    void mapVisualizationService.results(missionId)
-      .then((result) => setFeatures(result.features ?? []))
+    void Promise.all([mapVisualizationService.results(missionId), resultsApi.listLayers(missionId)])
+      .then(([result, layers]) => { setFeatures(result.features ?? []); setConfiguredLayers(layers); })
       .catch((failure: unknown) => setError(failure instanceof Error ? failure.message : "AI results unavailable"))
       .finally(() => setLoading(false));
   }, [missionId]);
@@ -59,5 +61,7 @@ export function MissionResultsMapPage() {
         <p>{mode === "age" ? "Age values are approximate ranges derived from species growth models and canopy-height prerequisites." : "Click a mapped tree to inspect mission, flight, processing job, model version, source media, and validation status."}</p>
       </aside>
     </section>
+    <section className="panel table-panel"><div className="panel__header"><div><span className="section-kicker">LAYER-01</span><h2>Configured geospatial outputs</h2></div><span>{configuredLayers.length} layers</span></div><div className="table-scroll"><table><thead><tr><th>Layer</th><th>Type</th><th>Default visibility</th><th>Style configuration</th></tr></thead><tbody>{configuredLayers.map((item) => <tr key={item.layer_id}><td><strong>{item.layer_name}</strong></td><td>{item.layer_type.replaceAll("_", " ")}</td><td>{item.is_visible_default ? "Visible" : "Hidden"}</td><td>{item.style_config ? JSON.stringify(item.style_config) : "Default"}</td></tr>)}{!configuredLayers.length ? <tr><td colSpan={4}><div className="table-empty"><strong>No configured output layers</strong><span>Layer builds are unavailable until LAYER-02 is implemented.</span></div></td></tr> : null}</tbody></table></div></section>
+    <section className="contextual-empty"><strong>Layer build and refresh are Under Construction</strong><p>LAYER-02 is unavailable. This explorer reads existing layer metadata and canonical tree GeoJSON without sending build requests.</p></section>
   </div>;
 }
