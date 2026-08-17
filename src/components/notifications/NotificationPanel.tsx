@@ -83,7 +83,7 @@ export function NotificationPanel({
       <header className="notification-panel__header">
         <div>
           <strong>Notifications</strong>
-          <small>{unreadCount ? `${unreadCount} unread update${unreadCount === 1 ? "" : "s"}` : "You are all caught up"} · Mark all read: Under Construction</small>
+          <small>{unreadCount ? `${unreadCount} unread update${unreadCount === 1 ? "" : "s"}` : "You are all caught up"} · Mark all notifications read: Under Construction</small>
         </div>
         <div className="notification-panel__header-actions">
           <Button
