@@ -215,7 +215,7 @@ export function AIAnalysisPage() {
     {scopeError && <section className="enterprise-error"><div><strong>Mission options could not be loaded</strong><p>{scopeError}</p></div><Button icon={<RefreshCw size={16}/>} onClick={loadScopes} variant="outline">Retry</Button></section>}
 
     <section className="panel analysis-filter-panel" aria-label="Analysis scope and filters">
-      <div className="analysis-filter-heading"><div><span className="section-kicker">Mission context</span><h2>Scope & Filters</h2></div><small>Filters are preserved in the URL for refreshable, shareable analysis context.</small></div>
+      <div className="analysis-filter-heading"><div><span className="section-kicker"></span><h2>Scope & Filters</h2></div><small>Filters are preserved in the URL for refreshable, shareable analysis context.</small></div>
       <div className="analysis-filter-grid">
         <label><span>Survey site</span><select aria-label="Survey site" disabled={scopeLoading} value={siteId} onChange={(event) => updateParams({ site: event.target.value, mission: null, flight: null, modelVersion: null })}><option value="">All visible sites</option>{scope?.sites.map((site) => <option key={site.site_id} value={site.site_id}>{site.site_code} · {site.site_name}</option>)}</select></label>
         <label><span>Mission <b>*</b></span><select aria-label="Mission" disabled={scopeLoading} value={missionId} onChange={(event) => {

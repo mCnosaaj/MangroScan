@@ -1,0 +1,55 @@
+{
+  "title": "Choose MangroScan's visual world",
+  "question": "A safer hand: three familiar environmental-research directions, plus the category standard.",
+  "options": [
+    {
+      "id": "safer-atlas",
+      "label": "Coastal Field Atlas",
+      "kicker": "SAFER HAND",
+      "lineage": "modern field atlases, GIS map books, and ecological survey plates",
+      "thesis": "MangroScan reads as a living field atlas: every page pairs one authoritative map with the observations and actions that explain it.",
+      "palette": ["#EEF3EF", "#FFFFFF", "#184837", "#83DD5D", "#27322E"],
+      "materials": ["matte atlas stock", "clear cartographic overlays", "softly raised index tabs", "fine graphite rules"],
+      "viewport": "A compact grouped rail frames a wide site-and-mission atlas plate, with three summary readings above and a slim evidence index beside it.",
+      "risk": "The atlas structure is highly legible but can feel document-like if actions are not kept close to live mission states.",
+      "comp": ".impeccable/mocks/decision/safer-atlas.png"
+    },
+    {
+      "id": "safer-briefing",
+      "label": "Conservation Briefing Room",
+      "kicker": "SAFER HAND",
+      "lineage": "environmental annual reports, research briefing decks, and executive monitoring rooms",
+      "thesis": "Every workspace behaves like a concise research briefing: one headline finding, supporting spatial evidence, and the next operational decision.",
+      "palette": ["#F1F4F1", "#FFFFFF", "#163E32", "#8BE260", "#2A332F"],
+      "materials": ["clean report paper", "soft raised data plates", "recessed chart wells", "crisp table rules"],
+      "viewport": "A restrained navigation shell opens to a polished overview with one emphasized ecological metric, two supporting readings, a large map-chart pair, and a compact action queue.",
+      "risk": "The familiar briefing composition may understate field workflow unless maps and mission actions remain primary.",
+      "comp": ".impeccable/mocks/decision/safer-briefing.png"
+    },
+    {
+      "id": "safer-console",
+      "label": "Tidal Operations Console",
+      "kicker": "SAFER HAND",
+      "lineage": "coastal monitoring stations, laboratory instrument panels, and field telemetry consoles",
+      "thesis": "MangroScan becomes a calm daylight console whose fixed scan path lets researchers verify site, mission, flight, and result readiness at a glance.",
+      "palette": ["#EAF0EC", "#FAFCFA", "#123D30", "#7EDB59", "#52615A"],
+      "materials": ["powder-coated panel", "clear instrument lenses", "inset segmented controls", "quiet status lamps"],
+      "viewport": "A narrow utility rail and compact header lead into a fixed readiness strip, a broad mission map, and a right-side queue for processing and validation exceptions.",
+      "risk": "A console can become overly technical if ecological interpretation is reduced to status telemetry.",
+      "comp": ".impeccable/mocks/decision/safer-console.png"
+    }
+  ],
+  "reroll": {"registers": ["safer", "bolder"]},
+  "buildPath": {"value": "comp", "toggle": true},
+  "canon": true,
+  "canonCard": {
+    "label": "Environmental GIS Standard",
+    "thesis": "The familiar map dashboard pattern, executed to the craft level of ArcGIS Dashboards, Global Forest Watch, and DroneDeploy.",
+    "palette": ["#F5F7F6", "#FFFFFF", "#176B4D", "#111827"],
+    "materials": ["clean neutral canvas", "bordered white panels", "standard map chrome", "restrained elevation"],
+    "viewport": "A conventional sidebar and header frame a KPI row, large operational map, alerts panel, and recent missions table.",
+    "risk": "Immediately understandable, but intentionally close to the visual language of established GIS and monitoring products.",
+    "comp": ".impeccable/mocks/decision/safer-canon.png"
+  },
+  "steer": true
+}
