@@ -1,17 +1,21 @@
-import { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, Check, Circle, Compass, Users } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
+import { operationsApi } from "../../api/operations";
 import { Button } from "../../components/common/Button";
+import { EmptyState } from "../../components/common/EmptyState";
+import { LoadingState } from "../../components/common/LoadingState";
 import { Modal } from "../../components/common/Modal";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { MissionCoverageMap } from "../../components/maps/DomainMaps";
 import { useApp } from "../../context/AppContext";
+import { useAuth } from "../../context/AuthContext";
 import { workflowService, type MissionWorkspace } from "../../services/workflowService";
 import { formatDateTime } from "../../utils/date";
-import { operationsApi } from "../../api/operations";
-import { useAuth } from "../../context/AuthContext";
 
 const value = (record: Record<string, unknown>, key: string) => String(record[key] ?? "—");
+const JOURNEY_STAGES = ["Site", "Mission", "Flight", "Capture", "Processing", "Results", "Validation"];
 
 function workflowErrorMessage(error: unknown, fallback: string): string {
   const raw = error instanceof Error
@@ -39,10 +43,8 @@ export function MissionWorkspacePage() {
   const [rejectionNotes, setRejectionNotes] = useState("");
 
   const load = useCallback(() => workflowService.mission(missionId)
-      .then((data) => setState({ data }))
-      .catch((error: unknown) => setState({
-        loadError: workflowErrorMessage(error, "Mission unavailable"),
-      })), [missionId]);
+    .then((data) => setState({ data }))
+    .catch((error: unknown) => setState({ loadError: workflowErrorMessage(error, "Mission unavailable") })), [missionId]);
   useEffect(() => { void load(); }, [load]);
 
   const data = state.data;
@@ -55,6 +57,27 @@ export function MissionWorkspacePage() {
   const missionApproved = Boolean(mission.approved_by);
   const allFlightsCompleted = Boolean(data?.flights.length)
     && data!.flights.every((flight) => value(flight, "status") === "completed");
+  const captured = data?.flights.some((flight) => value(flight, "status") === "completed") ?? false;
+  const stageComplete = [
+    Boolean(data?.site),
+    Boolean(data?.mission),
+    Boolean(data?.flights.length),
+    captured,
+    Boolean(data?.processing_jobs.length),
+    Boolean(data?.result_counts.trees),
+    Boolean(data?.result_counts.validated),
+  ];
+  const currentStage = Math.max(0, stageComplete.lastIndexOf(true));
+  const exceptions = useMemo(() => {
+    if (!data) return [];
+    const items: Array<{ title: string; detail: string }> = [];
+    if (missionStatus === "planned" && !missionApproved) items.push({ title: "Approval pending", detail: "The mission cannot begin until an authorized decision is recorded." });
+    if (!data.flights.length) items.push({ title: "No flight plan", detail: "Add a planned sortie to establish field evidence." });
+    if (target > 0 && coverage < 100) items.push({ title: "Coverage remaining", detail: `${Math.max(0, target - covered).toFixed(1)} ha remains against the mission target.` });
+    const unvalidated = Math.max(0, (data.result_counts.trees ?? 0) - (data.result_counts.validated ?? 0));
+    if (unvalidated) items.push({ title: "Validation queue", detail: `${unvalidated} tree result${unvalidated === 1 ? "" : "s"} still require validation.` });
+    return items;
+  }, [coverage, covered, data, missionApproved, missionStatus, target]);
 
   const runMissionAction = async (action: "approve" | "reject" | "start" | "complete", notes?: string) => {
     setBusy(action);
@@ -62,19 +85,19 @@ export function MissionWorkspacePage() {
     try {
       if (action === "approve") {
         await operationsApi.approveMission(missionId, "approved");
-        showToast("Mission submitted for approval.");
+        showToast("Mission approval recorded.");
       }
       if (action === "reject") {
         await operationsApi.approveMission(missionId, "rejected", notes || undefined);
-        showToast("Mission reject action completed.");
+        showToast("Mission rejection recorded.");
       }
       if (action === "start") {
         await operationsApi.startMission(missionId, new Date().toISOString());
-        showToast("Mission start action completed.");
+        showToast("Mission started.");
       }
       if (action === "complete") {
         await operationsApi.completeMission(missionId, new Date().toISOString());
-        showToast("Mission complete action completed.");
+        showToast("Mission completed.");
       }
       await load();
     } catch (error) {
@@ -87,101 +110,86 @@ export function MissionWorkspacePage() {
 
   return <div className="page mission-workspace-page">
     <PageHeader
-      eyebrow={`${value(site, "name")} · ${value(mission, "mission_code")}`}
-      title={value(mission, "title")}
-      description={value(mission, "objective")}
-      actions={<>
+      eyebrow={data ? `${value(site, "name")} · ${value(mission, "mission_code")}` : "Mission journey"}
+      title={data ? value(mission, "title") : "Mission workspace"}
+      description={data ? value(mission, "objective") : "Loading mission-linked field and analysis evidence."}
+      actions={data ? <>
         {profile?.permissions.includes("missions.approve") && missionStatus === "planned" && !missionApproved ? <><Button loading={busy === "approve"} onClick={() => void runMissionAction("approve")}>Approve</Button><Button loading={busy === "reject"} variant="danger" onClick={() => setRejectModalOpen(true)}>Reject</Button></> : null}
         {profile?.permissions.includes("missions.update") && missionStatus === "planned" && missionApproved ? <Button loading={busy === "start"} onClick={() => void runMissionAction("start")}>Start mission</Button> : null}
         {profile?.permissions.includes("missions.complete") && missionStatus === "in_progress" && allFlightsCompleted ? <Button loading={busy === "complete"} onClick={() => void runMissionAction("complete")}>Complete mission</Button> : null}
         <Link className="button button--primary" to={`/research/missions/${missionId}/results`}>Explore AI results</Link>
-      </>}
+      </> : undefined}
     />
-    {(location.state as { createdMissionCode?: string } | null)?.createdMissionCode && <div className="enterprise-success" role="status">
+    {(location.state as { createdMissionCode?: string } | null)?.createdMissionCode ? <div className="enterprise-success" role="status">
       Mission {(location.state as { createdMissionCode: string }).createdMissionCode} was created and reloaded from the MangroScan API.
-    </div>}
-    {state.loadError && <section className="enterprise-error"><div><strong>Mission workspace could not be loaded</strong><p>{state.loadError}</p></div></section>}
-    {actionError && <section className="enterprise-error" role="alert"><div><strong>{actionError.title}</strong><p>{actionError.message}</p></div></section>}
-    {(mission.review_notes || mission.rejection_reason || mission.requested_changes) ? <section className="enterprise-error">
-      <div><strong>Environmental Specialist feedback</strong><p>{value(mission, "requested_changes") !== "—" ? value(mission, "requested_changes") : value(mission, "rejection_reason") !== "—" ? value(mission, "rejection_reason") : value(mission, "review_notes")}</p></div>
-    </section> : null}
+    </div> : null}
+    {state.loadError ? <section className="enterprise-error"><div><strong>Mission workspace could not be loaded</strong><p>{state.loadError}</p></div></section> : null}
+    {actionError ? <section className="enterprise-error" role="alert"><div><strong>{actionError.title}</strong><p>{actionError.message}</p></div></section> : null}
+    {!data && !state.loadError ? <LoadingState label="Loading mission journey" rows={6}/> : null}
+    {data ? <>
+      {(mission.review_notes || mission.rejection_reason || mission.requested_changes) ? <section className="enterprise-error">
+        <div><strong>Environmental Specialist feedback</strong><p>{value(mission, "requested_changes") !== "—" ? value(mission, "requested_changes") : value(mission, "rejection_reason") !== "—" ? value(mission, "rejection_reason") : value(mission, "review_notes")}</p></div>
+      </section> : null}
 
-    <section className="mission-map-layout">
-      <MissionCoverageMap missionId={missionId}/>
-      <aside className="panel mission-map-summary">
-        <span className="section-kicker">Mission coverage</span>
-        <strong className="mission-coverage-number">{coverage}%</strong>
-        <div className="dataset-progress"><span style={{ width: `${coverage}%` }}/></div>
-        <dl>
-          <div><dt>Target area</dt><dd>{target.toFixed(1)} ha</dd></div>
-          <div><dt>Covered area</dt><dd>{covered.toFixed(1)} ha</dd></div>
-          <div><dt>Flights</dt><dd>{data?.flights.length ?? 0}</dd></div>
-          <div><dt>Processing jobs</dt><dd>{data?.processing_jobs.length ?? 0}</dd></div>
-          <div><dt>Detected trees</dt><dd>{data?.result_counts.trees ?? 0}</dd></div>
-          <div><dt>Validated trees</dt><dd>{data?.result_counts.validated ?? 0}</dd></div>
-        </dl>
-      </aside>
-    </section>
+      <nav aria-label="Mission journey" className="journey-stage-rail">
+        <ol>{JOURNEY_STAGES.map((stage, index) => <li className={`${stageComplete[index] ? "complete" : ""}${index === currentStage ? " current" : ""}`} key={stage}>
+          <span className="journey-stage-rail__marker">{stageComplete[index] ? <Check aria-hidden="true" size={12}/> : <Circle aria-hidden="true" size={9}/>}</span>
+          <span><strong>{stage}</strong><small>{index < currentStage ? "Recorded" : index === currentStage ? "Current evidence" : "Pending"}</small></span>
+        </li>)}</ol>
+      </nav>
 
-    <section className="enterprise-metric-grid">
-      <article className="enterprise-metric-card"><span>Status</span><StatusBadge status={value(mission, "status")}/></article>
-      <article className="enterprise-metric-card"><span>Team</span><strong>{data?.team.length ?? 0}</strong><p>Assigned mission members</p></article>
-      <article className="enterprise-metric-card"><span>Captured evidence</span><strong>{data?.flights.length ?? 0}</strong><p>Flight sessions in this mission</p></article>
-      <article className="enterprise-metric-card"><span>AI result families</span><strong>4</strong><p>Detection, species, height, approximate age</p></article>
-    </section>
+      <section className="mission-observation-deck">
+        <div className="mission-observation-map">
+          <div className="mission-observation-map__heading"><div><span className="section-kicker">Mission map</span><h2>Field evidence footprint</h2></div><span>{data.flights.length} flight{data.flights.length === 1 ? "" : "s"} linked</span></div>
+          <MissionCoverageMap missionId={missionId}/>
+        </div>
+        <aside className="mission-readings-rail">
+          <article className="panel mission-reading-card mission-reading-card--coverage">
+            <div className="mission-reading-card__heading"><span>Coverage</span><StatusBadge status={missionStatus}/></div>
+            <strong>{coverage}%</strong>
+            <div aria-label={`${coverage}% mission coverage`} className="dataset-progress"><span style={{ width: `${coverage}%` }}/></div>
+            <dl><div><dt>Target</dt><dd>{target.toFixed(1)} ha</dd></div><div><dt>Recorded</dt><dd>{covered.toFixed(1)} ha</dd></div><div><dt>Planned start</dt><dd>{formatDateTime(value(mission, "planned_start_at"))}</dd></div></dl>
+          </article>
+          <article className="panel mission-reading-card">
+            <div className="mission-reading-card__heading"><span>Evidence index</span><Compass aria-hidden="true" size={16}/></div>
+            <dl><div><dt>Flights</dt><dd>{data.flights.length}</dd></div><div><dt>Processing jobs</dt><dd>{data.processing_jobs.length}</dd></div><div><dt>Tree results</dt><dd>{data.result_counts.trees ?? 0}</dd></div><div><dt>Validated</dt><dd>{data.result_counts.validated ?? 0}</dd></div></dl>
+          </article>
+          <article className="panel mission-reading-card mission-reading-card--exceptions">
+            <div className="mission-reading-card__heading"><span>Exceptions</span><AlertTriangle aria-hidden="true" size={16}/></div>
+            {exceptions.length ? <div className="mission-exception-list">{exceptions.slice(0, 3).map((item) => <div key={item.title}><strong>{item.title}</strong><p>{item.detail}</p></div>)}</div> : <div className="mission-all-clear"><Check aria-hidden="true" size={15}/><span>No active exceptions</span></div>}
+          </article>
+        </aside>
+      </section>
 
-    <section className="mission-relationship-grid">
-      <article className="panel">
-        <div className="panel__header"><h2>Accountable team</h2><Link to={`/research/missions/${missionId}/team`}>Manage</Link></div>
-        <div className="relationship-list">{data?.team.map((member) => <div key={value(member, "user_id")}><span><strong>{value(member, "name")}</strong><small>{value(member, "role").replaceAll("_", " ")}</small></span></div>)}</div>
-      </article>
-      <article className="panel">
-        <div className="panel__header"><h2>Mission resources</h2><Link to={`/research/missions/${missionId}/resources`}>Manage</Link></div>
-        <dl className="resource-summary-list">
-          <div><dt>Drones</dt><dd>{data?.resources.drones.map((item) => value(item, "name")).join(", ") || "None"}</dd></div>
-          <div><dt>Sensors</dt><dd>{data?.resources.sensors.map((item) => value(item, "name")).join(", ") || "None"}</dd></div>
-          <div><dt>Batteries</dt><dd>{data?.resources.batteries.map((item) => value(item, "asset_code")).join(", ") || "None"}</dd></div>
-          <div><dt>Monitoring plots</dt><dd>{data?.plots.map((item) => value(item, "plot_code")).join(", ") || "Entire coverage"}</dd></div>
-        </dl>
-      </article>
-    </section>
+      <section className="panel table-panel mission-flight-band" id="flight-evidence">
+        <div className="panel__header"><div><span className="section-kicker">Recent evidence</span><h2>Mission flights</h2></div><span>{data.flights.length} total</span></div>
+        <div className="table-scroll"><table><thead><tr><th>Flight / objective</th><th>Status</th><th>Planned start</th><th>Route</th><th>Lifecycle</th></tr></thead><tbody>
+          {data.flights.map((flight) => <tr key={value(flight, "flight_session_id")}>
+            <td><Link to={`/missions/${missionId}/flights/${value(flight, "flight_session_id")}`}><strong>{value(flight, "sortie_code")}</strong></Link><small className="table-subtext">{value(flight, "objective")}</small></td>
+            <td><StatusBadge status={value(flight, "status")}/></td><td>{formatDateTime(value(flight, "planned_start"))}</td><td>{flight.planned_route ? "Spatial route saved" : "No planned route"}</td>
+            <td><Link to={`/missions/${missionId}/flights/${value(flight, "flight_session_id")}`}>Open flight workspace</Link></td>
+          </tr>)}
+          {!data.flights.length ? <tr><td colSpan={5}><EmptyState compact description="Add a planned sortie to begin operational flight evidence." title="No flights planned"/></td></tr> : null}
+        </tbody></table></div>
+      </section>
 
-    <section className="panel">
-      <div className="panel__header"><h2>Mission progress</h2></div>
-      <div className="status-pipeline" aria-label="Mission progress">
-        {["Planned", "Team assigned", "Flights captured", "Reviewed", "Processed", "Results ready"].map((stage, index) =>
-          <div className={index <= (data?.processing_jobs.length ? 5 : data?.flights.length ? 2 : 1) ? "complete" : ""} key={stage}><i/><span>{stage}</span></div>)}
-      </div>
-    </section>
-
-    <section className="panel table-panel" id="flight-evidence">
-      <div className="panel__header"><h2>Flight evidence</h2></div>
-      <div className="table-scroll"><table><thead><tr><th>Flight / objective</th><th>Status</th><th>Planned start</th><th>Route</th><th>Lifecycle</th></tr></thead><tbody>
-        {data?.flights.map((flight) => <tr key={value(flight, "flight_session_id")}>
-          <td><Link to={`/missions/${missionId}/flights/${value(flight, "flight_session_id")}`}><strong>{value(flight, "sortie_code")}</strong></Link><small className="table-subtext">{value(flight, "objective")}</small></td>
-          <td><StatusBadge status={value(flight, "review_status")}/></td><td>{formatDateTime(value(flight, "planned_start"))}</td><td>{flight.planned_route ? "Spatial route saved" : "No planned route"}</td>
-          <td><Link to={`/missions/${missionId}/flights/${value(flight, "flight_session_id")}`}>Open flight workspace</Link></td>
-        </tr>)}
-        {!data?.flights.length ? <tr><td colSpan={5}><div className="table-empty"><strong>No flights planned</strong><span>Add a planned sortie to begin operational flight evidence.</span></div></td></tr> : null}
-      </tbody></table></div>
-    </section>
+      <section className="mission-relationship-grid mission-support-grid">
+        <article className="panel">
+          <div className="panel__header"><div><span className="section-kicker">Accountability</span><h2>Mission team</h2></div><Link to={`/research/missions/${missionId}/team`}>Manage</Link></div>
+          {data.team.length ? <div className="relationship-list">{data.team.map((member) => <div key={value(member, "user_id")}><Users aria-hidden="true" size={15}/><span><strong>{value(member, "name")}</strong><small>{value(member, "role").replaceAll("_", " ")}</small></span></div>)}</div> : <EmptyState compact description="Assign accountable mission members before field deployment." title="No team assigned"/>}
+        </article>
+        <article className="panel">
+          <div className="panel__header"><div><span className="section-kicker">Readiness</span><h2>Mission resources</h2></div><Link to={`/research/missions/${missionId}/resources`}>Manage</Link></div>
+          <dl className="resource-summary-list"><div><dt>Drones</dt><dd>{data.resources.drones.map((item) => value(item, "name")).join(", ") || "None"}</dd></div><div><dt>Sensors</dt><dd>{data.resources.sensors.map((item) => value(item, "name")).join(", ") || "None"}</dd></div><div><dt>Batteries</dt><dd>{data.resources.batteries.map((item) => value(item, "asset_code")).join(", ") || "None"}</dd></div><div><dt>Monitoring plots</dt><dd>{data.plots.map((item) => value(item, "plot_code")).join(", ") || "Entire coverage"}</dd></div></dl>
+        </article>
+      </section>
+    </> : null}
 
     <Modal onClose={() => setRejectModalOpen(false)} open={rejectModalOpen} title="Reject Mission">
-        <form onSubmit={(e) => { e.preventDefault(); void runMissionAction("reject", rejectionNotes); }}>
-          <div className="form-group">
-            <label htmlFor="rejection-notes">Rejection notes</label>
-            <textarea
-              id="rejection-notes"
-              onChange={(e) => setRejectionNotes(e.target.value)}
-              rows={4}
-              value={rejectionNotes}
-            />
-          </div>
-          <div className="modal-actions">
-            <Button onClick={() => setRejectModalOpen(false)} type="button" variant="outline">Cancel</Button>
-            <Button loading={busy === "reject"} type="submit" variant="danger">Confirm Rejection</Button>
-          </div>
-        </form>
-      </Modal>
+      <form onSubmit={(event) => { event.preventDefault(); void runMissionAction("reject", rejectionNotes); }}>
+        <div className="form-group"><label htmlFor="rejection-notes">Rejection notes</label><textarea id="rejection-notes" onChange={(event) => setRejectionNotes(event.target.value)} rows={4} value={rejectionNotes}/></div>
+        <div className="modal-actions"><Button onClick={() => setRejectModalOpen(false)} type="button" variant="outline">Cancel</Button><Button loading={busy === "reject"} type="submit" variant="danger">Confirm Rejection</Button></div>
+      </form>
+    </Modal>
   </div>;
 }

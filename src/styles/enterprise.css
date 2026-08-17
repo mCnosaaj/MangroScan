@@ -1421,3 +1421,78 @@ td > .app-empty-state { margin: -1px; }
   .loading-state__label svg,
   .loading-state__skeleton span { animation: none; }
 }
+
+/* Mission journey workspace */
+.mission-workspace-page { gap: 18px; }
+.journey-stage-rail {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  padding: 15px 18px;
+}
+.journey-stage-rail ol { display: grid; grid-template-columns: repeat(7,minmax(92px,1fr)); list-style: none; margin: 0; padding: 0; }
+.journey-stage-rail li { align-items: center; color: var(--text-subtle); display: flex; gap: 9px; min-width: 0; position: relative; }
+.journey-stage-rail li::before { background: var(--border); content: ""; height: 1px; left: -50%; position: absolute; right: calc(50% + 18px); top: 14px; }
+.journey-stage-rail li:first-child::before { display: none; }
+.journey-stage-rail__marker { align-items: center; background: var(--surface-muted); border: 1px solid var(--border-strong); border-radius: 50%; display: inline-flex; flex: 0 0 auto; height: 28px; justify-content: center; position: relative; width: 28px; z-index: 1; }
+.journey-stage-rail li > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.journey-stage-rail strong { font-size: 10px; }
+.journey-stage-rail small { font-size: 8px; white-space: nowrap; }
+.journey-stage-rail li.complete { color: var(--primary); }
+.journey-stage-rail li.complete::before { background: color-mix(in srgb,var(--primary) 45%,var(--border)); }
+.journey-stage-rail li.complete .journey-stage-rail__marker { background: var(--primary); border-color: var(--primary); color: white; }
+.journey-stage-rail li.current .journey-stage-rail__marker { box-shadow: 0 0 0 4px var(--primary-soft); }
+
+.mission-observation-deck { align-items: stretch; display: grid; gap: 14px; grid-template-columns: minmax(0,1fr) 292px; }
+.mission-observation-map {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-sm);
+  min-width: 0;
+  overflow: hidden;
+  padding: 14px;
+}
+.mission-observation-map__heading { align-items: center; display: flex; justify-content: space-between; padding: 3px 3px 13px; }
+.mission-observation-map__heading h2 { color: var(--primary); font-size: 17px; margin: 3px 0 0; }
+.mission-observation-map__heading > span { color: var(--text-muted); font-size: 10px; }
+.mission-observation-map > .map-workspace { border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+.mission-observation-map .spatial-map-shell { height: 445px !important; }
+.mission-observation-map .map-layer-controls { border-bottom: 1px solid var(--border); padding: 0 0 11px; }
+.mission-readings-rail { display: grid; gap: 12px; grid-template-rows: auto auto 1fr; }
+.mission-reading-card { box-shadow: var(--shadow-sm); padding: 16px; }
+.mission-reading-card__heading { align-items: center; color: var(--text-muted); display: flex; font-size: 9px; font-weight: 780; justify-content: space-between; letter-spacing: .06em; text-transform: uppercase; }
+.mission-reading-card__heading > svg { color: var(--primary); }
+.mission-reading-card--coverage > strong { color: var(--primary); display: block; font-size: 42px; letter-spacing: -.06em; line-height: 1; margin: 14px 0 11px; }
+.mission-reading-card dl { display: grid; margin: 13px 0 0; }
+.mission-reading-card dl > div { align-items: baseline; border-top: 1px solid var(--border); display: flex; gap: 10px; justify-content: space-between; padding: 8px 0; }
+.mission-reading-card dt { color: var(--text-muted); font-size: 9px; }
+.mission-reading-card dd { font-size: 10px; font-weight: 700; margin: 0; max-width: 62%; text-align: right; }
+.mission-exception-list { display: grid; margin-top: 10px; }
+.mission-exception-list > div { border-top: 1px solid var(--border); padding: 9px 0; }
+.mission-exception-list strong { font-size: 10px; }
+.mission-exception-list p { color: var(--text-muted); font-size: 9px; line-height: 1.45; margin: 3px 0 0; }
+.mission-all-clear { align-items: center; color: var(--success); display: flex; font-size: 10px; font-weight: 700; gap: 7px; margin-top: 15px; }
+.mission-flight-band { overflow: hidden; }
+.mission-flight-band .panel__header { padding: 16px 18px; }
+.mission-flight-band .panel__header h2,
+.mission-support-grid .panel__header h2 { font-size: 16px; margin: 3px 0 0; }
+.mission-support-grid > .panel { box-shadow: var(--shadow-sm); }
+.mission-support-grid .relationship-list > div > svg { color: var(--primary); flex: 0 0 auto; }
+
+@media (max-width: 1080px) {
+  .mission-observation-deck { grid-template-columns: 1fr; }
+  .mission-readings-rail { grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: none; }
+}
+@media (max-width: 820px) {
+  .journey-stage-rail { overflow-x: auto; }
+  .journey-stage-rail ol { min-width: 760px; }
+  .mission-readings-rail { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .mission-observation-map { border-radius: var(--radius-lg); padding: 10px; }
+  .mission-observation-map__heading { align-items: flex-start; flex-direction: column; gap: 5px; }
+  .mission-observation-map .spatial-map-shell { height: 380px !important; }
+}
