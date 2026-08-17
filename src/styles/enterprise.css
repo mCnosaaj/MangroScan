@@ -1283,3 +1283,88 @@ body { caret-color: var(--primary); }
   .account-profile-details > div { align-items: start; gap: 5px; grid-template-columns: 1fr; }
   .account-settings-actions .button { width: 100%; }
 }
+
+/* Collection views */
+.view-toggle {
+  align-items: center;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  display: inline-grid;
+  flex: 0 0 auto;
+  gap: 2px;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+}
+.view-toggle button {
+  align-items: center;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  gap: 6px;
+  justify-content: center;
+  min-height: 34px;
+  padding: 5px 10px;
+}
+.view-toggle button:hover { color: var(--primary); }
+.view-toggle button[aria-pressed="true"] {
+  background: var(--surface);
+  border-color: var(--border);
+  box-shadow: 0 1px 3px rgba(18,61,54,.08);
+  color: var(--primary);
+}
+.view-toggle button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.collection-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+}
+.collection-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  padding: 18px;
+  transition: border-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease, transform var(--duration-fast) ease;
+}
+.collection-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow); transform: translateY(-1px); }
+.collection-card__header { align-items: flex-start; display: flex; gap: 12px; justify-content: space-between; }
+.collection-card__header > div { min-width: 0; }
+.collection-card__header h2 { color: var(--primary); font-size: 15px; line-height: 1.3; margin: 4px 0 0; overflow-wrap: anywhere; }
+.collection-card__code { color: var(--text-muted); display: block; font-size: 9px; font-weight: 780; letter-spacing: .07em; text-transform: uppercase; }
+.collection-card__summary { color: var(--text-muted); font-size: 11px; line-height: 1.55; margin: 12px 0 14px; }
+.collection-card__facts { border-top: 1px solid var(--border); display: grid; margin: 0; }
+.collection-card__facts > div { align-items: baseline; border-bottom: 1px solid var(--border); display: grid; gap: 12px; grid-template-columns: minmax(76px,.65fr) minmax(0,1fr); padding: 9px 0; }
+.collection-card__facts dt { color: var(--text-muted); font-size: 10px; }
+.collection-card__facts dd { font-size: 11px; font-weight: 650; margin: 0; overflow-wrap: anywhere; text-align: right; }
+.collection-card__footer { align-items: center; display: flex; justify-content: flex-end; margin-top: auto; padding-top: 16px; }
+.collection-card__media { align-items: center; background: var(--primary-soft); color: var(--primary); display: flex; height: 118px; justify-content: center; margin: -18px -18px 16px; overflow: hidden; position: relative; }
+.collection-card__media > img { height: 100%; object-fit: cover; width: 100%; }
+.collection-card__media > span { background: rgba(18,61,54,.88); bottom: 8px; color: white; font-size: 9px; font-weight: 750; left: 8px; letter-spacing: .04em; padding: 4px 7px; position: absolute; text-transform: uppercase; }
+.collection-grid__pagination { grid-column: 1 / -1; }
+.collection-grid__pagination .table-pagination { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); }
+.captured-media-filters { align-items: end; display: grid; gap: 12px; grid-template-columns: minmax(220px,1fr) minmax(180px,.35fr) auto; }
+.captured-media-filters > label { display: grid; gap: 6px; }
+.captured-media-filters > label > span { color: var(--text-muted); font-size: 10px; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+.captured-media-filters input,
+.captured-media-filters select { background: var(--surface); border: 1px solid var(--border); border-radius: 9px; color: var(--text); min-height: 42px; padding: 8px 10px; width: 100%; }
+.toolbar > .view-toggle { margin-left: auto; }
+
+@media (max-width: 720px) {
+  .captured-media-filters { grid-template-columns: 1fr; }
+  .captured-media-filters .view-toggle { justify-self: stretch; }
+  .collection-grid { grid-template-columns: 1fr; }
+  .view-toggle button span { display: none; }
+  .view-toggle button { padding-inline: 9px; }
+}

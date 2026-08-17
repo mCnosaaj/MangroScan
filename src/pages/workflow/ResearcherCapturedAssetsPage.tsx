@@ -6,6 +6,7 @@ import { StartUploadModal } from "../../components/captured/StartUploadModal";
 import { Button } from "../../components/common/Button";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
+import { ViewToggle, useCollectionView } from "../../components/common/ViewToggle";
 import { useAuth } from "../../context/AuthContext";
 import { researcherMediaService } from "../../services/researcherMediaService";
 import type { CapturedAsset, CapturedAssetDetail } from "../../services/researcherMediaTypes";
@@ -37,6 +38,7 @@ function CapturedAssetDirectory() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [view, setView] = useCollectionView("captured-media");
 
   const load = useCallback(() => {
     setLoading(true);
@@ -55,7 +57,7 @@ function CapturedAssetDirectory() {
 
   return <div className="page researcher-media-page">
     <PageHeader
-      eyebrow="MEDIA-01 · MEDIA-02 · MEDIA-03"
+      eyebrow="Mission evidence"
       title="Captured media"
       description="Browse mission-linked image metadata and upload private evidence through Laravel-issued storage sessions."
       actions={profile?.permissions.includes("media.upload") ? <Button icon={<Upload size={16} />} onClick={() => setUploading(true)}>Upload media or sensor data</Button> : undefined}
@@ -63,11 +65,12 @@ function CapturedAssetDirectory() {
     <section className="panel captured-media-filters" aria-label="Captured media filters">
       <label><span>Search</span><input placeholder="File, mission, flight, or site" value={query} onChange={(event) => setQuery(event.target.value)} /></label>
       <label><span>Quality</span><select value={quality} onChange={(event) => setQuality(event.target.value)}><option value="">All quality states</option><option value="pending">Pending</option><option value="acceptable">Acceptable</option><option value="rejected">Rejected</option><option value="needs_recapture">Needs recapture</option></select></label>
+      <ViewToggle onChange={setView} value={view}/>
     </section>
     {error ? <section className="enterprise-error"><div><strong>Captured media could not be loaded</strong><p>{error}</p><Button size="sm" onClick={() => void load()}>Retry</Button></div></section> : null}
     {loading ? <section className="analysis-loading" role="status">Loading media metadata…</section> : null}
     {!loading && !filtered.length ? <section className="contextual-empty"><FileImage size={30} /><strong>No captured media matches this view</strong><p>Complete a flight upload or clear the active filters.</p></section> : null}
-    {!loading && filtered.length ? <section className="panel table-panel"><div className="table-scroll"><table>
+    {!loading && filtered.length && view === "list" ? <section className="panel table-panel"><div className="table-scroll"><table>
       <thead><tr><th>Asset</th><th>Mission / site</th><th>Flight</th><th>Captured</th><th>Size / type</th><th>Processing</th><th>Quality</th><th>Action</th></tr></thead>
       <tbody>{filtered.map((asset) => <tr key={asset.id}>
         <td><strong>{asset.fileName}</strong><small className="table-subtext">{asset.mimeType ?? asset.mediaType}</small></td>
@@ -80,6 +83,18 @@ function CapturedAssetDirectory() {
         <td><Link className="button button--outline button--sm" to={`/research/captured-assets/${asset.id}`}>Open metadata</Link></td>
       </tr>)}</tbody>
     </table></div></section> : null}
+    {!loading && filtered.length && view === "grid" ? <section className="collection-grid collection-grid--media" aria-label="Captured media grid">
+      {filtered.map((asset) => <article className="collection-card collection-card--media" key={asset.id}>
+        <div className={`collection-card__media${asset.previewUrl ? " collection-card__media--image" : ""}`}>
+          {asset.previewUrl ? <img alt="" src={asset.previewUrl}/> : <FileImage aria-hidden="true" size={34}/>}
+          <span>{asset.mediaType.replaceAll("_", " ")}</span>
+        </div>
+        <div className="collection-card__header"><div><span className="collection-card__code">{asset.missionCode} · {asset.flightCode}</span><h2>{asset.fileName}</h2></div><StatusBadge status={asset.qualityStatus}/></div>
+        <p className="collection-card__summary">{asset.siteName}</p>
+        <dl className="collection-card__facts"><div><dt>Captured</dt><dd>{dateTime(asset.capturedAt)}</dd></div><div><dt>Size</dt><dd>{humanFileSize(asset.fileSizeBytes)}</dd></div><div><dt>Processing</dt><dd><StatusBadge status={asset.processingStatus}/></dd></div></dl>
+        <div className="collection-card__footer"><Link className="button button--outline button--sm" to={`/research/captured-assets/${asset.id}`}>Open metadata</Link></div>
+      </article>)}
+    </section> : null}
     <StartUploadModal open={uploading} onClose={() => { setUploading(false); void load(); }} />
   </div>;
 }
