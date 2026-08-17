@@ -209,7 +209,7 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
     {state.error && <div className="enterprise-error" role="alert"><strong>Spatial write failed</strong><p>{state.error}</p></div>}
     {state.message && <div className="enterprise-success" role="status">{state.message}</div>}
     {site && <section className="panel table-panel">
-      <div className="panel__header"><div><span className="section-kicker">Saved records</span><h3>{records.length} {kind === "boundary" ? "boundaries" : "monitoring plots"}</h3></div></div>
+      <div className="panel__header"><div><span className="section-kicker">Saved records</span><h2>{records.length} {kind === "boundary" ? "boundaries" : "monitoring plots"}</h2></div></div>
       <div className="table-scroll"><table><thead><tr><th>{kind === "boundary" ? "Boundary" : "Plot"}</th><th>Type / code</th><th>Measured area</th>{kind === "boundary" ? <th>Action</th> : null}</tr></thead><tbody>
         {records.map((record) => <tr key={kind === "boundary" ? "boundary_id" in record ? record.boundary_id : "" : "plot_id" in record ? record.plot_id : ""}>
           <td><strong>{record.name}</strong></td>

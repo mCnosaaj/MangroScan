@@ -20,7 +20,7 @@ export function HardwarePage() {
       <dl><div><dt>Availability</dt><dd>{drone.availability}</dd></div><div><dt>Attached sensors</dt><dd>{drone.sensors.length}</dd></div></dl>
       <small>{drone.sensors.join(" · ") || "No sensors attached"}</small>
     </article>)}</section>
-    <section className="panel table-panel"><div className="panel__header"><div><span className="eyebrow">drone sensors</span><h3>Attached sensors</h3></div>{canAddSensor ? <Button size="sm" variant="outline" onClick={()=>setAddingSensor(true)}>Attach sensor</Button> : null}</div>
+    <section className="panel table-panel"><div className="panel__header"><div><span className="eyebrow">drone sensors</span><h2>Attached sensors</h2></div>{canAddSensor ? <Button size="sm" variant="outline" onClick={()=>setAddingSensor(true)}>Attach sensor</Button> : null}</div>
       <div className="table-scroll"><table><thead><tr><th>Sensor</th><th>Type / model</th><th>Serial</th><th>Status</th><th>Calibration requirement</th></tr></thead><tbody>{sensors.map((sensor) => <tr key={sensor.id}><td>{sensor.name}</td><td>{sensor.type}<small className="table-subtext">{sensor.model}</small></td><td>{sensor.serialNumber || "—"}</td><td><StatusBadge status={sensor.status}/></td><td>{label(sensor.calibrationStatus)}</td></tr>)}</tbody></table></div>
     </section>
     <section className="contextual-empty"><strong>Calibrations and battery inventory are Under Construction</strong><p>`CAL-01` and `BAT-01..02` are not implemented. No Supabase or mock fallback is used.</p></section>

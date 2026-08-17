@@ -45,7 +45,7 @@ export function SurveySiteWorkspacePage() {
     />
     <SurveySiteMap siteId={siteId}/>
     {error ? <p className="error-message" role="alert">{error}</p> : null}
-    {site ? <section className="panel"><div className="panel__header"><div><span className="eyebrow">SITE-04</span><h3>Site metadata</h3></div></div>
+    {site ? <section className="panel"><div className="panel__header"><div><span className="eyebrow">SITE-04</span><h2>Site metadata</h2></div></div>
       <form className="form-grid" onSubmit={save}>
         <label className="field"><span>Site code</span><input required value={site.site_code} onChange={(event)=>set("site_code",event.target.value)}/></label>
         <label className="field"><span>Site name</span><input required value={site.site_name} onChange={(event)=>set("site_name",event.target.value)}/></label>

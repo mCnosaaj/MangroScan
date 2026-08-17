@@ -25,7 +25,7 @@ export function FieldValidationPage() {
         </article>
       ))}</section>
       <section className="panel table-panel">
-        <div className="panel__header"><div><span className="eyebrow">Ground-truth comparison</span><h3>AI result review queue</h3></div></div>
+        <div className="panel__header"><div><span className="eyebrow">Ground-truth comparison</span><h2>AI result review queue</h2></div></div>
         <div className="table-scroll">
           <table>
             <thead><tr><th>Tree observation</th><th>AI species</th><th>Ground location</th><th>Height</th><th>Match status</th><th>Decision</th></tr></thead>
@@ -51,7 +51,7 @@ export function FieldValidationPage() {
         </div>
       </section>
       <section className="panel table-panel">
-        <div className="panel__header"><div><span className="eyebrow">object-level evidence</span><h3>Ground-truth records</h3></div></div>
+        <div className="panel__header"><div><span className="eyebrow">object-level evidence</span><h2>Ground-truth records</h2></div></div>
         <div className="table-scroll">
           <table>
             <thead><tr><th>Field code</th><th>Species</th><th>Decision</th><th>Location</th><th>Measurement</th><th>Evidence notes</th></tr></thead>

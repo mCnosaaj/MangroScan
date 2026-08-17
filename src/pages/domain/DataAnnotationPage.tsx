@@ -634,7 +634,7 @@ export function DataAnnotationPage() {
       <section className="annotation-ai-banner panel">
         <div>
           <span className="eyebrow">manual identification mode</span>
-          <h3>AI training disabled</h3>
+          <h2>AI training disabled</h2>
           <p>Classify each box from visible roots, leaves, flowers, fruit, bark, habitat, reviewer decisions, and field-truth evidence.</p>
         </div>
         <dl>
@@ -674,7 +674,7 @@ export function DataAnnotationPage() {
       <section className="annotation-layout">
         <aside className="panel annotation-sidebar">
           <div className="panel__header">
-            <div><span className="eyebrow">dataset</span><h3>Projects</h3></div>
+            <div><span className="eyebrow">dataset</span><h2>Projects</h2></div>
           </div>
           <div className="annotation-project-list">
             {annotationProjects.map((project) => (
@@ -741,7 +741,7 @@ export function DataAnnotationPage() {
           <section className="annotation-workbench">
             <div className="panel annotation-item-list">
               <div className="panel__header">
-                <div><span className="eyebrow">image queue</span><h3>{selectedProject?.name || "No project selected"}</h3></div>
+                <div><span className="eyebrow">image queue</span><h2>{selectedProject?.name || "No project selected"}</h2></div>
               </div>
               <div className="annotation-items">
                 {filteredItems.map((item) => (
@@ -766,7 +766,7 @@ export function DataAnnotationPage() {
               <div className="panel__header">
                 <div>
                   <span className="eyebrow">{selectedItem?.sourceImage || "annotation canvas"}</span>
-                  <h3>{selectedAsset ? selectedAsset.fileName : "Image-space annotation"}</h3>
+                  <h2>{selectedAsset ? selectedAsset.fileName : "Image-space annotation"}</h2>
                 </div>
                 <div className="section-actions">
                   {canAnnotate && (
@@ -813,7 +813,7 @@ export function DataAnnotationPage() {
 
         <aside className="panel annotation-inspector">
           <div className="panel__header">
-            <div><span className="eyebrow">object inspector</span><h3>{selectedObject ? selectedObject.label : "New label"}</h3></div>
+            <div><span className="eyebrow">object inspector</span><h2>{selectedObject ? selectedObject.label : "New label"}</h2></div>
             {selectedObject && <StatusBadge status={selectedObject.reviewStatus} />}
           </div>
           <label className="field">
@@ -908,7 +908,7 @@ export function DataAnnotationPage() {
 
       <section className="panel table-panel">
         <div className="panel__header">
-          <div><span className="eyebrow">annotation_exports - annotation_reviews</span><h3>Review and export history</h3></div>
+          <div><span className="eyebrow">annotation_exports - annotation_reviews</span><h2>Review and export history</h2></div>
         </div>
         <div className="table-scroll">
           <table>

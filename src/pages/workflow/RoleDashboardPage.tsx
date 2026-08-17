@@ -45,6 +45,7 @@ export function RoleDashboardPage() {
 
       <article className="panel dashboard-pipeline-preview">
         <header><span className="section-kicker">Flight progress</span><Plane size={19}/></header>
+        <h2>Sortie readiness & review</h2>
         <div className="dashboard-pipeline-bars">
           {[["Planned", data?.flights.planned ?? 0], ["Pending review", data?.flights.pending_review ?? 0], ["Approved", data?.flights.approved ?? 0], ["Recapture", data?.flights.recapture ?? 0]].map(([label, count]) =>
             <div key={String(label)}><span>{label}</span><i><b style={{ width: `${Math.min(100, Number(count) * 16)}%` }}/></i><strong>{count}</strong></div>)}
@@ -54,9 +55,9 @@ export function RoleDashboardPage() {
     </section>
 
     {!operator && <section className="dashboard-preview-grid dashboard-preview-grid--three">
-      <article className="panel dashboard-result-preview"><header><span className="section-kicker">AI results</span><Trees size={19}/></header><strong>{data?.results.trees ?? 0}</strong><p>detected tree observations</p><div className="confidence-stack"><i style={{ width: `${100 - Math.min(100, (data?.results.low_confidence ?? 0) * 4)}%` }}/><i className="low" style={{ width: `${Math.min(100, (data?.results.low_confidence ?? 0) * 4)}%` }}/></div><small>{data?.results.low_confidence ?? 0} low-confidence records</small></article>
-      <article className="panel dashboard-result-preview"><header><span className="section-kicker">Validation progress</span><ClipboardCheck size={19}/></header><strong>{validationRate}%</strong><p>tree observations validated</p><div className="mini-donut" style={{ "--donut": `${validationRate}%` } as CSSProperties}><strong>{data?.validation.matches ?? 0}</strong><span>matches</span></div></article>
-      <article className="panel dashboard-result-preview"><header><span className="section-kicker">Reports and sharing</span><FileOutput size={19}/></header><strong>{data?.reports ?? 0}</strong><p>generated reports available</p><Link to="/research/reports">Open reports <ArrowRight size={15}/></Link><Link to="/research/share-links">Manage share links <ArrowRight size={15}/></Link></article>
+      <article className="panel dashboard-result-preview"><header><span className="section-kicker">AI results</span><Trees size={19}/></header><h2>{data?.results.trees ?? 0} detections</h2><p>detected tree observations</p><div className="confidence-stack"><i style={{ width: `${100 - Math.min(100, (data?.results.low_confidence ?? 0) * 4)}%` }}/><i className="low" style={{ width: `${Math.min(100, (data?.results.low_confidence ?? 0) * 4)}%` }}/></div><small>{data?.results.low_confidence ?? 0} low-confidence records</small></article>
+      <article className="panel dashboard-result-preview"><header><span className="section-kicker">Validation progress</span><ClipboardCheck size={19}/></header><h2>{validationRate}% validated</h2><p>tree observations validated</p><div className="mini-donut" style={{ "--donut": `${validationRate}%` } as CSSProperties}><strong>{data?.validation.matches ?? 0}</strong><span>matches</span></div></article>
+      <article className="panel dashboard-result-preview"><header><span className="section-kicker">Reports and sharing</span><FileOutput size={19}/></header><h2>{data?.reports ?? 0} reports</h2><p>generated reports available</p><Link to="/research/reports">Open reports <ArrowRight size={15}/></Link><Link to="/research/share-links">Manage share links <ArrowRight size={15}/></Link></article>
     </section>}
 
     {operator && <section className="operator-action-grid">
