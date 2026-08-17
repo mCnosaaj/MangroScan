@@ -1,39 +1,157 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-08-17T15:37:45Z",
+  "generatedAt": "2026-08-17T18:49:53Z",
   "title": "Design System: MangroScan",
   "extensions": {
     "colorMeta": {
-      "primary": { "role": "primary", "displayName": "Estuary Emerald", "canonical": "#176B4D", "tonalRamp": ["#072017", "#0d3c2b", "#12543c", "#176B4D", "#2a8a66", "#4fa884", "#84c7ab", "#c4e7d7"] },
-      "green": { "role": "primary", "displayName": "Forest Green", "canonical": "#2F7D5B", "tonalRamp": ["#0c2319", "#174331", "#236046", "#2F7D5B", "#439b73", "#69b794", "#9ad0b8", "#d1ecdf"] },
-      "cyan": { "role": "secondary", "displayName": "Coastal Cyan", "canonical": "#0d9488", "tonalRamp": ["#042f2b", "#064e47", "#0a7066", "#0d9488", "#14b8a6", "#5eead4", "#99f6e4", "#ccfbf1"] },
-      "gold": { "role": "secondary", "displayName": "Amber Sun", "canonical": "#d97706", "tonalRamp": ["#451a03", "#78350f", "#b45309", "#d97706", "#f59e0b", "#fbbf24", "#fde68a", "#fef3c7"] },
-      "red": { "role": "secondary", "displayName": "Mangrove Crimson", "canonical": "#dc2626", "tonalRamp": ["#450a0a", "#7f1d1d", "#b91c1c", "#dc2626", "#ef4444", "#f87171", "#fca5a5", "#fee2e2"] },
-      "blue": { "role": "secondary", "displayName": "Ocean Sapphire", "canonical": "#2563eb", "tonalRamp": ["#172554", "#1e3a8a", "#1d4ed8", "#2563eb", "#3b82f6", "#60a5fa", "#93c5fd", "#dbeafe"] },
-      "purple": { "role": "secondary", "displayName": "Flora Amethyst", "canonical": "#7c3aed", "tonalRamp": ["#2e1065", "#4c1d95", "#6d28d9", "#7c3aed", "#8b5cf6", "#a78bfa", "#c4b5fd", "#ede9fe"] },
-      "neutral-bg": { "role": "neutral", "displayName": "Estuary Mist", "canonical": "#F4F7F5", "tonalRamp": ["#0b1411", "#121e1a", "#233830", "#475569", "#94a3b8", "#cbd5e1", "#e2e8f0", "#F4F7F5"] },
-      "neutral-surface": { "role": "neutral", "displayName": "Salt Spray White", "canonical": "#ffffff", "tonalRamp": ["#0f172a", "#1e293b", "#334155", "#475569", "#64748b", "#cbd5e1", "#f1f5f9", "#ffffff"] }
+      "deep-estuary": {
+        "role": "primary",
+        "displayName": "Deep Estuary",
+        "canonical": "#123D36",
+        "tonalRamp": ["color-mix(in srgb, #123D36 30%, #000000)", "color-mix(in srgb, #123D36 50%, #000000)", "color-mix(in srgb, #123D36 75%, #000000)", "#123D36", "color-mix(in srgb, #123D36 80%, #ffffff)", "color-mix(in srgb, #123D36 60%, #ffffff)", "color-mix(in srgb, #123D36 35%, #ffffff)", "color-mix(in srgb, #123D36 15%, #ffffff)"]
+      },
+      "deep-estuary-hover": {
+        "role": "primary",
+        "displayName": "Deep Estuary Pressed",
+        "canonical": "#0d312b",
+        "tonalRamp": ["color-mix(in srgb, #0d312b 30%, #000000)", "color-mix(in srgb, #0d312b 50%, #000000)", "color-mix(in srgb, #0d312b 75%, #000000)", "#0d312b", "color-mix(in srgb, #0d312b 80%, #ffffff)", "color-mix(in srgb, #0d312b 60%, #ffffff)", "color-mix(in srgb, #0d312b 35%, #ffffff)", "color-mix(in srgb, #0d312b 15%, #ffffff)"]
+      },
+      "evidence-wash": {
+        "role": "primary",
+        "displayName": "Evidence Wash",
+        "canonical": "#EFF6E9",
+        "tonalRamp": ["color-mix(in srgb, #EFF6E9 30%, #000000)", "color-mix(in srgb, #EFF6E9 50%, #000000)", "color-mix(in srgb, #EFF6E9 75%, #000000)", "#EFF6E9", "color-mix(in srgb, #EFF6E9 80%, #ffffff)", "color-mix(in srgb, #EFF6E9 60%, #ffffff)", "color-mix(in srgb, #EFF6E9 35%, #ffffff)", "color-mix(in srgb, #EFF6E9 15%, #ffffff)"]
+      },
+      "evidence-green": {
+        "role": "primary",
+        "displayName": "Evidence Green",
+        "canonical": "#347f30",
+        "tonalRamp": ["color-mix(in srgb, #347f30 30%, #000000)", "color-mix(in srgb, #347f30 50%, #000000)", "color-mix(in srgb, #347f30 75%, #000000)", "#347f30", "color-mix(in srgb, #347f30 80%, #ffffff)", "color-mix(in srgb, #347f30 60%, #ffffff)", "color-mix(in srgb, #347f30 35%, #ffffff)", "color-mix(in srgb, #347f30 15%, #ffffff)"]
+      },
+      "fresh-lime": {
+        "role": "tertiary",
+        "displayName": "Fresh Lime",
+        "canonical": "#8AE45E",
+        "tonalRamp": ["color-mix(in srgb, #8AE45E 30%, #000000)", "color-mix(in srgb, #8AE45E 50%, #000000)", "color-mix(in srgb, #8AE45E 75%, #000000)", "#8AE45E", "color-mix(in srgb, #8AE45E 80%, #ffffff)", "color-mix(in srgb, #8AE45E 60%, #ffffff)", "color-mix(in srgb, #8AE45E 35%, #ffffff)", "color-mix(in srgb, #8AE45E 15%, #ffffff)"]
+      },
+      "coastal-fog": {
+        "role": "neutral",
+        "displayName": "Coastal Fog",
+        "canonical": "#F9FAFA",
+        "tonalRamp": ["color-mix(in srgb, #F9FAFA 30%, #000000)", "color-mix(in srgb, #F9FAFA 50%, #000000)", "color-mix(in srgb, #F9FAFA 75%, #000000)", "#F9FAFA", "color-mix(in srgb, #F9FAFA 80%, #ffffff)", "color-mix(in srgb, #F9FAFA 60%, #ffffff)", "color-mix(in srgb, #F9FAFA 35%, #ffffff)", "color-mix(in srgb, #F9FAFA 15%, #ffffff)"]
+      },
+      "salt-white": {
+        "role": "neutral",
+        "displayName": "Salt White",
+        "canonical": "#ffffff",
+        "tonalRamp": ["color-mix(in srgb, #ffffff 30%, #000000)", "color-mix(in srgb, #ffffff 50%, #000000)", "color-mix(in srgb, #ffffff 75%, #000000)", "#ffffff", "#ffffff", "#ffffff", "#ffffff", "#ffffff"]
+      },
+      "tidal-wash": {
+        "role": "neutral",
+        "displayName": "Tidal Wash",
+        "canonical": "#EFF4E9",
+        "tonalRamp": ["color-mix(in srgb, #EFF4E9 30%, #000000)", "color-mix(in srgb, #EFF4E9 50%, #000000)", "color-mix(in srgb, #EFF4E9 75%, #000000)", "#EFF4E9", "color-mix(in srgb, #EFF4E9 80%, #ffffff)", "color-mix(in srgb, #EFF4E9 60%, #ffffff)", "color-mix(in srgb, #EFF4E9 35%, #ffffff)", "color-mix(in srgb, #EFF4E9 15%, #ffffff)"]
+      },
+      "fog-muted": {
+        "role": "neutral",
+        "displayName": "Fog Muted",
+        "canonical": "#F4F7F5",
+        "tonalRamp": ["color-mix(in srgb, #F4F7F5 30%, #000000)", "color-mix(in srgb, #F4F7F5 50%, #000000)", "color-mix(in srgb, #F4F7F5 75%, #000000)", "#F4F7F5", "color-mix(in srgb, #F4F7F5 80%, #ffffff)", "color-mix(in srgb, #F4F7F5 60%, #ffffff)", "color-mix(in srgb, #F4F7F5 35%, #ffffff)", "color-mix(in srgb, #F4F7F5 15%, #ffffff)"]
+      },
+      "charcoal": {
+        "role": "neutral",
+        "displayName": "Charcoal",
+        "canonical": "#17231f",
+        "tonalRamp": ["color-mix(in srgb, #17231f 30%, #000000)", "color-mix(in srgb, #17231f 50%, #000000)", "color-mix(in srgb, #17231f 75%, #000000)", "#17231f", "color-mix(in srgb, #17231f 80%, #ffffff)", "color-mix(in srgb, #17231f 60%, #ffffff)", "color-mix(in srgb, #17231f 35%, #ffffff)", "color-mix(in srgb, #17231f 15%, #ffffff)"]
+      },
+      "charcoal-muted": {
+        "role": "neutral",
+        "displayName": "Muted Charcoal",
+        "canonical": "#596660",
+        "tonalRamp": ["color-mix(in srgb, #596660 30%, #000000)", "color-mix(in srgb, #596660 50%, #000000)", "color-mix(in srgb, #596660 75%, #000000)", "#596660", "color-mix(in srgb, #596660 80%, #ffffff)", "color-mix(in srgb, #596660 60%, #ffffff)", "color-mix(in srgb, #596660 35%, #ffffff)", "color-mix(in srgb, #596660 15%, #ffffff)"]
+      },
+      "charcoal-subtle": {
+        "role": "neutral",
+        "displayName": "Subtle Charcoal",
+        "canonical": "#74817b",
+        "tonalRamp": ["color-mix(in srgb, #74817b 30%, #000000)", "color-mix(in srgb, #74817b 50%, #000000)", "color-mix(in srgb, #74817b 75%, #000000)", "#74817b", "color-mix(in srgb, #74817b 80%, #ffffff)", "color-mix(in srgb, #74817b 60%, #ffffff)", "color-mix(in srgb, #74817b 35%, #ffffff)", "color-mix(in srgb, #74817b 15%, #ffffff)"]
+      },
+      "cool-rule": {
+        "role": "neutral",
+        "displayName": "Cool Rule",
+        "canonical": "#E1E6E3",
+        "tonalRamp": ["color-mix(in srgb, #E1E6E3 30%, #000000)", "color-mix(in srgb, #E1E6E3 50%, #000000)", "color-mix(in srgb, #E1E6E3 75%, #000000)", "#E1E6E3", "color-mix(in srgb, #E1E6E3 80%, #ffffff)", "color-mix(in srgb, #E1E6E3 60%, #ffffff)", "color-mix(in srgb, #E1E6E3 35%, #ffffff)", "color-mix(in srgb, #E1E6E3 15%, #ffffff)"]
+      },
+      "cool-rule-strong": {
+        "role": "neutral",
+        "displayName": "Strong Cool Rule",
+        "canonical": "#B9C6C0",
+        "tonalRamp": ["color-mix(in srgb, #B9C6C0 30%, #000000)", "color-mix(in srgb, #B9C6C0 50%, #000000)", "color-mix(in srgb, #B9C6C0 75%, #000000)", "#B9C6C0", "color-mix(in srgb, #B9C6C0 80%, #ffffff)", "color-mix(in srgb, #B9C6C0 60%, #ffffff)", "color-mix(in srgb, #B9C6C0 35%, #ffffff)", "color-mix(in srgb, #B9C6C0 15%, #ffffff)"]
+      },
+      "success": {
+        "role": "secondary",
+        "displayName": "Verified Current",
+        "canonical": "#16803c",
+        "tonalRamp": ["color-mix(in srgb, #16803c 30%, #000000)", "color-mix(in srgb, #16803c 50%, #000000)", "color-mix(in srgb, #16803c 75%, #000000)", "#16803c", "color-mix(in srgb, #16803c 80%, #ffffff)", "color-mix(in srgb, #16803c 60%, #ffffff)", "color-mix(in srgb, #16803c 35%, #ffffff)", "color-mix(in srgb, #16803c 15%, #ffffff)"]
+      },
+      "warning": {
+        "role": "secondary",
+        "displayName": "Field Caution",
+        "canonical": "#b85f05",
+        "tonalRamp": ["color-mix(in srgb, #b85f05 30%, #000000)", "color-mix(in srgb, #b85f05 50%, #000000)", "color-mix(in srgb, #b85f05 75%, #000000)", "#b85f05", "color-mix(in srgb, #b85f05 80%, #ffffff)", "color-mix(in srgb, #b85f05 60%, #ffffff)", "color-mix(in srgb, #b85f05 35%, #ffffff)", "color-mix(in srgb, #b85f05 15%, #ffffff)"]
+      },
+      "error": {
+        "role": "secondary",
+        "displayName": "Critical Marker",
+        "canonical": "#c62929",
+        "tonalRamp": ["color-mix(in srgb, #c62929 30%, #000000)", "color-mix(in srgb, #c62929 50%, #000000)", "color-mix(in srgb, #c62929 75%, #000000)", "#c62929", "color-mix(in srgb, #c62929 80%, #ffffff)", "color-mix(in srgb, #c62929 60%, #ffffff)", "color-mix(in srgb, #c62929 35%, #ffffff)", "color-mix(in srgb, #c62929 15%, #ffffff)"]
+      },
+      "information": {
+        "role": "secondary",
+        "displayName": "Survey Information",
+        "canonical": "#245fd2",
+        "tonalRamp": ["color-mix(in srgb, #245fd2 30%, #000000)", "color-mix(in srgb, #245fd2 50%, #000000)", "color-mix(in srgb, #245fd2 75%, #000000)", "#245fd2", "color-mix(in srgb, #245fd2 80%, #ffffff)", "color-mix(in srgb, #245fd2 60%, #ffffff)", "color-mix(in srgb, #245fd2 35%, #ffffff)", "color-mix(in srgb, #245fd2 15%, #ffffff)"]
+      }
     },
     "typographyMeta": {
-      "display": { "displayName": "Display Title", "purpose": "Page header titles (26px, 750 weight)." },
-      "headline": { "displayName": "Panel Headline", "purpose": "Primary workspace section panels (18px, 700 weight)." },
-      "title": { "displayName": "Card Title", "purpose": "Cards, sub-sections, and modal headings (15px, 650 weight)." },
-      "body": { "displayName": "Body Text", "purpose": "Readout notes, descriptions, and audit logs (13px, 400 weight)." },
-      "label": { "displayName": "Kicker / Label", "purpose": "Section kickers, table th headers, and metadata tags (10px uppercase)." }
+      "display": { "displayName": "Context Display", "purpose": "Compact page titles that preserve room for mission actions." },
+      "headline": { "displayName": "Workspace Headline", "purpose": "Major panels and evidence regions." },
+      "title": { "displayName": "Record Title", "purpose": "Cards, dialogs, and record headings." },
+      "body": { "displayName": "Operational Body", "purpose": "Descriptions, instructions, and supporting evidence prose." },
+      "label": { "displayName": "Quiet Label", "purpose": "Metadata, journey states, and table labels." }
     },
     "shadows": [
-      { "name": "card-hover", "value": "0 10px 15px -3px rgba(23, 107, 77, 0.07)", "purpose": "Elevation on interactive cards and metric tiles." },
-      { "name": "floating-control", "value": "0 12px 34px rgba(6, 61, 43, 0.3)", "purpose": "Floating action buttons and spatial toolbar drawers." },
-      { "name": "modal-overlay", "value": "0 24px 56px -18px rgba(15, 43, 33, 0.24)", "purpose": "Modal dialogs and backdrop popovers." }
+      { "name": "ambient-low", "value": "0 2px 5px rgba(18, 61, 54, 0.035), 0 1px 1px rgba(255, 255, 255, 0.88) inset", "purpose": "Resting panels and compact evidence surfaces." },
+      { "name": "ambient-medium", "value": "0 10px 28px -18px rgba(18, 61, 54, 0.25), 0 1px 1px rgba(255, 255, 255, 0.92) inset", "purpose": "Interactive surfaces and ordinary overlays." },
+      { "name": "ambient-large", "value": "0 24px 58px -26px rgba(18, 61, 54, 0.34)", "purpose": "Menus, popovers, and dialogs." },
+      { "name": "focus-ring", "value": "0 0 0 3px color-mix(in srgb, var(--lime) 34%, transparent)", "purpose": "Shared high-contrast keyboard focus treatment." }
     ],
     "motion": [
-      { "name": "fast", "value": "140ms ease", "purpose": "Hover elevations, active states, and button presses." },
-      { "name": "normal", "value": "200ms ease", "purpose": "Modal fades and drawer transitions." }
+      { "name": "fast", "value": "140ms ease", "purpose": "Compact control and border state changes." },
+      { "name": "normal", "value": "200ms ease", "purpose": "Ordinary interface transitions." },
+      { "name": "evidence-surface-arrive", "value": "420ms cubic-bezier(.2,.75,.25,1)", "purpose": "Single restrained arrival for a refreshed mission evidence surface; removed under prefers-reduced-motion." }
     ],
     "breakpoints": [
-      { "name": "mobile", "value": "640px" },
-      { "name": "tablet", "value": "1000px" },
-      { "name": "desktop", "value": "1200px" }
+      { "name": "record-cards", "value": "560px" },
+      { "name": "compact-header", "value": "620px" },
+      { "name": "mobile-controls", "value": "640px" },
+      { "name": "journey-two-column", "value": "820px" },
+      { "name": "navigation-drawer", "value": "900px" },
+      { "name": "observation-stack", "value": "1080px" },
+      { "name": "dense-grid-compact", "value": "1180px" }
+    ],
+    "layoutMetrics": [
+      { "name": "desktop-rail", "value": "224px" },
+      { "name": "utility-bar", "value": "68px" },
+      { "name": "workspace-max", "value": "1600px" },
+      { "name": "mission-readings-rail", "value": "292px" },
+      { "name": "mission-map-height", "value": "445px" }
+    ],
+    "assetProvenance": [
+      { "path": "public/logos/MangroScan Logo.png", "type": "pre-existing production logo", "originCommit": "1d5374d" },
+      { "path": "public/logos/MangroScan Drone Logo.png", "type": "pre-existing production logo", "originCommit": "1d5374d" },
+      { "path": ".impeccable/mocks", "type": "generated design-process compositions", "productionAsset": false },
+      { "path": ".impeccable/review", "type": "generated review captures", "productionAsset": false }
     ]
   },
   "components": [
@@ -41,52 +159,113 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "High-emphasis action trigger for mission launches and confirmations.",
-      "html": "<button class=\"ds-btn-primary\">LAUNCH SORTIE</button>",
-      "css": ".ds-btn-primary { background: #176B4D; color: #ffffff; padding: 10px 18px; font-size: 11px; font-weight: 720; letter-spacing: 0.005em; border: none; border-radius: 8px; min-height: 44px; cursor: pointer; transition: transform 0.15s ease, background 0.15s ease; } .ds-btn-primary:hover { background: #12543c; transform: translateY(-1px); }"
+      "description": "Deep-estuary control for the primary mission action.",
+      "html": "<button class=\"ds-btn ds-btn-primary\">Explore AI results</button>",
+      "css": ".ds-btn { align-items:center; border:1px solid transparent; border-radius:9px; cursor:pointer; display:inline-flex; font:620 13px/1.2 var(--font-sans); gap:8px; justify-content:center; min-height:42px; padding:0 15px; transition:background 140ms ease,border-color 140ms ease,transform 140ms ease; } .ds-btn-primary { background:var(--primary); border-color:var(--primary); box-shadow:0 6px 14px -10px rgba(18,61,54,.8),inset 0 1px rgba(255,255,255,.14); color:#fff; } .ds-btn-primary:hover { background:var(--primary-hover); border-color:var(--primary-hover); transform:translateY(-1px); } .ds-btn-primary:active { transform:translateY(1px); } .ds-btn-primary:focus-visible { box-shadow:var(--focus-ring); outline:none; }"
     },
     {
-      "name": "Status Badge",
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Quiet bordered control for supporting and reversible actions.",
+      "html": "<button class=\"ds-btn ds-btn-secondary\">Cancel</button>",
+      "css": ".ds-btn { align-items:center; border:1px solid transparent; border-radius:9px; cursor:pointer; display:inline-flex; font:620 13px/1.2 var(--font-sans); justify-content:center; min-height:42px; padding:0 15px; transition:background 140ms ease,border-color 140ms ease,transform 140ms ease; } .ds-btn-secondary { background:color-mix(in srgb,var(--surface) 88%,transparent); border-color:color-mix(in srgb,var(--border) 74%,transparent); color:var(--text); } .ds-btn-secondary:hover { background:var(--surface-muted); border-color:var(--border-strong); } .ds-btn-secondary:active { transform:translateY(1px); } .ds-btn-secondary:focus-visible { box-shadow:var(--focus-ring); outline:none; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Compact labeled field with a strong cool boundary and explicit focus.",
+      "html": "<label class=\"ds-field\"><span>Mission objective</span><input placeholder=\"Describe the field objective\" /></label>",
+      "css": ".ds-field { color:var(--text); display:grid; font-family:var(--font-sans); gap:7px; min-width:0; } .ds-field span { font-size:10px; font-weight:720; letter-spacing:.01em; } .ds-field input { background:var(--surface); border:1px solid var(--border-strong); border-radius:8px; color:var(--text); font:400 12px/1.4 var(--font-sans); min-height:44px; padding:10px 12px; transition:border-color 140ms ease,box-shadow 140ms ease; width:100%; } .ds-field input::placeholder { color:var(--control-placeholder); } .ds-field input:focus { border-color:var(--primary); box-shadow:var(--focus-ring); outline:none; }"
+    },
+    {
+      "name": "Active Navigation Item",
+      "kind": "nav",
+      "refersTo": "navigation-active",
+      "description": "Grouped-rail destination in its recessed active state.",
+      "html": "<a class=\"ds-nav-item ds-nav-item-active\" href=\"#\"><svg aria-hidden=\"true\" fill=\"none\" height=\"18\" viewBox=\"0 0 24 24\" width=\"18\"><path d=\"M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1v-8.5Z\" stroke=\"currentColor\" stroke-linecap=\"round\" stroke-linejoin=\"round\" stroke-width=\"1.8\"/></svg><span>Mission workspace</span></a>",
+      "css": ".ds-nav-item { align-items:center; border:1px solid transparent; border-radius:9px; color:var(--text-muted); display:flex; font:550 13px/1.2 var(--font-sans); gap:12px; min-height:42px; padding:0 12px; text-decoration:none; transition:background 140ms ease,border-color 140ms ease,color 140ms ease; } .ds-nav-item:hover { background:var(--surface-muted); color:var(--text); } .ds-nav-item-active { background:var(--primary-soft); border-color:color-mix(in srgb,var(--primary) 20%,transparent); color:var(--primary); } .ds-nav-item:focus-visible { box-shadow:var(--focus-ring); outline:none; }"
+    },
+    {
+      "name": "View Toggle",
+      "kind": "custom",
+      "refersTo": "view-toggle",
+      "description": "Recessed list/grid segmented instrument with explicit selected state.",
+      "html": "<div aria-label=\"Collection layout\" class=\"ds-view-toggle\" role=\"group\"><button aria-pressed=\"true\">List</button><button aria-pressed=\"false\">Grid</button></div>",
+      "css": ".ds-view-toggle { align-items:center; background:var(--surface-muted); border:1px solid var(--border); border-radius:10px; display:inline-grid; gap:2px; grid-template-columns:1fr 1fr; padding:3px; } .ds-view-toggle button { background:transparent; border:1px solid transparent; border-radius:7px; color:var(--text-muted); cursor:pointer; font:700 11px/1.2 var(--font-sans); min-height:34px; padding:5px 10px; } .ds-view-toggle button:hover { color:var(--primary); } .ds-view-toggle button[aria-pressed=\"true\"] { background:var(--surface); border-color:var(--border); box-shadow:0 1px 3px rgba(18,61,54,.08); color:var(--primary); } .ds-view-toggle button:focus-visible { box-shadow:var(--focus-ring); outline:none; }"
+    },
+    {
+      "name": "Completed Status Badge",
       "kind": "chip",
-      "refersTo": "status-badge",
-      "description": "Semantic status indicator with high-contrast text and border.",
-      "html": "<span class=\"ds-status-badge ds-status-badge--validated\">VALIDATED</span>",
-      "css": ".ds-status-badge { align-items: center; border: 1px solid transparent; border-radius: 999px; display: inline-flex; font-size: 9px; font-weight: 750; letter-spacing: 0.02em; min-height: 24px; padding: 4px 9px; } .ds-status-badge--validated { background: #EAF5EF; border-color: rgba(47,125,91,0.25); color: #2F7D5B; }"
+      "refersTo": "status-badge-completed",
+      "description": "Compact non-interactive semantic state for recorded evidence.",
+      "html": "<span class=\"ds-status-badge\">Completed</span>",
+      "css": ".ds-status-badge { align-items:center; background:var(--primary-soft); border:1px solid color-mix(in srgb,var(--green) 18%,transparent); border-radius:999px; color:var(--green); display:inline-flex; font:750 9px/1 var(--font-sans); justify-content:center; letter-spacing:.02em; min-height:23px; padding:5px 9px; white-space:nowrap; }"
     },
     {
-      "name": "Metric Card",
+      "name": "Mission Reading Card",
       "kind": "card",
-      "refersTo": "metric-card",
-      "description": "Fluid metric summary card with tabular numeral display.",
-      "html": "<article class=\"ds-metric-card\"><span class=\"ds-metric-kicker\">Canopy Cover</span><strong class=\"ds-metric-value\">84.6%</strong><small class=\"ds-metric-subtext\">+2.4% vs baseline</small></article>",
-      "css": ".ds-metric-card { background: #ffffff; border: 1px solid #D8E7DE; border-radius: 11px; display: grid; gap: 6px; padding: 18px; } .ds-metric-kicker { color: #475569; font-size: 10px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.05em; } .ds-metric-value { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums lining-nums; color: #0f172a; } .ds-metric-subtext { color: #475569; font-size: 11px; }"
+      "refersTo": "panel",
+      "description": "Instrument-like side reading for coverage and mission evidence.",
+      "html": "<article class=\"ds-reading-card\"><div class=\"ds-reading-heading\"><span>Coverage</span><span class=\"ds-reading-status\">Current</span></div><strong>68%</strong><div class=\"ds-reading-progress\"><span></span></div><dl><div><dt>Target</dt><dd>24.0 ha</dd></div><div><dt>Recorded</dt><dd>16.3 ha</dd></div></dl></article>",
+      "css": ".ds-reading-card { background:var(--surface); border:1px solid var(--border); border-radius:11px; box-shadow:var(--shadow-sm); color:var(--text); font-family:var(--font-sans); padding:16px; width:260px; } .ds-reading-heading { align-items:center; color:var(--text-muted); display:flex; font-size:11px; font-weight:780; justify-content:space-between; letter-spacing:.06em; text-transform:uppercase; } .ds-reading-status { color:var(--primary); } .ds-reading-card>strong { color:var(--primary); display:block; font-size:42px; letter-spacing:-.06em; line-height:1; margin:14px 0 11px; } .ds-reading-progress { background:var(--surface-muted); border-radius:9px; height:7px; overflow:hidden; } .ds-reading-progress span { background:var(--lime); display:block; height:100%; width:68%; } .ds-reading-card dl { margin:13px 0 0; } .ds-reading-card dl div { align-items:baseline; border-top:1px solid var(--border); display:flex; justify-content:space-between; padding:8px 0; } .ds-reading-card dt { color:var(--text-muted); font-size:11px; } .ds-reading-card dd { font-size:11px; font-variant-numeric:tabular-nums; font-weight:700; margin:0; }"
+    },
+    {
+      "name": "Mission Journey Stage",
+      "kind": "custom",
+      "refersTo": "mission-journey",
+      "description": "Horizontal evidence-chain instrument with completed, current, and pending stages.",
+      "html": "<ol class=\"ds-journey\"><li class=\"ds-complete\"><span class=\"ds-journey-marker\">✓</span><span><strong>Mission</strong><small>Recorded</small></span></li><li class=\"ds-current\"><span class=\"ds-journey-marker\">•</span><span><strong>Flight</strong><small>Current evidence</small></span></li><li><span class=\"ds-journey-marker\">○</span><span><strong>Capture</strong><small>Pending</small></span></li></ol>",
+      "css": ".ds-journey { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); box-shadow:var(--shadow-sm); display:grid; font-family:var(--font-sans); grid-template-columns:repeat(3,minmax(92px,1fr)); list-style:none; margin:0; padding:15px 18px; } .ds-journey li { align-items:center; color:var(--text-subtle); display:flex; gap:9px; min-width:0; position:relative; } .ds-journey li::before { background:var(--border); content:\"\"; height:1px; left:-50%; position:absolute; right:calc(50% + 18px); top:14px; } .ds-journey li:first-child::before { display:none; } .ds-journey-marker { align-items:center; background:var(--surface-muted); border:1px solid var(--border-strong); border-radius:50%; display:inline-flex; flex:0 0 auto; height:28px; justify-content:center; position:relative; width:28px; z-index:1; } .ds-journey li>span:last-child { display:grid; gap:2px; } .ds-journey strong,.ds-journey small { font-size:11px; white-space:nowrap; } .ds-journey .ds-complete { color:var(--primary); } .ds-journey .ds-complete .ds-journey-marker { background:var(--primary); border-color:var(--primary); color:#fff; } .ds-journey .ds-current { color:var(--primary); } .ds-journey .ds-current .ds-journey-marker { background:var(--lime); border-color:var(--primary); box-shadow:0 0 0 4px color-mix(in srgb,var(--lime) 28%,transparent); color:var(--primary); }"
+    },
+    {
+      "name": "Loading State",
+      "kind": "card",
+      "refersTo": "loading-state",
+      "description": "Accessible panel-preserving progress state with restrained skeleton motion.",
+      "html": "<div aria-live=\"polite\" class=\"ds-loading\" role=\"status\"><div class=\"ds-loading-label\"><span class=\"ds-loading-spinner\"></span><span>Loading mission journey</span></div><div aria-hidden=\"true\" class=\"ds-loading-skeleton\"><span></span><span></span><span></span></div></div>",
+      "css": ".ds-loading { background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-lg); box-shadow:var(--shadow-sm); display:grid; gap:17px; min-height:150px; padding:20px; } .ds-loading-label { align-items:center; color:var(--text-muted); display:flex; font:700 11px/1.4 var(--font-sans); gap:8px; } .ds-loading-spinner { animation:ds-spin 1s linear infinite; border:2px solid var(--border); border-radius:50%; border-top-color:var(--primary); height:16px; width:16px; } .ds-loading-skeleton { display:grid; gap:9px; } .ds-loading-skeleton span { animation:ds-pulse 1.6s ease-in-out infinite; background:linear-gradient(90deg,var(--surface-muted),color-mix(in srgb,var(--surface-muted) 52%,white),var(--surface-muted)); background-size:200% 100%; border-radius:5px; height:12px; } .ds-loading-skeleton span:nth-child(2) { width:78%; } @keyframes ds-spin { to { transform:rotate(360deg); } } @keyframes ds-pulse { 0%,100% { background-position:100% 0; } 50% { background-position:0 0; } } @media (prefers-reduced-motion:reduce) { .ds-loading-spinner,.ds-loading-skeleton span { animation:none; } }"
     }
   ],
   "narrative": {
-    "northStar": "The Coastal Biosphere Observatory",
-    "overview": "MangroScan is a precision ecological intelligence platform designed for field researchers, drone operators, and conservation authorities monitoring mangrove biomes. The visual system marries dense GIS data visualization and machine learning provenance with the calm, grounded palette of coastal mangrove estuaries.",
+    "northStar": "The Estuary Observation Deck",
+    "overview": "MangroScan is a mission observation deck where spatial evidence and operational state share one scan path. Coastal Fog grounds Salt White, powder-coated panels; Deep Estuary controls and Charcoal type make the system feel calm, evidence-led, compact, and field-research precise rather than like a generic administration dashboard.\n\nResearchers retain site, mission, flight, capture, processing, result, and validation context while they inspect the map, resolve active work, and move evidence forward. The interface is refined and instrument-like: clear boundaries, quiet hierarchy, rare evidence signals, and operational density without ornamental card grids.",
     "keyCharacteristics": [
-      "Deep mangrove forest greens paired with natural estuary stone neutrals.",
-      "Strict WCAG AA accessible contrast across daylight field use and dark-mode nighttime flight operations.",
-      "Jitter-free tabular numeric alignment for coordinates, timestamps, and confidence percentages.",
-      "Clean, unadorned cards free of artificial gradients or decorative grids."
+      "Spatial evidence and mission state remain visible in one continuous reading path.",
+      "Maps and charts lead when location or quantity carries meaning; tables remain secondary record-management views.",
+      "Salt-white surfaces sit on coastal fog with thin cool rules and restrained ambient lift.",
+      "Deep-estuary controls carry authority while fresh lime appears only for current, focused, or evidential moments.",
+      "Responsive reflow preserves mission context, touch clarity, and legibility from desktop to field-width browsers."
     ],
     "rules": [
-      { "name": "The Data Provenance Rule", "body": "Color is never decorative. Every colored accent corresponds directly to a domain status.", "section": "colors" },
-      { "name": "The Tabular Telemetry Rule", "body": "All coordinates, confidence ratings, timestamps, and metric counts must use tabular numbers.", "section": "typography" },
-      { "name": "The Botanical Nomenclature Rule", "body": "Species binomial taxonomy names must be rendered in italicized font weight.", "section": "typography" }
+      { "name": "The One Scan Path Rule", "body": "Site, mission, flight, capture, processing, result, and validation context must read as one evidence journey, never as disconnected dashboard modules.", "section": "overview" },
+      { "name": "The Lime Rarity Rule", "body": "Fresh Lime appears only where evidence is current, focused, progressing, or proven; its rarity is the signal.", "section": "colors" },
+      { "name": "The Semantic State Rule", "body": "Success, warning, error, and information colors communicate domain state and must not become decorative page accents.", "section": "colors" },
+      { "name": "The Field Readout Rule", "body": "Coordinates, timestamps, confidence values, counts, and coverage figures use tabular numerals; coordinates and technical identifiers use the monospace stack.", "section": "typography" },
+      { "name": "The Quiet Label Rule", "body": "Labels establish hierarchy through weight and placement, not loud green uppercase treatment.", "section": "typography" },
+      { "name": "The Context Before Density Rule", "body": "The header and mission journey establish where the user is before any record grid or table asks for attention.", "section": "layout" },
+      { "name": "The Map Before Ledger Rule", "body": "Maps and charts are primary when spatial or quantitative evidence benefits from them; tables are secondary tools for record management, comparison, and follow-through.", "section": "layout" },
+      { "name": "The Bordered by Default Rule", "body": "A thin structural border establishes a surface; shadow is a supporting material cue, never the primary separator.", "section": "elevation" },
+      { "name": "The Still Evidence Rule", "body": "Motion may clarify entry, focus, or state change but must never animate layout reflow or distract from evidence review.", "section": "elevation" },
+      { "name": "The Instrument Radius Rule", "body": "Use shallow rounded rectangles for working controls and panels; reserve circles and full pills for markers, avatars, and compact state labels.", "section": "shapes" },
+      { "name": "The Mission Linkage Rule", "body": "Every AI result and validation surface must preserve visible mission and flight context, while corrections remain distinguishable from original predictions.", "section": "components" }
     ],
     "dos": [
-      "Do use semantic <h2> headings for all primary panel and section containers.",
-      "Do format all PostGIS coordinates with longitude-first SRID 4326 order and monospace tabular fonts.",
-      "Do maintain full light and dark mode token compatibility in all new view components.",
-      "Do ensure interactive controls maintain a minimum 44×44px touch footprint."
+      "Do use the self-hosted Inter Variable family through the shared font token.",
+      "Do keep maps and charts primary when spatial or quantitative evidence benefits from them, with tables as secondary record-management views.",
+      "Do reserve Fresh Lime for current, focused, progressing, or proven evidence.",
+      "Do preserve visible site, mission, flight, capture, processing, result, and validation context through the evidence journey.",
+      "Do preserve keyboard focus, semantic state, practical touch targets, and prefers-reduced-motion behavior.",
+      "Do reflow the mobile mission journey to two columns, wrap map layer controls, and convert mission-flight rows into labeled cards at the observed thresholds."
     ],
     "donts": [
-      "Don't add artificial background grids, scanlines, or decorative glow borders.",
-      "Don't use transition width or grid reflow animations that trigger layout thrashing.",
-      "Don't skip heading levels between the page <h1> and content containers.",
-      "Don't hardcode hex values directly in component JSX; reference CSS custom properties from variables.css."
+      "Don't recreate a generic equal-card admin dashboard or copy the old defect screenshots as visual authority.",
+      "Don't use Fresh Lime as a general panel fill, navigation fill, or primary-button color.",
+      "Don't make every surface float; thin structural borders and tonal separation carry most depth.",
+      "Don't promote tables above maps or charts when evidence is inherently spatial or quantitative.",
+      "Don't animate width, grid reflow, or other layout changes; keep motion restrained and reduced-motion safe.",
+      "Don't invent logos, evidence imagery, production metrics, or backend capabilities; generated comp and review artifacts remain workflow references only."
     ]
   }
 }
