@@ -1,0 +1,6 @@
+{
+  "compositionId": "observation-map-led",
+  "output": ".impeccable/mocks/estuary-observation-map-led.png",
+  "promptFile": ".impeccable/mocks/estuary-observation-map-led.prompt.txt",
+  "approved": false
+}

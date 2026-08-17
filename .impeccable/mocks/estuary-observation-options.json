@@ -1,0 +1,43 @@
+{
+  "title": "Approve the Estuary Observation Deck composition",
+  "question": "Choose the first-viewport structure to carry across MangroScan. The selected visual world stays fixed.",
+  "options": [
+    {
+      "id": "observation-balanced",
+      "label": "Balanced Observation Deck",
+      "kicker": "CHOSEN DIRECTION",
+      "lineage": "Estuary Observation Deck",
+      "thesis": "A dominant mission map and active-work rail keep spatial evidence and operational follow-through in one view.",
+      "palette": ["#EDF2EE", "#FFFFFF", "#153D31", "#8AE45E", "#26312D"],
+      "materials": ["powder-coated shells", "soft raised panels", "recessed controls", "clear map glass"],
+      "viewport": "Three precise readings sit above a wide mission map, with active work at right and recent missions below.",
+      "risk": "The map and work rail are clear, though higher-level ecological findings receive less visual emphasis.",
+      "comp": ".impeccable/mocks/decision/model-pick.png"
+    },
+    {
+      "id": "observation-map-led",
+      "label": "Spatial Observation Deck",
+      "kicker": "COMPOSITION OPTION",
+      "lineage": "Estuary Observation Deck",
+      "thesis": "The survey map becomes the primary instrument while readings and analytical findings stay in a narrow evidence rail.",
+      "palette": ["#EDF2EE", "#FFFFFF", "#153D31", "#8AE45E", "#26312D"],
+      "materials": ["powder-coated shells", "clear map glass", "soft raised readings", "recessed controls"],
+      "viewport": "A compact instrument strip opens onto a two-thirds-width map with finding, trend, and decision modules stacked at right.",
+      "risk": "Spatial workflows excel, but simple settings and administrative records need a non-map adaptation.",
+      "comp": ".impeccable/mocks/estuary-observation-map-led.png"
+    },
+    {
+      "id": "observation-journey",
+      "label": "Mission Journey Deck",
+      "kicker": "COMPOSITION OPTION",
+      "lineage": "Estuary Observation Deck",
+      "thesis": "A compact mission-stage instrument links the map, readiness readings, and next actions in one operational scan path.",
+      "palette": ["#EDF2EE", "#FFFFFF", "#153D31", "#8AE45E", "#26312D"],
+      "materials": ["powder-coated shells", "inset stage rail", "clear map glass", "soft raised panels"],
+      "viewport": "A slim stage rail leads into a map-and-reading workspace with exceptions at right and mission records below.",
+      "risk": "The journey rail is powerful for missions but should disappear on static catalogs and settings.",
+      "comp": ".impeccable/mocks/estuary-observation-journey.png"
+    }
+  ],
+  "steer": false
+}

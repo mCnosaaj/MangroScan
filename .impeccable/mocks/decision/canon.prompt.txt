@@ -1,0 +1,12 @@
+Use case: ui-mockup
+Asset type: high-fidelity desktop web application direction comp, 16:10 landscape first viewport
+Primary request: Design the category-standard version of MangroScan: a polished, conventional environmental monitoring SaaS dashboard with familiar navigation, metric cards, a map, recent activity, and a resource table. Execute the standard flawlessly without adding a novel metaphor. This is an operational research application, not a marketing page.
+Input images: Image 1 is a design-quality reference only. Borrow its compact spacing, crisp hierarchy, soft surface elevation, refined typography, polished icon controls, and restrained green energy. Do not copy its sales content, exact composition, charts, branding, or card arrangement.
+Structure: a standard 250px grouped left sidebar with MANGROSCAN and Dashboard active; a 64px top header with search, notifications, profile; page header “Research dashboard” with site/date filters and “Plan new mission”; four conventional KPI cards; a large survey map beside a recent-activity card; a recent missions table beginning below.
+Style/medium: realistic production UI mockup, conventional high-end SaaS dashboard, clean contemporary sans typography.
+Color palette: mist #F4F7F5, white #FFFFFF, primary green #176B4D, deep ink #0F172A, subtle border #D8E7DE.
+Materials/textures: clean bordered panels, restrained soft shadows, standard segmented controls, crisp table surfaces.
+Controls/states: 44px controls, neutral input borders, clear active navigation, semantic badges, accessible contrast.
+Text (verbatim where legible): “MANGROSCAN”, “Research dashboard”, “Plan new mission”, “Active sites”, “Planned missions”, “Results ready”, “Open validations”, “Survey map”, “Recent activity”, “Recent missions”, “Concept data”.
+Constraints: practical 1440–1600px desktop density; one sidebar; no duplicate Dashboard; no endpoint IDs; no fake photographs; no watermark. Include a small “Concept data” label.
+Avoid: experimental metaphors; copied reference layout; sales or revenue content; giant empty areas; exaggerated neumorphism; neon; cyberpunk; decorative illustration.

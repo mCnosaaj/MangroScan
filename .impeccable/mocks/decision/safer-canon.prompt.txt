@@ -1,0 +1,12 @@
+Use case: ui-mockup
+Asset type: high-fidelity desktop web application direction comp, 16:10 landscape first viewport
+Primary request: Design MangroScan in the familiar Environmental GIS Standard: an immediately understandable map dashboard executed to the craft level associated with ArcGIS Dashboards, Global Forest Watch, and DroneDeploy, while remaining original and MangroScan-specific. Use conventional navigation, cards, filters, a large operational map, alerts, and a recent missions table. This is an operational research app, not a marketing page.
+Input images: Image 1 is the supplied design-quality reference. Borrow its compact spacing, crisp hierarchy, soft surface elevation, refined typography, polished icon controls, and restrained lime-green energy. Do not copy its exact layout, charts, branding, or content.
+Structure: a standard grouped left sidebar with MANGROSCAN and Dashboard active; a 64px header with broad search, notifications, and researcher profile; page header “Research dashboard” with site/date filters and “Plan new mission”; four compact KPI cards; a large mangrove survey map with boundary, plots, and flight path beside an “Alerts & tasks” panel; a recent missions table beginning below. Keep primary actions aligned to page headings.
+Style/medium: realistic production UI mockup, premium conventional environmental GIS software, clean workhorse sans typography.
+Color palette: field gray #F5F7F6, white #FFFFFF, primary mangrove #176B4D, deep ink #111827, fresh chart green #86DF5C.
+Materials/textures: clean neutral canvas, bordered white panels, standard map chrome, restrained soft elevation, crisp table rules.
+Controls/states: professional 44px controls, neutral input borders, clear selected navigation, compact segmented filters, quiet semantic badges, accessible contrast.
+Text (verbatim where legible): “MANGROSCAN”, “Research dashboard”, “Plan new mission”, “Active sites”, “Planned missions”, “Results ready”, “Open validations”, “Survey map”, “Alerts & tasks”, “Recent missions”, “Concept data”.
+Constraints: practical 1440–1600px desktop density; maps primary; one sidebar; no duplicate Dashboard; no endpoint IDs; no fake photos; no watermark. Include a small “Concept data” label.
+Avoid: copying any named competitor; copied reference layout; sales/revenue content; experimental metaphor; giant empty areas; exaggerated neumorphism; neon; cyberpunk; decorative illustration.
