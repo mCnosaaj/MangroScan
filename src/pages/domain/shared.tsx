@@ -3,6 +3,8 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ClassifierDisclaimer } from "../../components/ai/ClassifierDisclaimer";
 import { InviteUserModal } from "../../components/auth/InviteUserModal";
 import { StartUploadModal } from "../../components/captured/StartUploadModal";
+import { AppCallout } from "../../components/common/AppCallout";
+import { AppToolbar } from "../../components/common/AppToolbar";
 import { Button } from "../../components/common/Button";
 import { Modal } from "../../components/common/Modal";
 import { PageHeader } from "../../components/common/PageHeader";
@@ -47,6 +49,8 @@ export {
   XCircle,
   useEffect,
   useState,
+  AppCallout,
+  AppToolbar,
   ClassifierDisclaimer,
   StartUploadModal,
   InviteUserModal,
@@ -98,7 +102,7 @@ export const ASSIGNABLE_ROLES = ["system_administrator", "researcher", "drone_op
 export const label = (value: string) => value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 export const pct = (value: number) => `${value.toFixed(1)}%`;
 export function Toolbar({ query, setQuery, placeholder, children }: { query: string; setQuery: (value: string) => void; placeholder: string; children?: ReactNode }) {
-  return <section className="panel toolbar"><div className="toolbar__search"><Search size={17} /><input aria-label={placeholder} placeholder={placeholder} value={query} onChange={(e) => setQuery(e.target.value)} /></div>{children}</section>;
+  return <AppToolbar onSearchChange={setQuery} searchPlaceholder={placeholder} searchValue={query}>{children}</AppToolbar>;
 }
 export function Progress({ value }: { value: number }) {
   const safeValue = Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0;

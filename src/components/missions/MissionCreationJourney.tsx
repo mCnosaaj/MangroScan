@@ -9,6 +9,7 @@ import {
   ClipboardList,
   MapPinned,
   Plane,
+  Plus,
   ShieldCheck,
   Users,
 } from "lucide-react";
@@ -23,6 +24,7 @@ import {
   type MissionSortieInput,
   type PlanningSite,
 } from "../../services/researcherWorkflowService";
+import { AppCallout } from "../common/AppCallout";
 import { Button } from "../common/Button";
 import { GeometryEditorMap } from "../maps/GeometryEditorMap";
 import { SpatialWorkspaceMap, type SpatialLayer } from "../maps/SpatialWorkspaceMap";
@@ -338,7 +340,11 @@ export function MissionCreationJourney({
 
       {step === 5 && <div className="mission-step">
         <div className="mission-step__heading"><BatteryCharging/><div><h2>Assign Batteries</h2><p>Reserve enough mission-ready packs for the planned sortie count.</p></div></div>
-        <div className="contextual-empty"><strong>Battery assignment is Under Construction</strong><p>`BAT-01..03` are not implemented. Continue without recording a battery assignment; no mock or Supabase record will be created.</p></div>
+        <AppCallout
+          description="`BAT-01..03` are not implemented. Continue without recording a battery assignment; no mock or Supabase record will be created."
+          title="Battery assignment is Under Construction"
+          tone="info"
+        />
       </div>}
 
       {step === 6 && <div className="mission-step">
@@ -352,7 +358,7 @@ export function MissionCreationJourney({
           <label className="field"><span>Altitude (meters) <b>*</b></span><input aria-label="Sortie altitude" min="10" step="1" type="number" value={sortie.altitude_m} onChange={(event) => setSortie({ ...sortie, altitude_m: event.target.value })}/></label>
         </div>
         <GeometryEditorMap contextFeatures={contextFeatures} label="Draw planned sortie route" mode="line" onChange={(route) => setSortie({ ...sortie, route })} value={sortie.route}/>
-        <Button disabled={!sortie.sortie_code || !sortie.objective.trim() || !sortie.operator_user_id || !sortie.drone_id || !sortie.planned_start || sortie.route.length < 2} icon={<PlusIcon/>} onClick={addSortie} type="button">Add Planned Sortie</Button>
+        <Button disabled={!sortie.sortie_code || !sortie.objective.trim() || !sortie.operator_user_id || !sortie.drone_id || !sortie.planned_start || sortie.route.length < 2} icon={<Plus size={16}/>} onClick={addSortie} type="button">Add Planned Sortie</Button>
         <div className="planned-sorties">{sorties.map((item, index) => <article key={item.localId}><span>{index + 1}</span><div><strong>{item.sortie_code}</strong><small>{item.objective}</small><small>{item.route.length} waypoints · {item.altitude_m} m · {new Date(item.planned_start).toLocaleString()}</small></div><button aria-label={`Remove ${item.sortie_code}`} onClick={() => setSorties((current) => current.filter((candidate) => candidate.localId !== item.localId))} type="button">Remove</button></article>)}</div>
       </div>}
 
@@ -363,10 +369,15 @@ export function MissionCreationJourney({
           <aside className="panel mission-review-summary">
             <span className="section-kicker">Mission readiness</span><h3>{details.title}</h3><p>{details.mission_code} · {site?.name}</p>
             <dl><div><dt>Coverage route</dt><dd>{coverage.length} vertices · {selectedPlots.length} contextual plots</dd></div><div><dt>Team</dt><dd>{2 + Number(Boolean(specialistId)) + supportIds.length} members</dd></div><div><dt>Aircraft</dt><dd>{selectedDrone?.name}</dd></div><div><dt>Sensors</dt><dd>{sensorIds.length}</dd></div><div><dt>Batteries</dt><dd>Under Construction</dd></div><div><dt>Sorties</dt><dd>{sorties.length}</dd></div><div><dt>Initial status</dt><dd>Planned</dd></div></dl>
-            <div className="form-insight form-insight--success"><ShieldCheck size={18}/><div><strong>Documented operations are ready</strong><p>Creation writes the mission, team, sorties, and ordered route waypoints through Laravel. Unsupported coverage-resource links are not fabricated.</p></div></div>
+            <AppCallout
+              description="Creation writes the mission, team, sorties, and ordered route waypoints through Laravel. Unsupported coverage-resource links are not fabricated."
+              icon={<ShieldCheck size={18} />}
+              title="Documented operations are ready"
+              tone="success"
+            />
           </aside>
         </div>
-        {saveState.error && <div className="enterprise-error" role="alert"><strong>Mission was not created</strong><p>{saveState.error}</p></div>}
+        {saveState.error && <AppCallout description={saveState.error} title="Mission was not created" tone="error" />}
       </div>}
     </section>
 
@@ -378,8 +389,4 @@ export function MissionCreationJourney({
         : <Button disabled={saveState.saving} icon={<Check size={16}/>} onClick={() => void createMission()} type="button">{saveState.saving ? "Creating Mission…" : "Create Mission"}</Button>}
     </footer>
   </div>;
-}
-
-function PlusIcon() {
-  return <span aria-hidden="true">+</span>;
 }
