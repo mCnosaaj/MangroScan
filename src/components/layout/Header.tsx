@@ -33,11 +33,19 @@ export function Header({ mobileNavigationOpen, navigationCollapsed, onNavigation
   const { profile, signOut } = useAuth();
   const [notificationOpen, setNotificationOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [mobileViewport, setMobileViewport] = useState(() => window.matchMedia("(max-width: 899px)").matches);
   const notificationRef = useRef<HTMLDivElement | null>(null);
   const notificationTriggerRef = useRef<HTMLButtonElement | null>(null);
   const accountRef = useRef<HTMLDivElement | null>(null);
   const accountTriggerRef = useRef<HTMLButtonElement | null>(null);
   const unreadCount = notificationsUnreadCount;
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 899px)");
+    const updateViewport = (event: MediaQueryListEvent) => setMobileViewport(event.matches);
+    media.addEventListener("change", updateViewport);
+    return () => media.removeEventListener("change", updateViewport);
+  }, []);
 
   useEffect(() => {
     if (!notificationOpen) return undefined;
@@ -90,12 +98,12 @@ export function Header({ mobileNavigationOpen, navigationCollapsed, onNavigation
       <div className="topbar__left">
         <Button
           aria-controls="primary-navigation"
-          aria-expanded={mobileNavigationOpen || !navigationCollapsed}
-          aria-label={mobileNavigationOpen ? "Close navigation" : navigationCollapsed ? "Expand navigation" : "Toggle navigation"}
+          aria-expanded={mobileViewport ? mobileNavigationOpen : !navigationCollapsed}
+          aria-label={mobileViewport ? (mobileNavigationOpen ? "Close navigation" : "Open navigation") : navigationCollapsed ? "Expand navigation" : "Collapse navigation"}
           className="topbar__menu"
           icon={<Menu size={20} />}
           onClick={onNavigationToggle}
-          title={mobileNavigationOpen ? "Close navigation" : navigationCollapsed ? "Expand navigation" : "Toggle navigation"}
+          title={mobileViewport ? (mobileNavigationOpen ? "Close navigation" : "Open navigation") : navigationCollapsed ? "Expand navigation" : "Collapse navigation"}
           size="icon"
           variant="ghost"
         />
