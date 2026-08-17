@@ -1,28 +1,33 @@
+import { Hourglass, Leaf, Ruler, ShieldCheck, TreePine, type LucideIcon } from "lucide-react";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
+import { resultsApi, type LayerResource } from "../../api/results";
+import { EmptyState } from "../../components/common/EmptyState";
+import { LoadingState } from "../../components/common/LoadingState";
 import { PageHeader } from "../../components/common/PageHeader";
 import { SpatialWorkspaceMap, type SpatialLayer } from "../../components/maps/SpatialWorkspaceMap";
 import { mapVisualizationService } from "../../services/mapVisualizationService";
-import { resultsApi, type LayerResource } from "../../api/results";
 
-const MODES = [
-  { id: "tree", label: "Tree Detection", color: "#167755" },
-  { id: "species", label: "Species", color: "#7b5dc7" },
-  { id: "height", label: "Canopy Height", color: "#2686b8" },
-  { id: "age", label: "Age Approximation", color: "#c17b2b" },
-  { id: "validation", label: "Validation", color: "#d04e58" },
-] as const;
+type ResultMode = "tree" | "species" | "height" | "age" | "validation";
+const MODES: ReadonlyArray<{ id: ResultMode; label: string; description: string; color: string; icon: LucideIcon }> = [
+  { id: "tree", label: "Tree detection", description: "Crowns and confidence", color: "#167755", icon: TreePine },
+  { id: "species", label: "Species", description: "Taxonomy distribution", color: "#6854A6", icon: Leaf },
+  { id: "height", label: "Canopy height", description: "Vertical structure", color: "#277C9B", icon: Ruler },
+  { id: "age", label: "Age approximation", description: "Modeled ranges", color: "#A66A2C", icon: Hourglass },
+  { id: "validation", label: "Validation", description: "Review status", color: "#B44852", icon: ShieldCheck },
+];
 
 export function MissionResultsMapPage() {
   const { missionId = "" } = useParams();
-  const [mode, setMode] = useState<(typeof MODES)[number]["id"]>("tree");
+  const [mode, setMode] = useState<ResultMode>("tree");
   const [features, setFeatures] = useState<GeoJSON.Feature[]>([]);
   const [configuredLayers, setConfiguredLayers] = useState<LayerResource[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    setLoading(true); setError("");
+    setLoading(true);
+    setError("");
     void Promise.all([mapVisualizationService.results(missionId), resultsApi.listLayers(missionId)])
       .then(([result, layers]) => { setFeatures(result.features ?? []); setConfiguredLayers(layers); })
       .catch((failure: unknown) => setError(failure instanceof Error ? failure.message : "AI results unavailable"))
@@ -38,30 +43,28 @@ export function MissionResultsMapPage() {
   return <div className="page mission-results-page">
     <PageHeader
       eyebrow="Mission-aware analysis"
-      title="AI Results Explorer"
+      title="AI results explorer"
       description="Interpret detection, species, canopy height, approximate age, and validation evidence without losing mission, flight, model, or source-file provenance."
-      actions={<Link className="button button--outline" to={`/research/missions/${missionId}`}>Back to mission</Link>}
+      actions={<Link className="button button--outline" to={`/research/missions/${missionId}`}>Back to mission journey</Link>}
     />
     <nav className="result-mode-tabs" aria-label="AI result modes">
-      {MODES.map((item) => <button className={mode === item.id ? "active" : ""} key={item.id} onClick={() => setMode(item.id)} style={{ "--mode-color": item.color } as CSSProperties}>{item.label}</button>)}
+      {MODES.map((item) => {
+        const Icon = item.icon;
+        return <button className={mode === item.id ? "active" : ""} key={item.id} onClick={() => setMode(item.id)} style={{ "--mode-color": item.color } as CSSProperties} type="button"><Icon aria-hidden="true" size={16}/><span><strong>{item.label}</strong><small>{item.description}</small></span></button>;
+      })}
     </nav>
-    {error && <section className="enterprise-error"><div><strong>No AI results are available</strong><p>{error}. Confirm that an approved flight completed processing.</p></div></section>}
-    <section className="result-map-grid">
-      <div>{loading ? <div className="map-loading" role="status">Loading mission spatial results…</div> : <SpatialWorkspaceMap layers={layer} height={590}/>}</div>
+    {error ? <section className="enterprise-error"><div><strong>No AI results are available</strong><p>{error}. Confirm that an approved flight completed processing.</p></div></section> : null}
+    <section className="result-map-grid" style={{ "--mode-color": current.color } as CSSProperties}>
+      <div className="panel result-map-surface"><div className="result-map-surface__heading"><div><span className="section-kicker">Spatial evidence</span><h2>{current.label}</h2></div><span>{current.description}</span></div>{loading ? <LoadingState label="Loading mission spatial results" rows={5}/> : <SpatialWorkspaceMap layers={layer} height={590}/>}</div>
       <aside className="panel result-insight">
         <span className="section-kicker">{current.label}</span>
-        <h2>{features.length.toLocaleString()} trees</h2>
+        <h2>{features.length.toLocaleString()} {mode === "tree" ? "trees" : "records"}</h2>
         <div className="mini-donut" style={{ "--donut": `${features.length ? validated / features.length * 100 : 0}%`, "--donut-color": current.color } as CSSProperties}><strong>{features.length ? Math.round(validated / features.length * 100) : 0}%</strong><span>validated</span></div>
-        <dl>
-          <div><dt>Species represented</dt><dd>{species}</dd></div>
-          <div><dt>Low confidence</dt><dd>{lowConfidence}</dd></div>
-          <div><dt>Validated/corrected</dt><dd>{validated}</dd></div>
-          <div><dt>Approximation notice</dt><dd>{mode === "age" ? "Required" : "N/A"}</dd></div>
-        </dl>
+        <dl><div><dt>Species represented</dt><dd>{species}</dd></div><div><dt>Low confidence</dt><dd>{lowConfidence}</dd></div><div><dt>Validated/corrected</dt><dd>{validated}</dd></div><div><dt>Approximation notice</dt><dd>{mode === "age" ? "Required" : "N/A"}</dd></div></dl>
         <p>{mode === "age" ? "Age values are approximate ranges derived from species growth models and canopy-height prerequisites." : "Click a mapped tree to inspect mission, flight, processing job, model version, source media, and validation status."}</p>
       </aside>
     </section>
-    <section className="panel table-panel"><div className="panel__header"><div><span className="section-kicker">LAYER-01</span><h2>Configured geospatial outputs</h2></div><span>{configuredLayers.length} layers</span></div><div className="table-scroll"><table><thead><tr><th>Layer</th><th>Type</th><th>Default visibility</th><th>Style configuration</th></tr></thead><tbody>{configuredLayers.map((item) => <tr key={item.layer_id}><td><strong>{item.layer_name}</strong></td><td>{item.layer_type.replaceAll("_", " ")}</td><td>{item.is_visible_default ? "Visible" : "Hidden"}</td><td>{item.style_config ? JSON.stringify(item.style_config) : "Default"}</td></tr>)}{!configuredLayers.length ? <tr><td colSpan={4}><div className="table-empty"><strong>No configured output layers</strong><span>Layer builds are unavailable until LAYER-02 is implemented.</span></div></td></tr> : null}</tbody></table></div></section>
-    <section className="contextual-empty"><strong>Layer build and refresh are Under Construction</strong><p>LAYER-02 is unavailable. This explorer reads existing layer metadata and canonical tree GeoJSON without sending build requests.</p></section>
+    <section className="panel table-panel"><div className="panel__header"><div><span className="section-kicker">Map configuration</span><h2>Configured geospatial outputs</h2></div><span>{configuredLayers.length} layers</span></div><div className="table-scroll"><table><thead><tr><th>Layer</th><th>Type</th><th>Default visibility</th><th>Style configuration</th></tr></thead><tbody>{configuredLayers.map((item) => <tr key={item.layer_id}><td><strong>{item.layer_name}</strong></td><td>{item.layer_type.replaceAll("_", " ")}</td><td>{item.is_visible_default ? "Visible" : "Hidden"}</td><td>{item.style_config ? JSON.stringify(item.style_config) : "Default"}</td></tr>)}{!configuredLayers.length ? <tr><td colSpan={4}><EmptyState compact description="Generated layers will appear here when the backend exposes them." title="No configured output layers"/></td></tr> : null}</tbody></table></div></section>
+    <section className="contextual-empty"><strong>Layer generation controls are not available yet</strong><p>This explorer reads existing layer metadata and canonical tree GeoJSON without sending unsupported build requests.</p></section>
   </div>;
 }
