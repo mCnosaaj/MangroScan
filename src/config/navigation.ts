@@ -53,15 +53,6 @@ export const navigation: NavigationItem[] = [
 
   
   {
-    id: "research-survey-planning", label: "Survey Planning", icon: Map,
-    allowedRoles: [APP_ROLE.researcher],
-    children: [
-      { id: "research-sites", label: "Survey Sites", href: "/research/sites", requiredPermissions: ["sites.read"] },
-      { id: "research-boundaries", label: "Site Boundaries", href: "/research/sites/boundaries", requiredPermissions: ["sites.read"] },
-      { id: "research-plots", label: "Monitoring Plots", href: "/research/sites/plots", requiredPermissions: ["sites.read"] },
-    ],
-  },
-  {
     id: "research-mission-management", label: "Mission Management", icon: Plane,
     allowedRoles: [APP_ROLE.researcher],
     children: [

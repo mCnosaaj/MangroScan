@@ -107,23 +107,107 @@ export function RolesDirectoryPage() {
   const [roleId, setRoleId] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [status, setStatus] = useState("");
-  const grouped = useMemo(
-    () => [...permissions].sort((a, b) => a.permission_code.localeCompare(b.permission_code)),
-    [permissions],
-  );
+  
+  const groupedByCategory = useMemo(() => {
+    const groups: Record<string, PermissionResource[]> = {};
+    permissions.forEach((permission) => {
+      const category = permission.permission_code.split(".")[0];
+      if (!groups[category]) groups[category] = [];
+      groups[category].push(permission);
+    });
+    return Object.entries(groups)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([category, perms]) => ({
+        category,
+        permissions: perms.sort((a, b) => a.permission_code.localeCompare(b.permission_code)),
+      }));
+  }, [permissions]);
+
+  const getCategoryCount = (category: string) => {
+    const perms = groupedByCategory.find((g) => g.category === category)?.permissions ?? [];
+    return perms.filter((p) => selected.includes(p.permission_id)).length;
+  };
+
+  const getCategoryTotal = (category: string) => {
+    return groupedByCategory.find((g) => g.category === category)?.permissions.length ?? 0;
+  };
+
+  const toggleCategory = (category: string) => {
+    const perms = groupedByCategory.find((g) => g.category === category)?.permissions ?? [];
+    const permIds = perms.map((p) => p.permission_id);
+    const allSelected = permIds.every((id) => selected.includes(id));
+    if (allSelected) {
+      setSelected((current) => current.filter((id) => !permIds.includes(id)));
+    } else {
+      setSelected((current) => [...new Set([...current, ...permIds])]);
+    }
+  };
+
   const save = async () => {
     if (!roleId) return;
     setStatus("");
     try { await adminAccessApi.setRolePermissions(roleId, selected); setStatus("Role permissions replaced successfully."); }
     catch (failure) { setStatus(message(failure)); }
   };
-  return <div className="page"><PageHeader eyebrow="roles · role permissions" title="Roles and access profiles" description="Review Laravel roles and explicitly replace a role's effective permission set." />
+
+  return <div className="page">
+    <PageHeader eyebrow="roles · role permissions" title="Roles and access profiles" description="Review Laravel roles and explicitly replace a role's effective permission set." />
     {error ? <p className="error-message">{error}</p> : null}
     <section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Role</th><th>Code</th><th>Scope</th><th>Description</th></tr></thead><tbody>{roles.map((role)=><tr key={role.role_id}><td>{role.role_name}</td><td>{role.role_code}</td><td>{role.is_system_role?"System":"Organization"}</td><td>{role.description||"—"}</td></tr>)}</tbody></table></div></section>
-    <section className="panel"><div className="panel__header"><div><span className="eyebrow">RBAC-04</span><h3>Replace role permissions</h3></div></div><p className="prototype-note">This is a replacement operation. Select the complete permission set that the role should retain.</p>
+    
+    <section className="panel"><div className="panel__header"><div><span className="eyebrow">RBAC-04</span><h3>Replace role permissions</h3></div></div>
+      <p className="prototype-note">This is a replacement operation. Select the complete permission set that the role should retain.</p>
       <label className="field"><span>Role</span><select value={roleId} onChange={(event)=>{setRoleId(event.target.value);setSelected([]);}}><option value="">Select role</option>{roles.map((role)=><option key={role.role_id} value={role.role_id}>{role.role_name}</option>)}</select></label>
-      <div className="permission-grid">{grouped.map((permission)=><label key={permission.permission_id}><input type="checkbox" checked={selected.includes(permission.permission_id)} onChange={(event)=>setSelected((current)=>event.target.checked?[...current,permission.permission_id]:current.filter((id)=>id!==permission.permission_id))}/><span>{permission.permission_code}</span></label>)}</div>
-      {status ? <p role="status">{status}</p> : null}<Button disabled={!roleId} icon={<Save size={16}/>} onClick={() => void save()}>Replace permissions</Button>
+      
+      {roleId && (
+        <div className="permissions-container">
+          {groupedByCategory.map(({ category, permissions: perms }) => {
+            const count = getCategoryCount(category);
+            const total = getCategoryTotal(category);
+            const allSelected = count === total;
+            return (
+              <div key={category} className="permission-category-card">
+                <div className="permission-category-header">
+                  <label className="category-select">
+                    <input
+                      type="checkbox"
+                      checked={allSelected}
+                      onChange={() => toggleCategory(category)}
+                      aria-label={`Select all ${category} permissions`}
+                    />
+                    <span className="category-name">{category}</span>
+                  </label>
+                  <span className="category-badge">{count}/{total}</span>
+                </div>
+                <div className="permission-items">
+                  {perms.map((permission) => (
+                    <label key={permission.permission_id} className="permission-item">
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(permission.permission_id)}
+                        onChange={(event) =>
+                          setSelected((current) =>
+                            event.target.checked
+                              ? [...current, permission.permission_id]
+                              : current.filter((id) => id !== permission.permission_id)
+                          )
+                        }
+                      />
+                      <span className="permission-code">{permission.permission_code}</span>
+                      {permission.permission_name && (
+                        <span className="permission-name">{permission.permission_name}</span>
+                      )}
+                    </label>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+      
+      {status ? <p role="status" className={status.includes("successfully") ? "success-message" : "error-message"}>{status}</p> : null}
+      <Button disabled={!roleId} icon={<Save size={16}/>} onClick={() => void save()}>Replace permissions</Button>
     </section>
   </div>;
 }

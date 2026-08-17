@@ -1612,3 +1612,150 @@ td > .app-empty-state { margin: -1px; }
   .mission-observation-map { animation: none; }
   .journey-stage-rail li.current .journey-stage-rail__marker { transition: none; }
 }
+
+/* Role Permissions Management — grouped permission interface */
+.permissions-container {
+  display: grid;
+  gap: 16px;
+  margin: 24px 0;
+}
+
+.permission-category-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
+  transition: border-color var(--duration-fast) ease, box-shadow var(--duration-fast) ease;
+}
+
+.permission-category-card:hover {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow);
+}
+
+.permission-category-header {
+  align-items: center;
+  background: var(--surface-raised);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 14px 16px;
+}
+
+.category-select {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+}
+
+.category-select input[type="checkbox"] {
+  cursor: pointer;
+  height: 18px;
+  width: 18px;
+}
+
+.category-name {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 650;
+  text-transform: capitalize;
+}
+
+.category-badge {
+  background: var(--primary-soft);
+  border-radius: 999px;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 10px;
+}
+
+.permission-items {
+  display: grid;
+  gap: 1px;
+  padding: 8px;
+}
+
+.permission-item {
+  align-items: flex-start;
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+  min-height: 44px;
+  padding: 10px 12px;
+  transition: background var(--duration-fast) ease;
+}
+
+.permission-item:hover {
+  background: var(--surface-muted);
+  border-radius: 8px;
+}
+
+.permission-item input[type="checkbox"] {
+  cursor: pointer;
+  flex: 0 0 auto;
+  height: 18px;
+  margin-top: 2px;
+  width: 18px;
+}
+
+.permission-item > span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.permission-code {
+  color: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+.permission-name {
+  color: var(--text-muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.success-message {
+  background: var(--success-soft);
+  border: 1px solid color-mix(in srgb, var(--success) 25%, var(--border));
+  border-radius: var(--radius-md);
+  color: var(--success-text);
+  font-size: 12px;
+  margin: 16px 0;
+  padding: 12px 14px;
+}
+
+@media (max-width: 900px) {
+  .permissions-container {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .permission-category-header {
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .category-select {
+    width: 100%;
+  }
+
+  .category-badge {
+    align-self: flex-end;
+  }
+
+  .permission-items {
+    max-height: 400px;
+    overflow-y: auto;
+  }
+}
