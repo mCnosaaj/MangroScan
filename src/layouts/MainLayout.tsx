@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { Toast } from "../components/common/Toast";
 import { Header } from "../components/layout/Header";
@@ -13,6 +13,15 @@ export function MainLayout() {
     () => window.localStorage.getItem(SIDEBAR_KEY) === "true",
   );
   const { dataLoading } = useApp();
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 899px)");
+    const closeDrawerOnDesktop = (event: MediaQueryListEvent) => {
+      if (!event.matches) setMobileNavigationOpen(false);
+    };
+    media.addEventListener("change", closeDrawerOnDesktop);
+    return () => media.removeEventListener("change", closeDrawerOnDesktop);
+  }, []);
 
   const toggleNavigation = useCallback(() => {
     if (window.matchMedia("(max-width: 899px)").matches) {
@@ -34,6 +43,7 @@ export function MainLayout() {
       />
       <div className="app-viewport">
         <Header
+          mobileNavigationOpen={mobileNavigationOpen}
           navigationCollapsed={navigationCollapsed}
           onNavigationToggle={toggleNavigation}
         />

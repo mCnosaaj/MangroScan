@@ -9,6 +9,7 @@ import { SearchBar } from "./SearchBar";
 import { NotificationPanel } from "../notifications/NotificationPanel";
 
 interface HeaderProps {
+  mobileNavigationOpen: boolean;
   navigationCollapsed: boolean;
   onNavigationToggle: () => void;
 }
@@ -19,7 +20,7 @@ function initials(name: string) {
   return (parts[0][0] + (parts[1]?.[0] ?? "")).toUpperCase();
 }
 
-export function Header({ navigationCollapsed, onNavigationToggle }: HeaderProps) {
+export function Header({ mobileNavigationOpen, navigationCollapsed, onNavigationToggle }: HeaderProps) {
   const navigate = useNavigate();
   const {
     markNotificationRead,
@@ -88,11 +89,13 @@ export function Header({ navigationCollapsed, onNavigationToggle }: HeaderProps)
     <header className="topbar">
       <div className="topbar__left">
         <Button
-          aria-label={navigationCollapsed ? "Expand navigation" : "Collapse navigation"}
+          aria-controls="primary-navigation"
+          aria-expanded={mobileNavigationOpen || !navigationCollapsed}
+          aria-label={mobileNavigationOpen ? "Close navigation" : navigationCollapsed ? "Expand navigation" : "Toggle navigation"}
           className="topbar__menu"
           icon={<Menu size={20} />}
           onClick={onNavigationToggle}
-          title={navigationCollapsed ? "Expand navigation" : "Collapse navigation"}
+          title={mobileNavigationOpen ? "Close navigation" : navigationCollapsed ? "Expand navigation" : "Toggle navigation"}
           size="icon"
           variant="ghost"
         />
