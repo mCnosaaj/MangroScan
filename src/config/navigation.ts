@@ -17,7 +17,7 @@ export interface NavigationItem {
 
 export const navigation: NavigationItem[] = [
   { id: "research-dashboard", label: "Dashboard", href: "/research/dashboard", icon: Gauge, allowedRoles: [APP_ROLE.researcher], requiredPermissions: ["results.read"] },
-  { id: "admin-dashboard", label: "Dashboard", href: "/admin/dashboard", icon: Gauge, requiredPermissions: ["ai_models.read"] },
+  { id: "admin-dashboard", label: "Dashboard", href: "/admin/dashboard", icon: Gauge, allowedRoles: [APP_ROLE.systemAdministrator], requiredPermissions: ["ai_models.read"] },
   { id:"admin-survey-management",label:"Survey Management",icon:Map,children:[
     {id:"admin-survey-sites",label:"Survey Sites",href:"/admin/survey-sites",requiredPermissions:["sites.read"]},
     {id:"admin-site-boundaries",label:"Site Boundaries",href:"/admin/survey-sites/boundaries",requiredPermissions:["sites.read"]},
@@ -25,7 +25,7 @@ export const navigation: NavigationItem[] = [
     {id:"admin-missions",label:"Missions",href:"/admin/missions",requiredPermissions:["missions.read"]},
   ]},
   {
-    id: "admin-ai-management", label: "AI Management", icon: Bot,
+    id: "admin-ai-management", label: "AI & Analysis", icon: Bot,
     children: [
       { id: "admin-ai-models-overview", label: "AI Services & Models", href: "/admin/ai-models", requiredPermissions: ["ai_services.manage"] },
       { id: "admin-training-data", label: "Training Datasets", href: "/admin/training-datasets", requiredPermissions: ["ai_models.read"] },

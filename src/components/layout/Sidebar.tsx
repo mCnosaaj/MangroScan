@@ -58,7 +58,7 @@ export function Sidebar({ collapsed, open, onClose }: SidebarProps) {
           const Icon = item.icon;
           if (item.children) {
             const expanded = openGroups.has(item.id);
-            return <div className="nav-group" key={item.id}>
+            return <div className={`nav-group ${activeParents.includes(item.id) ? "nav-group--active" : ""}`} key={item.id}>
               <button aria-controls={`nav-${item.id}`} aria-expanded={expanded} onClick={() => toggleGroup(item.id)} title={collapsed ? item.label : undefined}>
                 {Icon && <Icon size={18}/>}<span>{item.label}</span><ChevronDown className="nav-chevron" size={16}/>
               </button>
