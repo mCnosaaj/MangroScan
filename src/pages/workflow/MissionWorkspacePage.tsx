@@ -139,7 +139,7 @@ export function MissionWorkspacePage() {
       </nav>
 
       <section className="mission-observation-deck">
-        <div className="mission-observation-map">
+        <div className="mission-observation-map" key={`evidence-stage-${currentStage}`}>
           <div className="mission-observation-map__heading"><div><span className="section-kicker">Mission map</span><h2>Field evidence footprint</h2></div><span>{data.flights.length} flight{data.flights.length === 1 ? "" : "s"} linked</span></div>
           <MissionCoverageMap missionId={missionId}/>
         </div>
@@ -165,9 +165,9 @@ export function MissionWorkspacePage() {
         <div className="panel__header"><div><span className="section-kicker">Recent evidence</span><h2>Mission flights</h2></div><span>{data.flights.length} total</span></div>
         <div className="table-scroll"><table><thead><tr><th>Flight / objective</th><th>Status</th><th>Planned start</th><th>Route</th><th>Lifecycle</th></tr></thead><tbody>
           {data.flights.map((flight) => <tr key={value(flight, "flight_session_id")}>
-            <td><Link to={`/missions/${missionId}/flights/${value(flight, "flight_session_id")}`}><strong>{value(flight, "sortie_code")}</strong></Link><small className="table-subtext">{value(flight, "objective")}</small></td>
-            <td><StatusBadge status={value(flight, "status")}/></td><td>{formatDateTime(value(flight, "planned_start"))}</td><td>{flight.planned_route ? "Spatial route saved" : "No planned route"}</td>
-            <td><Link to={`/missions/${missionId}/flights/${value(flight, "flight_session_id")}`}>Open flight workspace</Link></td>
+            <td data-label="Flight"><Link to={`/missions/${missionId}/flights/${value(flight, "flight_session_id")}`}><strong>{value(flight, "sortie_code")}</strong></Link><small className="table-subtext">{value(flight, "objective")}</small></td>
+            <td data-label="Status"><StatusBadge status={value(flight, "status")}/></td><td data-label="Planned start">{formatDateTime(value(flight, "planned_start"))}</td><td data-label="Route">{flight.planned_route ? "Spatial route saved" : "No planned route"}</td>
+            <td data-label="Lifecycle"><Link to={`/missions/${missionId}/flights/${value(flight, "flight_session_id")}`}>Open flight workspace</Link></td>
           </tr>)}
           {!data.flights.length ? <tr><td colSpan={5}><EmptyState compact description="Add a planned sortie to begin operational flight evidence." title="No flights planned"/></td></tr> : null}
         </tbody></table></div>

@@ -15,7 +15,7 @@ function Fit({ features }: { features: Feature[] }) {
 }
 
 const COLORS: Record<string, string> = {
-  main: "#12734f", mission: "#59a96a", restoration: "#41a66f", exclusion: "#d45757",
+  main: "#12734f", mission: "#72d64a", restoration: "#41a66f", exclusion: "#d45757",
   plot: "#d39a28", tree: "#1b8d62", species: "#7b5dc7", height: "#2686b8",
   age: "#c17b2b", ground_truth: "#4f6bdc", validation: "#d04e58",
   flight: "#2784c7", capture: "#e28a36", recapture: "#d45757",
