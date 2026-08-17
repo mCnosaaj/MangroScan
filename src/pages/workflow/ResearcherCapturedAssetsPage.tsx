@@ -4,6 +4,8 @@ import { Link, useParams } from "react-router-dom";
 import { aiApi, type ProcessingJobDetail } from "../../api/ai";
 import { StartUploadModal } from "../../components/captured/StartUploadModal";
 import { Button } from "../../components/common/Button";
+import { EmptyState } from "../../components/common/EmptyState";
+import { LoadingState } from "../../components/common/LoadingState";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { ViewToggle, useCollectionView } from "../../components/common/ViewToggle";
@@ -68,8 +70,8 @@ function CapturedAssetDirectory() {
       <ViewToggle onChange={setView} value={view}/>
     </section>
     {error ? <section className="enterprise-error"><div><strong>Captured media could not be loaded</strong><p>{error}</p><Button size="sm" onClick={() => void load()}>Retry</Button></div></section> : null}
-    {loading ? <section className="analysis-loading" role="status">Loading media metadata…</section> : null}
-    {!loading && !filtered.length ? <section className="contextual-empty"><FileImage size={30} /><strong>No captured media matches this view</strong><p>Complete a flight upload or clear the active filters.</p></section> : null}
+    {loading ? <LoadingState label="Loading media metadata" rows={4}/> : null}
+    {!loading && !filtered.length ? <EmptyState description="Complete a flight upload or clear the active filters." icon={FileImage} title="No captured media matches this view"/> : null}
     {!loading && filtered.length && view === "list" ? <section className="panel table-panel"><div className="table-scroll"><table>
       <thead><tr><th>Asset</th><th>Mission / site</th><th>Flight</th><th>Captured</th><th>Size / type</th><th>Processing</th><th>Quality</th><th>Action</th></tr></thead>
       <tbody>{filtered.map((asset) => <tr key={asset.id}>
@@ -138,7 +140,7 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Processing job could not be queued."); } finally { setBusy(""); }
   };
 
-  if (!detail) return <div className="page"><Link className="button button--ghost button--sm" to="/research/captured-assets"><ArrowLeft size={15} />Captured media</Link>{error ? <section className="enterprise-error"><p>{error}</p></section> : <section className="analysis-loading">Loading media metadata…</section>}</div>;
+  if (!detail) return <div className="page"><Link className="button button--ghost button--sm" to="/research/captured-assets"><ArrowLeft size={15} />Captured media</Link>{error ? <section className="enterprise-error"><p>{error}</p></section> : <LoadingState label="Loading media metadata" rows={4}/>}</div>;
   const asset = detail.asset;
   return <div className="page researcher-media-page">
     <Link className="captured-back-link" to="/research/captured-assets"><ArrowLeft size={15} />Captured media</Link>

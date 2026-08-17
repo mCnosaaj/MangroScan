@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { aiApi, type ProcessingJobDetail, type ProcessingJobResource } from "../../api/ai";
 import { operationsApi } from "../../api/operations";
 import { Button } from "../../components/common/Button";
+import { EmptyState } from "../../components/common/EmptyState";
+import { LoadingState } from "../../components/common/LoadingState";
 import { Modal } from "../../components/common/Modal";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
@@ -18,6 +20,7 @@ export function ProcessingJobsPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [detail, setDetail] = useState<ProcessingJobDetail>();
+  const [loading, setLoading] = useState(true);
   const [view, setView] = useCollectionView("processing-jobs");
   const load = useCallback(async () => {
     try {
@@ -26,6 +29,7 @@ export function ProcessingJobsPage() {
       setMissionCodes(new Map(missions.map((mission) => [mission.mission_id, mission.mission_code])));
       setError("");
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Processing jobs could not be loaded."); }
+    finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
   const hasActiveJobs = jobs.some((job) => ["pending", "queued", "running"].includes(job.job_status));
@@ -54,14 +58,14 @@ export function ProcessingJobsPage() {
     <PageHeader eyebrow="AI operations" title="Processing jobs" description="Monitor queued Laravel processing, inspect model-run provenance, and retry recoverable failures." actions={<Button icon={<RefreshCw size={16} />} variant="outline" onClick={() => void load()}>Refresh</Button>} />
     {error ? <section className="enterprise-error"><p>{error}</p></section> : null}
     <section className="panel toolbar"><label><span>Status</span><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All states</option><option value="queued">Queued</option><option value="running">Running</option><option value="completed">Completed</option><option value="failed">Failed</option></select></label>{hasActiveJobs ? <span>Polling active jobs every 10 seconds</span> : null}<ViewToggle onChange={setView} value={view}/></section>
-    {view === "list" ? <section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Job</th><th>Mission / flight</th><th>Type</th><th>Status</th><th>Started / completed</th><th>Error</th><th>Action</th></tr></thead><tbody>{rows.map((job) => <tr key={job.processing_job_id}><td><strong>{job.processing_job_id}</strong><small className="table-subtext">Created {formatDateTime(job.created_at ?? "")}</small></td><td>{missionCodes.get(job.mission_id) ?? job.mission_id}<small className="table-subtext">{job.flight_session_id ?? "Mission-level"}</small></td><td>{job.job_type.replaceAll("_", " ")}</td><td><StatusBadge status={job.job_status} /></td><td>{formatDateTime(job.started_at ?? "")}<small className="table-subtext">{formatDateTime(job.completed_at ?? "")}</small></td><td>{job.error_message ?? "—"}</td><td><Button loading={busy === job.processing_job_id} size="sm" variant="outline" onClick={() => void open(job.processing_job_id)}>Inspect</Button></td></tr>)}{!rows.length ? <tr><td colSpan={7}><div className="table-empty"><strong>No processing jobs match this view</strong></div></td></tr> : null}</tbody></table></div></section> : rows.length ? <section className="collection-grid" aria-label="Processing jobs grid">
+    {loading && !jobs.length ? <LoadingState label="Loading processing jobs" rows={4}/> : view === "list" ? <section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Job</th><th>Mission / flight</th><th>Type</th><th>Status</th><th>Started / completed</th><th>Error</th><th>Action</th></tr></thead><tbody>{rows.map((job) => <tr key={job.processing_job_id}><td><strong>{job.processing_job_id}</strong><small className="table-subtext">Created {formatDateTime(job.created_at ?? "")}</small></td><td>{missionCodes.get(job.mission_id) ?? job.mission_id}<small className="table-subtext">{job.flight_session_id ?? "Mission-level"}</small></td><td>{job.job_type.replaceAll("_", " ")}</td><td><StatusBadge status={job.job_status} /></td><td>{formatDateTime(job.started_at ?? "")}<small className="table-subtext">{formatDateTime(job.completed_at ?? "")}</small></td><td>{job.error_message ?? "—"}</td><td><Button loading={busy === job.processing_job_id} size="sm" variant="outline" onClick={() => void open(job.processing_job_id)}>Inspect</Button></td></tr>)}{!rows.length ? <tr><td colSpan={7}><EmptyState compact title="No processing jobs match this view"/></td></tr> : null}</tbody></table></div></section> : rows.length ? <section className="collection-grid" aria-label="Processing jobs grid">
       {rows.map((job) => <article className="collection-card collection-card--job" key={job.processing_job_id}>
         <div className="collection-card__header"><div><span className="collection-card__code">{job.job_type.replaceAll("_", " ")}</span><h2>{job.processing_job_id}</h2></div><StatusBadge status={job.job_status}/></div>
         <p className="collection-card__summary">{missionCodes.get(job.mission_id) ?? job.mission_id} · {job.flight_session_id ?? "Mission-level"}</p>
         <dl className="collection-card__facts"><div><dt>Created</dt><dd>{formatDateTime(job.created_at ?? "")}</dd></div><div><dt>Started</dt><dd>{formatDateTime(job.started_at ?? "")}</dd></div><div><dt>Completed</dt><dd>{formatDateTime(job.completed_at ?? "")}</dd></div>{job.error_message ? <div><dt>Error</dt><dd>{job.error_message}</dd></div> : null}</dl>
         <div className="collection-card__footer"><Button loading={busy === job.processing_job_id} size="sm" variant="outline" onClick={() => void open(job.processing_job_id)}>Inspect</Button></div>
       </article>)}
-    </section> : <section className="contextual-empty"><strong>No processing jobs match this view</strong><p>Clear the status filter to inspect the complete queue.</p></section>}
+    </section> : <EmptyState description="Clear the status filter to inspect the complete queue." title="No processing jobs match this view"/>}
     <section className="contextual-empty"><strong>Job cancellation is Under Construction</strong><p>JOB-05 is unavailable. Queued or running work can be monitored but not cancelled from this frontend.</p></section>
     <Modal open={Boolean(detail)} onClose={() => setDetail(undefined)} title={detail ? `Job ${detail.job.processing_job_id}` : "Job detail"} footer={detail?.job.job_status === "failed" && profile?.permissions.includes("processing_jobs.create") ? <Button icon={<RotateCcw size={16} />} loading={busy === "retry"} onClick={() => void retry()}>Retry failed job</Button> : undefined}>
       {detail ? <><dl className="resource-summary-list"><div><dt>Status</dt><dd><StatusBadge status={detail.job.job_status} /></dd></div><div><dt>Type</dt><dd>{detail.job.job_type}</dd></div><div><dt>Mission</dt><dd>{missionCodes.get(detail.job.mission_id) ?? detail.job.mission_id}</dd></div><div><dt>Model runs</dt><dd>{detail.model_runs.length}</dd></div><div><dt>Error</dt><dd>{detail.job.error_message ?? "—"}</dd></div></dl><pre className="code-block">{JSON.stringify(detail.output_summary ?? {}, null, 2)}</pre></> : null}

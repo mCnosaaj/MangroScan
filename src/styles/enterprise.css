@@ -1368,3 +1368,56 @@ body { caret-color: var(--primary); }
   .view-toggle button span { display: none; }
   .view-toggle button { padding-inline: 9px; }
 }
+
+/* Loading and empty states */
+.loading-state {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-sm);
+  display: grid;
+  gap: 17px;
+  min-height: 150px;
+  padding: 20px;
+}
+.loading-state--compact { min-height: 90px; padding: 14px; }
+.loading-state__label { align-items: center; color: var(--text-muted); display: flex; font-size: 11px; font-weight: 700; gap: 8px; }
+.loading-state__label svg { animation: loading-state-spin 1s linear infinite; color: var(--primary); }
+.loading-state__skeleton { display: grid; gap: 9px; }
+.loading-state__skeleton span {
+  animation: loading-state-pulse 1.6s ease-in-out infinite;
+  background: linear-gradient(90deg, var(--surface-muted), color-mix(in srgb,var(--surface-muted) 52%,white), var(--surface-muted));
+  background-size: 200% 100%;
+  border-radius: 5px;
+  display: block;
+  height: 12px;
+}
+.loading-state__skeleton span:nth-child(2n) { width: 78%; }
+.loading-state__skeleton span:nth-child(3n) { width: 91%; }
+@keyframes loading-state-spin { to { transform: rotate(360deg); } }
+@keyframes loading-state-pulse { 0%,100% { background-position: 100% 0; } 50% { background-position: 0 0; } }
+
+.app-empty-state {
+  align-items: center;
+  background: color-mix(in srgb,var(--surface) 84%,var(--surface-muted));
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  color: var(--text-muted);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 180px;
+  padding: 26px;
+  text-align: center;
+}
+.app-empty-state--compact { border: 0; border-radius: 0; min-height: 120px; }
+.app-empty-state__icon { background: var(--primary-soft); border-radius: 10px; color: var(--primary); display: grid; height: 42px; margin-bottom: 13px; place-items: center; width: 42px; }
+.app-empty-state strong { color: var(--text); font-size: 13px; }
+.app-empty-state p { font-size: 11px; margin: 6px 0 0; max-width: 52ch; }
+.app-empty-state__action { margin-top: 16px; }
+td > .app-empty-state { margin: -1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-state__label svg,
+  .loading-state__skeleton span { animation: none; }
+}
