@@ -159,9 +159,21 @@ export function RolesDirectoryPage() {
       <p className="prototype-note">This is a replacement operation. Select the complete permission set that the role should retain.</p>
       <label className="field"><span>Role</span><select value={roleId} onChange={(event)=>{setRoleId(event.target.value);setSelected([]);}}><option value="">Select role</option>{roles.map((role)=><option key={role.role_id} value={role.role_id}>{role.role_name}</option>)}</select></label>
       
-      {roleId && (
-        <div className="permissions-container">
-          {groupedByCategory.map(({ category, permissions: perms }) => {
+      <div className="permissions-container">
+        {!roleId ? (
+          <div className="permissions-empty-state">
+            <div className="empty-state-icon">
+              <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <rect width="40" height="40" rx="8" fill="currentColor" opacity="0.1"/>
+                <path d="M13 15a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H15a2 2 0 0 1-2-2V15z" stroke="currentColor" strokeWidth="1.5" fill="none"/>
+                <path d="M18 20h4M18 24h4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"/>
+              </svg>
+            </div>
+            <h3>No role selected</h3>
+            <p>Select a role from the dropdown above to manage its permissions</p>
+          </div>
+        ) : (
+          groupedByCategory.map(({ category, permissions: perms }) => {
             const count = getCategoryCount(category);
             const total = getCategoryTotal(category);
             const allSelected = count === total;
@@ -202,9 +214,9 @@ export function RolesDirectoryPage() {
                 </div>
               </div>
             );
-          })}
-        </div>
-      )}
+          })
+        )}
+      </div>
       
       {status ? <p role="status" className={status.includes("successfully") ? "success-message" : "error-message"}>{status}</p> : null}
       <Button disabled={!roleId} icon={<Save size={16}/>} onClick={() => void save()}>Replace permissions</Button>
