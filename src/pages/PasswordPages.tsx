@@ -1,12 +1,14 @@
-import { KeyRound, Mail } from "lucide-react";
-import { useState, type FormEvent } from "react";
-import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import { Building2, KeyRound, Mail, ShieldCheck, UserRound } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { authApi } from "../api/auth";
 import { ApiError } from "../api/client";
 import { PasswordField } from "../components/auth/PasswordField";
-import { Button } from "../components/common/Button";
 import { BrandLogo } from "../components/common/BrandLogo";
+import { Button } from "../components/common/Button";
+import { PageHeader } from "../components/common/PageHeader";
 import { useAuth } from "../context/AuthContext";
+import { ROLE_LABEL } from "../lib/authz";
 
 function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof ApiError) {
@@ -15,7 +17,7 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-function PasswordShell({ children }: { children: React.ReactNode }) {
+function PasswordShell({ children }: { children: ReactNode }) {
   return <div className="auth-shell"><div className="auth-card">
     <BrandLogo className="auth-brand-logo" />
     {children}
@@ -105,7 +107,9 @@ export function ResetPasswordPage() {
 
 export function ChangePasswordPage() {
   const navigate = useNavigate();
-  const { signOut } = useAuth();
+  const location = useLocation();
+  const { profile, signOut } = useAuth();
+  const securityActive = location.pathname === "/change-password";
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -134,20 +138,53 @@ export function ChangePasswordPage() {
     }
   };
 
-  return <div className="page">
-    <section className="panel auth-card">
-      <p className="eyebrow">Account security</p>
-      <h1>Change password</h1>
-      <p className="auth-subtitle">Changing your password revokes every active access token.</p>
-      {error ? <p className="auth-error" role="alert">{error}</p> : null}
-      <form onSubmit={submit}>
-        <PasswordField label="Current password" value={currentPassword} onChange={setCurrentPassword} />
-        <PasswordField autoComplete="new-password" label="New password" minLength={12} value={newPassword} onChange={setNewPassword} />
-        <PasswordField autoComplete="new-password" label="Confirm new password" minLength={12} value={confirmation} onChange={setConfirmation} />
-        <Button disabled={submitting} icon={<KeyRound size={16} />} type="submit">
-          {submitting ? "Changing…" : "Change password"}
-        </Button>
-      </form>
-    </section>
+  const role = profile?.role ? (ROLE_LABEL[profile.role] ?? profile.role.replaceAll("_", " ")) : "Not assigned";
+
+  return <div className="page page--narrow account-settings-page">
+    <PageHeader
+      description="Review the identity attached to this session and manage how you access MangroScan."
+      eyebrow="Personal settings"
+      title="Account settings"
+    />
+    <div className="account-settings-layout">
+      <nav aria-label="Account settings" className="account-settings-nav">
+        <Link aria-current={!securityActive ? "page" : undefined} className={!securityActive ? "active" : undefined} to="/account">
+          <UserRound size={17}/><span><strong>Account</strong><small>Identity and organization</small></span>
+        </Link>
+        <Link aria-current={securityActive ? "page" : undefined} className={securityActive ? "active" : undefined} to="/change-password">
+          <ShieldCheck size={17}/><span><strong>Security</strong><small>Password and sessions</small></span>
+        </Link>
+      </nav>
+
+      {!securityActive ? <section className="account-settings-content" aria-labelledby="account-profile-title">
+        <header className="account-settings-content__header">
+          <span className="account-settings-content__icon"><UserRound size={19}/></span>
+          <div><h2 id="account-profile-title">Account profile</h2><p>This information comes from your authenticated MangroScan identity.</p></div>
+        </header>
+        <dl className="account-profile-details">
+          <div><dt>Full name</dt><dd>{profile?.name || "Unavailable"}</dd></div>
+          <div><dt>Email address</dt><dd>{profile?.email || "Unavailable"}</dd></div>
+          <div><dt>Organization</dt><dd>{profile?.organization || "Not assigned"}</dd></div>
+          <div><dt>Role</dt><dd>{role}</dd></div>
+          <div><dt>Account status</dt><dd><span className={`account-status account-status--${profile?.status || "unknown"}`}>{profile?.status || "Unknown"}</span></dd></div>
+        </dl>
+        <div className="account-profile-note"><Building2 size={17}/><p>Organization membership and role permissions are managed by a MangroScan administrator.</p></div>
+      </section> : <section className="account-settings-content" aria-labelledby="account-security-title">
+        <header className="account-settings-content__header">
+          <span className="account-settings-content__icon"><ShieldCheck size={19}/></span>
+          <div><h2 id="account-security-title">Security</h2><p>Update your credentials without changing the existing Laravel account workflow.</p></div>
+        </header>
+        <div className="account-security-notice"><KeyRound size={17}/><p>Changing your password revokes every active access token. You will sign in again when the change succeeds.</p></div>
+        {error ? <p className="auth-error" role="alert">{error}</p> : null}
+        <form className="account-security-form" onSubmit={submit}>
+          <PasswordField autoComplete="current-password" label="Current password" value={currentPassword} onChange={setCurrentPassword} />
+          <PasswordField autoComplete="new-password" label="New password" minLength={12} value={newPassword} onChange={setNewPassword} />
+          <PasswordField autoComplete="new-password" label="Confirm new password" minLength={12} value={confirmation} onChange={setConfirmation} />
+          <div className="account-settings-actions"><Button disabled={submitting} icon={<KeyRound size={16} />} type="submit">
+            {submitting ? "Changing…" : "Change password"}
+          </Button></div>
+        </form>
+      </section>}
+    </div>
   </div>;
 }
