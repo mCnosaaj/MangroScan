@@ -385,9 +385,9 @@ a {
 }
 
 .live-dot {
-  background: #3ecf8e;
+  background: var(--success);
   border-radius: 50%;
-  box-shadow: 0 0 0 4px color-mix(in srgb, #3ecf8e 20%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--success) 20%, transparent);
   display: inline-block;
   height: 8px;
   width: 8px;
@@ -1029,8 +1029,8 @@ a {
 }
 
 .condition--safe {
-  background: var(--primary-soft);
-  color: var(--green);
+  background: var(--success-soft);
+  color: var(--success-text);
 }
 
 .fleet-health__summary {

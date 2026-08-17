@@ -101,6 +101,7 @@
   --surface-elevated: #182823;
   --text: #f1f5f9;
   --text-muted: #94a3b8;
+  --text-subtle: #cbd5e1;
   --border: #233830;
   --border-strong: #365448;
   --primary: #4F9A73;
@@ -123,6 +124,10 @@
   --control-placeholder: #72877f;
   --disabled-surface: #1d2d27;
   --disabled-text: #788b83;
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --error: #f87171;
+  --information: #60a5fa;
   --success-soft: #173d2a;
   --warning-soft: #4c3510;
   --error-soft: #4c2222;
