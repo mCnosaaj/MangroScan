@@ -150,16 +150,6 @@ export function AIAnalysisPage() {
     [scope?.missions, siteId],
   );
   const selectedMission = scope?.missions.find((mission) => mission.mission_id === missionId);
-  const availableModels = selectedMission?.model_versions.filter((model) => {
-    const expected = {
-      "tree-detection": "tree_detector",
-      "species-classification": "species_classifier",
-      "canopy-height": "height_estimator",
-      "age-approximation": "age_estimator",
-    }[kind];
-    return model.task_type === expected;
-  }) ?? [];
-
   useEffect(() => {
     if (!missionId) {
       setPayload(null);
@@ -231,10 +221,9 @@ export function AIAnalysisPage() {
           updateParams({ mission: event.target.value, site: mission?.site_id ?? siteId, flight: null, modelVersion: null });
         }}><option value="">Select mission</option>{missions.map((mission) => <option key={mission.mission_id} value={mission.mission_id}>{mission.mission_code} · {mission.mission_title}</option>)}</select></label>
         <label><span>Flight</span><select aria-label="Flight" disabled={!selectedMission} value={flightId} onChange={(event) => updateParams({ flight: event.target.value })}><option value="">All mission flights</option>{selectedMission?.flights.map((flight) => <option key={flight.flight_session_id} value={flight.flight_session_id}>{flight.flight_code} · {flight.review_status}</option>)}</select></label>
-        <label><span>Model version</span><select aria-label="Model version" disabled={!availableModels.length} value={modelVersionId} onChange={(event) => updateParams({ modelVersion: event.target.value })}><option value="">All model versions</option>{availableModels.map((model) => <option key={model.model_version_id} value={model.model_version_id}>{model.model_name} · {model.version_label}</option>)}</select></label>
         <label><span>Date from</span><input aria-label="Date from" type="date" value={dateFrom} onChange={(event) => updateParams({ from: event.target.value })}/></label>
         <label><span>Date to</span><input aria-label="Date to" type="date" value={dateTo} onChange={(event) => updateParams({ to: event.target.value })}/></label>
-        <label><span>Validation status</span><select aria-label="Validation status" value={validationStatus} onChange={(event) => updateParams({ validation: event.target.value })}><option value="">All states</option>{["unvalidated","validated","matched","corrected","false_positive","false_negative"].map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select></label>
+        <label><span>Validation status</span><select aria-label="Validation status" value={validationStatus} onChange={(event) => updateParams({ validation: event.target.value })}><option value="">All states</option>{["unvalidated","validated","corrected","rejected"].map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select></label>
         <label><span>Confidence range (%)</span><div className="analysis-confidence-range"><input aria-label="Minimum confidence" max="100" min="0" placeholder="Min" type="number" value={confidenceMin} onChange={(event) => updateParams({ confidenceMin: event.target.value })}/><input aria-label="Maximum confidence" max="100" min="0" placeholder="Max" type="number" value={confidenceMax} onChange={(event) => updateParams({ confidenceMax: event.target.value })}/></div></label>
       </div>
     </section>
@@ -245,7 +234,7 @@ export function AIAnalysisPage() {
     </section>}
 
     {missionId && <>
-      {loading && <div className="analysis-loading" role="status">Loading mission analysis from Supabase…</div>}
+      {loading && <div className="analysis-loading" role="status">Loading mission analysis from the MangroScan API…</div>}
       {error && <section className="enterprise-error"><div><strong>Mission analysis could not be loaded</strong><p>{error}</p></div></section>}
       {payload && !loading && <>
         {payload.missing_reasons.length > 0 && <section className="analysis-readiness-list" aria-label="Missing workflow steps">{payload.missing_reasons.map((reason) => <article key={reason}><Database size={17}/><span>{MISSING_COPY[reason] ?? reason.replaceAll("_", " ")}</span></article>)}</section>}

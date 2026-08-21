@@ -29,8 +29,8 @@ work is committed.
 | `AISVC-05`, `MODEL-03` | UNDER CONSTRUCTION | Under Construction | Credential rotation and deployment | Rotation and deployment controls are unavailable and send no requests. |
 | `JOB-01..04` | AVAILABLE | Integrated | Processing jobs | Queue and retry use idempotency keys; `202` jobs are polled through detail instead of treated as immediate AI results. |
 | `JOB-05` | UNDER CONSTRUCTION | Under Construction | Job cancellation | Cancellation controls are unavailable and send no request. |
-| `TREE-01..03`, `COUNT-01`, `RESULT-01..03`, `LAYER-01` | AVAILABLE | Pending | Result analysis, maps, provenance | `TREE-03` is a top-level GeoJSON FeatureCollection. |
-| `LAYER-02` | BLOCKED / UNDER CONSTRUCTION | Pending | Layer build | Must become unavailable UI. |
+| `TREE-01..03`, `COUNT-01`, `RESULT-01..03`, `LAYER-01` | AVAILABLE | Integrated | Result analysis, maps, provenance | Canonical observations, detail provenance, counts, result histories, and layer metadata use Laravel; `TREE-03` is parsed as a top-level GeoJSON FeatureCollection with longitude-first coordinates. |
+| `LAYER-02` | BLOCKED / UNDER CONSTRUCTION | Under Construction | Layer build | Build and refresh controls are unavailable and send no request. |
 | `CONF-01..02`, `VAL-01..05`, `GT-01`, `MATCH-01`, `ACC-01` | BLOCKED / UNDER CONSTRUCTION | Pending | Confidence and validation | Whole workflows require Under construction states. |
 | `RPT-01` | AVAILABLE | Pending | Report registry | Read-only integration is possible. |
 | `RPT-02..06`, `EXP-01..03`, `DASH-01..02` | BLOCKED / UNDER CONSTRUCTION | Pending | Report actions, exports, dashboards | No production-looking Supabase or mock fallback. |
