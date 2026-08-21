@@ -1,5 +1,3 @@
-import { supabase } from "./supabaseClient";
-
 export interface RoleDashboardSummary {
   role: string | null;
   sites: number;
@@ -12,7 +10,5 @@ export interface RoleDashboardSummary {
 }
 
 export async function getRoleDashboardSummary(): Promise<RoleDashboardSummary> {
-  const { data, error } = await supabase.rpc("get_role_dashboard_summary");
-  if (error) throw error;
-  return data as RoleDashboardSummary;
+  throw new Error("Under Construction: DASH-01 is unavailable.");
 }

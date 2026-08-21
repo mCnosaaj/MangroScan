@@ -10,7 +10,6 @@ export default defineConfig({
         manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;
           if (id.includes("react") || id.includes("react-dom") || id.includes("react-router-dom")) return "vendor-react";
-          if (id.includes("@supabase")) return "vendor-supabase";
           if (id.includes("leaflet") || id.includes("react-leaflet")) return "vendor-map";
           if (id.includes("exceljs")) return "vendor-excel";
           if (id.includes("jspdf") || id.includes("html2canvas") || id.includes("dompurify")) return "vendor-pdf";

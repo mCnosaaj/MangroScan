@@ -10,7 +10,6 @@ import type {
 } from "../types";
 import { exportedFilesService } from "../services/exportedFilesService";
 import { auditService } from "../services/auditService";
-import { supabase, isSupabaseConfigured } from "../services/supabaseClient";
 
 export interface SpeciesDistributionItem {
   scientificName: string;
@@ -523,18 +522,6 @@ export async function processAndExportReportFile(
 
   const storagePath = `reports/${report.id}/${fileName}`;
   let signedDownloadUrl = "";
-
-  if (isSupabaseConfigured) {
-    try {
-      const { error: uploadErr } = await supabase.storage.from("reports-exports").upload(storagePath, blob, { upsert: true });
-      if (!uploadErr) {
-        const signedRes = await exportedFilesService.getSignedUrl(storagePath);
-        if (signedRes) signedDownloadUrl = signedRes;
-      }
-    } catch {
-      // Fallback
-    }
-  }
 
   if (!signedDownloadUrl) {
     signedDownloadUrl = URL.createObjectURL(blob);
