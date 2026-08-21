@@ -1,60 +1,41 @@
-import { supabase } from "./supabaseClient";
+import { aiApi, type ProcessingJobResource } from "../api/ai";
+import { operationsApi } from "../api/operations";
 import type { ProcessingJob, RunType } from "../types";
 
-interface ProcessingJobRow {
-  processing_job_id: string;
-  survey_missions: { mission_code: string } | null;
-  job_type: string;
-  job_status: ProcessingJob["status"];
-  capability: string | null;
-  request_id: string | null;
-  input_summary: unknown;
-  output_summary: unknown;
-  started_at: string | null;
-  created_at: string;
-  completed_at: string | null;
-  error_message: string | null;
+function runType(jobType: ProcessingJobResource["job_type"]): RunType {
+  if (jobType === "detection") return "tree_detection";
+  if (jobType === "classification") return "species_classification";
+  return "full_pipeline";
 }
 
-const COLUMNS =
-  "processing_job_id, survey_missions(mission_code), job_type, job_status, capability, request_id, input_summary, output_summary, started_at, created_at, completed_at, error_message";
-
-function toProcessingJob(row: ProcessingJobRow): ProcessingJob {
-  const runType: RunType = [
-    "tree_detection",
-    "species_classification",
-    "height_estimation",
-    "age_estimation",
-    "full_pipeline",
-  ].includes(row.job_type)
-    ? row.job_type as RunType
-    : "full_pipeline";
+function entity(item: ProcessingJobResource, missionCode: string): ProcessingJob {
+  const status = item.job_status === "pending" ? "queued" : item.job_status;
   return {
-    id: row.processing_job_id,
-    missionCode: row.survey_missions?.mission_code ?? "Unknown mission",
-    jobType: row.job_type,
-    status: row.job_status,
-    runType,
-    modelVersion: row.capability ?? "FastAPI",
-    progress: row.job_status === "completed" ? 100 : row.job_status === "running" ? 50 : 0,
-    inputSummary: JSON.stringify(row.input_summary ?? {}),
-    outputSummary: JSON.stringify(row.output_summary ?? {}),
-    startedAt: row.started_at ?? row.created_at,
-    completedAt: row.completed_at ?? undefined,
-    errorMessage: row.error_message ?? undefined,
-    parameters: row.request_id ?? "",
-    provider: "MangroScan FastAPI",
+    id: item.processing_job_id,
+    missionCode,
+    jobType: item.job_type,
+    status,
+    runType: runType(item.job_type),
+    modelVersion: "Laravel-orchestrated",
+    progress: status === "completed" ? 100 : status === "running" ? 50 : 0,
+    inputSummary: JSON.stringify(item.input_summary ?? {}),
+    outputSummary: JSON.stringify(item.output_summary ?? {}),
+    startedAt: item.started_at ?? item.created_at ?? "",
+    completedAt: item.completed_at ?? undefined,
+    errorMessage: item.error_message ?? undefined,
+    parameters: "",
+    provider: "MangroScan Laravel API",
     candidateSummary: [],
   };
 }
 
 export const processingJobsService = {
   async list(): Promise<ProcessingJob[]> {
-    const { data, error } = await supabase
-      .from("processing_jobs")
-      .select(COLUMNS)
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-    return ((data ?? []) as unknown as ProcessingJobRow[]).map(toProcessingJob);
+    const [jobs, missions] = await Promise.all([
+      aiApi.listJobs({ per_page: 100 }),
+      operationsApi.listMissions({ per_page: 100 }),
+    ]);
+    const codes = new Map(missions.map((mission) => [mission.mission_id, mission.mission_code]));
+    return jobs.map((job) => entity(job, codes.get(job.mission_id) ?? job.mission_id));
   },
 };

@@ -1,4 +1,4 @@
-import { supabase } from "./supabaseClient";
+import { mediaApi } from "../api/media";
 
 export interface AiSourceMediaOption {
   id: string;
@@ -9,14 +9,9 @@ export interface AiSourceMediaOption {
 
 export const aiSourceMediaRepository = {
   async listForFlight(flightSessionId: string): Promise<AiSourceMediaOption[]> {
-    const { data, error } = await supabase
-      .from("media_assets")
-      .select("media_id,file_name,mime_type,quality_status")
-      .eq("flight_session_id", flightSessionId)
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-    return (data ?? []).map((row) => ({
-      id: row.media_id,
+    const data = await mediaApi.listMedia(flightSessionId, { per_page: 100 });
+    return data.map((row) => ({
+      id: row.media_asset_id,
       fileName: row.file_name,
       mimeType: row.mime_type,
       qualityStatus: row.quality_status,

@@ -1,0 +1,61 @@
+import { RefreshCw, RotateCcw } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { aiApi, type ProcessingJobDetail, type ProcessingJobResource } from "../../api/ai";
+import { operationsApi } from "../../api/operations";
+import { Button } from "../../components/common/Button";
+import { Modal } from "../../components/common/Modal";
+import { PageHeader } from "../../components/common/PageHeader";
+import { StatusBadge } from "../../components/common/StatusBadge";
+import { useAuth } from "../../context/AuthContext";
+import { formatDateTime } from "../../utils/date";
+
+export function ProcessingJobsPage() {
+  const { profile } = useAuth();
+  const [jobs, setJobs] = useState<ProcessingJobResource[]>([]);
+  const [missionCodes, setMissionCodes] = useState(new Map<string, string>());
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+  const [detail, setDetail] = useState<ProcessingJobDetail>();
+  const load = useCallback(async () => {
+    try {
+      const [nextJobs, missions] = await Promise.all([aiApi.listJobs({ per_page: 100 }), operationsApi.listMissions({ per_page: 100 })]);
+      setJobs(nextJobs);
+      setMissionCodes(new Map(missions.map((mission) => [mission.mission_id, mission.mission_code])));
+      setError("");
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Processing jobs could not be loaded."); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+  const hasActiveJobs = jobs.some((job) => ["pending", "queued", "running"].includes(job.job_status));
+  useEffect(() => {
+    if (!hasActiveJobs) return;
+    const timer = window.setInterval(() => { void load(); }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [hasActiveJobs, load]);
+  const rows = useMemo(() => jobs.filter((job) => !status || job.job_status === status), [jobs, status]);
+
+  const open = async (id: string) => {
+    setBusy(id);
+    try { setDetail(await aiApi.getJob(id)); } catch (failure) { setError(failure instanceof Error ? failure.message : "Job detail could not be loaded."); } finally { setBusy(""); }
+  };
+  const retry = async () => {
+    if (!detail) return;
+    setBusy("retry");
+    try {
+      await aiApi.retryJob(detail.job.processing_job_id, window.prompt("Retry reason") || undefined, crypto.randomUUID());
+      setDetail(undefined);
+      await load();
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Job retry failed."); } finally { setBusy(""); }
+  };
+
+  return <div className="page">
+    <PageHeader eyebrow="JOB-01 · JOB-03 · JOB-04" title="Processing jobs" description="Monitor queued Laravel processing, inspect model-run provenance, and retry recoverable failures." actions={<Button icon={<RefreshCw size={16} />} variant="outline" onClick={() => void load()}>Refresh</Button>} />
+    {error ? <section className="enterprise-error"><p>{error}</p></section> : null}
+    <section className="panel toolbar"><label><span>Status</span><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="">All states</option><option value="queued">Queued</option><option value="running">Running</option><option value="completed">Completed</option><option value="failed">Failed</option></select></label>{hasActiveJobs ? <span>Polling active jobs every 10 seconds</span> : null}</section>
+    <section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Job</th><th>Mission / flight</th><th>Type</th><th>Status</th><th>Started / completed</th><th>Error</th><th>Action</th></tr></thead><tbody>{rows.map((job) => <tr key={job.processing_job_id}><td><strong>{job.processing_job_id}</strong><small className="table-subtext">Created {formatDateTime(job.created_at ?? "")}</small></td><td>{missionCodes.get(job.mission_id) ?? job.mission_id}<small className="table-subtext">{job.flight_session_id ?? "Mission-level"}</small></td><td>{job.job_type.replaceAll("_", " ")}</td><td><StatusBadge status={job.job_status} /></td><td>{formatDateTime(job.started_at ?? "")}<small className="table-subtext">{formatDateTime(job.completed_at ?? "")}</small></td><td>{job.error_message ?? "—"}</td><td><Button loading={busy === job.processing_job_id} size="sm" variant="outline" onClick={() => void open(job.processing_job_id)}>Inspect</Button></td></tr>)}{!rows.length ? <tr><td colSpan={7}><div className="table-empty"><strong>No processing jobs match this view</strong></div></td></tr> : null}</tbody></table></div></section>
+    <section className="contextual-empty"><strong>Job cancellation is Under Construction</strong><p>JOB-05 is unavailable. Queued or running work can be monitored but not cancelled from this frontend.</p></section>
+    <Modal open={Boolean(detail)} onClose={() => setDetail(undefined)} title={detail ? `Job ${detail.job.processing_job_id}` : "Job detail"} footer={detail?.job.job_status === "failed" && profile?.permissions.includes("processing_jobs.create") ? <Button icon={<RotateCcw size={16} />} loading={busy === "retry"} onClick={() => void retry()}>Retry failed job</Button> : undefined}>
+      {detail ? <><dl className="resource-summary-list"><div><dt>Status</dt><dd><StatusBadge status={detail.job.job_status} /></dd></div><div><dt>Type</dt><dd>{detail.job.job_type}</dd></div><div><dt>Mission</dt><dd>{missionCodes.get(detail.job.mission_id) ?? detail.job.mission_id}</dd></div><div><dt>Model runs</dt><dd>{detail.model_runs.length}</dd></div><div><dt>Error</dt><dd>{detail.job.error_message ?? "—"}</dd></div></dl><pre className="code-block">{JSON.stringify(detail.output_summary ?? {}, null, 2)}</pre></> : null}
+    </Modal>
+  </div>;
+}

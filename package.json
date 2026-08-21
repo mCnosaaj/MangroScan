@@ -17,6 +17,7 @@
     "test:hardware": "node --experimental-strip-types scripts/verify-laravel-hardware.mjs",
     "test:operations": "node --experimental-strip-types scripts/verify-laravel-operations.mjs",
     "test:media": "node --experimental-strip-types scripts/verify-laravel-media.mjs",
+    "test:ai": "node --experimental-strip-types scripts/verify-laravel-ai.mjs",
     "test:ux-browser": "npm run typecheck && vite build --outDir ux-build --emptyOutDir && node scripts/verify-ux-browser.mjs",
     "test:lifecycle": "node scripts/verify-operational-lifecycle.mjs",
     "test:researcher-media": "npm run build && node scripts/verify-researcher-media-processing.mjs",

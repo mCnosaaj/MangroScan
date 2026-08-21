@@ -1,6 +1,7 @@
 import { ArrowLeft, FileImage, Upload } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import { aiApi, type ProcessingJobDetail } from "../../api/ai";
 import { StartUploadModal } from "../../components/captured/StartUploadModal";
 import { Button } from "../../components/common/Button";
 import { PageHeader } from "../../components/common/PageHeader";
@@ -88,10 +89,19 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
   const [detail, setDetail] = useState<CapturedAssetDetail>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
+  const [jobType, setJobType] = useState<"detection" | "classification" | "full_pipeline">("full_pipeline");
+  const [job, setJob] = useState<ProcessingJobDetail>();
   const load = useCallback(() => researcherMediaService.detail(mediaId)
     .then(setDetail)
     .catch((failure) => setError(failure instanceof Error ? failure.message : "Media metadata could not be loaded.")), [mediaId]);
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!job || !["pending", "queued", "running"].includes(job.job.job_status)) return;
+    const timer = window.setInterval(() => {
+      void aiApi.getJob(job.job.processing_job_id).then(setJob).catch(() => undefined);
+    }, 10_000);
+    return () => window.clearInterval(timer);
+  }, [job]);
 
   const review = async (qualityStatus: "acceptable" | "rejected" | "needs_recapture") => {
     setBusy(qualityStatus);
@@ -102,6 +112,15 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Quality review failed.");
     } finally { setBusy(""); }
+  };
+  const queue = async () => {
+    if (!detail) return;
+    setBusy("queue");
+    setError("");
+    try {
+      const queued = await aiApi.createJob({ mission_id: detail.asset.missionId, flight_session_id: detail.asset.flightId, job_type: jobType, media_ids: [detail.asset.id], parameters: {} }, crypto.randomUUID());
+      setJob(await aiApi.getJob(queued.processing_job_id));
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Processing job could not be queued."); } finally { setBusy(""); }
   };
 
   if (!detail) return <div className="page"><Link className="button button--ghost button--sm" to="/research/captured-assets"><ArrowLeft size={15} />Captured media</Link>{error ? <section className="enterprise-error"><p>{error}</p></section> : <section className="analysis-loading">Loading media metadata…</section>}</div>;
@@ -115,6 +134,10 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
       <article className="panel"><div className="panel__header"><h3>Verified metadata</h3><StatusBadge status={asset.qualityStatus} /></div><dl className="resource-summary-list">
         <div><dt>Media ID</dt><dd>{asset.id}</dd></div><div><dt>MIME type</dt><dd>{asset.mimeType ?? "—"}</dd></div><div><dt>Size</dt><dd>{humanFileSize(asset.fileSizeBytes)}</dd></div><div><dt>Captured</dt><dd>{dateTime(asset.capturedAt)}</dd></div><div><dt>Uploaded</dt><dd>{dateTime(asset.uploadedAt)}</dd></div><div><dt>Uploader ID</dt><dd>{asset.uploaderId ?? "—"}</dd></div><div><dt>Processing</dt><dd>{asset.processingStatus.replaceAll("_", " ")}</dd></div><div><dt>Checksum</dt><dd>{asset.checksum ?? "Not recorded"}</dd></div>
       </dl></article>
+    </section>
+    <section className="panel"><div className="panel__header"><div><span className="section-kicker">JOB-02 / JOB-03</span><h3>Asynchronous processing</h3></div>{job ? <StatusBadge status={job.job.job_status} /> : null}</div>
+      {profile?.permissions.includes("processing_jobs.create") ? <div className="section-actions"><select aria-label="Processing job type" value={jobType} onChange={(event) => setJobType(event.target.value as typeof jobType)}><option value="detection">Tree detection</option><option value="classification">Species classification</option><option value="full_pipeline">Full pipeline</option></select><Button disabled={["rejected", "needs_recapture"].includes(asset.qualityStatus)} loading={busy === "queue"} onClick={() => void queue()}>Queue processing job</Button></div> : <p>Your effective permissions allow metadata access but not job creation.</p>}
+      {job ? <dl className="resource-summary-list"><div><dt>Job ID</dt><dd>{job.job.processing_job_id}</dd></div><div><dt>Status</dt><dd>{job.job.job_status}</dd></div><div><dt>Model runs</dt><dd>{job.model_runs.length}</dd></div><div><dt>Error</dt><dd>{job.job.error_message ?? "—"}</dd></div></dl> : <p>Laravel returns a queued job immediately; this view polls its durable status instead of waiting for inference results in the request.</p>}
     </section>
   </div>;
 }
