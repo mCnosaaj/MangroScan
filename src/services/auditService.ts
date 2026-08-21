@@ -1,40 +1,31 @@
-import { supabase } from "./supabaseClient";
+import { governanceApi, type AuditLogResource } from "../api/governance";
 import type { AuditLog } from "../types";
 
-interface AuditLogRow {
-  id: string;
-  entity: string;
-  action: string;
-  record: string;
-  changed_by: string;
-  change: string;
-  created_at: string;
+function summarizeChange(row: AuditLogResource): string {
+  if (row.old_values == null && row.new_values == null) return "No field snapshot supplied";
+  if (row.old_values == null) return "Record created";
+  if (row.new_values == null) return "Record removed";
+  return "Record fields changed";
 }
 
-function toAuditLog(row: AuditLogRow): AuditLog {
+function toAuditLog(row: AuditLogResource): AuditLog {
   return {
-    id: row.id,
-    user: row.changed_by,
+    id: row.audit_log_id,
+    user: row.user_id ?? "System",
     action: row.action,
-    record: row.record,
-    entity: row.entity,
-    timestamp: row.created_at,
-    ip: "Web client",
-    change: row.change,
+    record: row.record_id ?? "—",
+    entity: row.table_name,
+    timestamp: row.created_at ?? "",
+    ip: row.ip_address ?? "Not recorded",
+    change: summarizeChange(row),
   };
 }
 
 export const auditService = {
   async log(..._args: unknown[]): Promise<void> {
-    // Audit rows are written by Supabase triggers so the actor comes from auth.uid().
+    // The Laravel/PostgreSQL audit trigger records mutations server-side.
   },
-
   async list(): Promise<AuditLog[]> {
-    const { data, error } = await supabase
-      .from("audit_logs")
-      .select("id, entity, action, record, changed_by, change, created_at")
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-    return (data ?? []).map(toAuditLog);
+    return (await governanceApi.listAuditLogs({ per_page: 100 })).map(toAuditLog);
   },
 };

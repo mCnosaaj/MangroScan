@@ -32,12 +32,12 @@ work is committed.
 | `TREE-01..03`, `COUNT-01`, `RESULT-01..03`, `LAYER-01` | AVAILABLE | Integrated | Result analysis, maps, provenance | Canonical observations, detail provenance, counts, result histories, and layer metadata use Laravel; `TREE-03` is parsed as a top-level GeoJSON FeatureCollection with longitude-first coordinates. |
 | `LAYER-02` | BLOCKED / UNDER CONSTRUCTION | Under Construction | Layer build | Build and refresh controls are unavailable and send no request. |
 | `CONF-01..02`, `VAL-01..05`, `GT-01`, `MATCH-01`, `ACC-01` | BLOCKED / UNDER CONSTRUCTION | Under Construction | Confidence and validation | Routes show explicit unavailable states; no Supabase reads or writes run, and original predictions remain unchanged. |
-| `RPT-01` | AVAILABLE | Pending | Report registry | Read-only integration is possible. |
-| `RPT-02..06`, `EXP-01..03` | BLOCKED / UNDER CONSTRUCTION | Pending | Report actions and exports | No production-looking Supabase or mock fallback. |
+| `RPT-01` | AVAILABLE | Integrated | Report registry | Read-only Laravel API list with explicit action limitations. |
+| `RPT-02..06`, `EXP-01..03` | BLOCKED / UNDER CONSTRUCTION | Under Construction | Report actions and exports | Read-only UI; unavailable actions make no backend calls. |
 | `DASH-01..02` | BLOCKED / UNDER CONSTRUCTION | Under Construction | Aggregate dashboards | Dashboard routes show explicit unavailable states; role home redirects lead to implemented primary workflows. |
 | `VIEW-01..04` | UNDER CONSTRUCTION | Under Construction | Saved views and sharing | Saved-view and public-sharing routes show unavailable states and issue no requests. |
-| `NOTIF-01..03` | AVAILABLE | Pending | Notifications | No realtime API is documented. |
-| `NOTIF-04`, `AUD-02` | UNDER CONSTRUCTION | Pending | Read-all and audit detail | Must become unavailable UI. |
+| `NOTIF-01..03` | AVAILABLE | Integrated | Notifications | Durable list, unread count, and mark-one-read use Laravel API; no undocumented realtime subscription. |
+| `NOTIF-04`, `AUD-02` | UNDER CONSTRUCTION | Under Construction | Read-all and audit detail | Explicitly unavailable and makes no backend call. |
 | `SET-01..02` | UNDER CONSTRUCTION | Under Construction | Managed settings and reference catalogs | Settings and unmanaged reference routes do not persist browser-local or Supabase-backed production state. |
-| `AUD-01` | AVAILABLE | Pending | Audit log search/list | Administrator permission `audit.read`. |
+| `AUD-01` | AVAILABLE | Integrated | Audit log search/list | Administrator read-only Laravel API integration. |
 | `DATASET-01..03`, `ANN-01..04` | UNDER CONSTRUCTION | Under Construction | Training datasets and annotation | Routes are unavailable and startup loaders return empty state without Supabase or mock data. |

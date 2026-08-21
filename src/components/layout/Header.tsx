@@ -23,17 +23,17 @@ export function Header({ navigationCollapsed, onNavigationToggle }: HeaderProps)
   const navigate = useNavigate();
   const {
     markNotificationRead,
-    markNotificationsRead,
     notifications,
     notificationsError,
     notificationsLoading,
+    notificationsUnreadCount,
     refreshNotifications,
   } = useApp();
   const { profile, signOut } = useAuth();
   const [notificationOpen, setNotificationOpen] = useState(false);
   const notificationRef = useRef<HTMLDivElement | null>(null);
   const notificationTriggerRef = useRef<HTMLButtonElement | null>(null);
-  const unreadCount = notifications.filter((notification) => !notification.read).length;
+  const unreadCount = notificationsUnreadCount;
 
   useEffect(() => {
     if (!notificationOpen) return undefined;
@@ -104,7 +104,6 @@ export function Header({ navigationCollapsed, onNavigationToggle }: HeaderProps)
                 loading={notificationsLoading}
                 notifications={notifications}
                 onClose={() => setNotificationOpen(false)}
-                onMarkAllRead={markNotificationsRead}
                 onMarkRead={markNotificationRead}
                 onRetry={() => void refreshNotifications()}
               />
