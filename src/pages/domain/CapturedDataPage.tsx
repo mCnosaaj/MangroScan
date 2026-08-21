@@ -3,12 +3,10 @@ import {
   CapturedAsset,
   Empty,
   PageHeader,
-  RefreshCw,
   StartUploadModal,
   StatusBadge,
   Toolbar,
   Upload,
-  canManageFlightsUploads,
   useApp,
   useAuth,
   useState,
@@ -20,13 +18,13 @@ const CATEGORIES: { label: string; entity: CapturedAsset["entity"] }[] = [
   { label: "RGB images", entity: "media_assets" },
   { label: "LiDAR / depth", entity: "sensor_datasets" },
   { label: "GPS / IMU logs", entity: "sensor_datasets" },
-  { label: "Photogrammetry outputs", entity: "photogrammetry_products" },
 ];
 
 export function CapturedDataPage() {
-  const { capturedAssets, retryCapturedAssetUpload, updateCapturedAssetQuality } = useApp();
+  const { capturedAssets, updateCapturedAssetQuality } = useApp();
   const { profile } = useAuth();
-  const canEditUploads = canManageFlightsUploads(profile?.role);
+  const canUpload = profile?.permissions.includes("media.upload") ?? false;
+  const canReviewQuality = profile?.permissions.includes("media.quality_review") ?? false;
   const [query, setQuery] = useState("");
   const [uploading, setUploading] = useState(false);
   const [defaultEntity, setDefaultEntity] = useState<CapturedAsset["entity"] | undefined>(undefined);
@@ -44,12 +42,12 @@ export function CapturedDataPage() {
   return (
     <div className="page">
       <PageHeader
-        actions={canEditUploads ? <Button icon={<Upload size={17} />} onClick={() => startUpload()}>Upload Dataset</Button> : undefined}
-        description="Upload and quality-check RGB imagery, LiDAR/depth data, GPS/IMU logs, and photogrammetry products."
-        eyebrow="media_assets - sensor_datasets - photogrammetry_products"
+        actions={canUpload ? <Button icon={<Upload size={17} />} onClick={() => startUpload()}>Upload Dataset</Button> : undefined}
+        description="Upload and finalize RGB imagery, LiDAR/depth data, and GPS/IMU logs through private storage sessions."
+        eyebrow="MEDIA-01..06 · SDS-01..02"
         title="Captured Data Upload & Storage"
       />
-      {canEditUploads && (
+      {canUpload && (
         <div className="upload-categories">
           {CATEGORIES.map((category) => (
             <button key={category.label} onClick={() => startUpload(category.entity)}>
@@ -84,11 +82,8 @@ export function CapturedDataPage() {
                   <td>{locationLabel(asset)}<small className="table-subtext">{asset.altitude ? `${asset.altitude} m altitude` : "Spatial reference recorded"}</small></td>
                   <td><StatusBadge status={asset.uploadStatus} /></td>
                   <td><StatusBadge status={asset.qualityStatus} /></td>
-                  <td>{canEditUploads ? <RowActionsMenu
+                  <td>{canReviewQuality && asset.entity === "media_assets" ? <RowActionsMenu
                     actions={[
-                      ...asset.uploadStatus === "failed"
-                        ? [{ label: "Retry upload", icon: RefreshCw, onSelect: () => retryCapturedAssetUpload(asset.id) }]
-                        : [],
                       ...asset.uploadStatus === "uploaded"
                         ? ([
                             ["Mark pending", "pending"],
@@ -112,6 +107,7 @@ export function CapturedDataPage() {
         </div>
         <Empty show={!rows.length} />
       </section>
+      <section className="contextual-empty"><strong>Private downloads and sensor-dataset history are unavailable</strong><p>MEDIA-05 and MEDIA-07 are under construction, and the current Laravel contract has no sensor-dataset list endpoint. This view never fabricates signed URLs or historical sensor rows.</p></section>
       <StartUploadModal defaultEntity={defaultEntity} open={uploading} onClose={() => setUploading(false)} />
     </div>
   );

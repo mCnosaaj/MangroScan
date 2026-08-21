@@ -23,8 +23,8 @@ work is committed.
 | `FLT-01..07`, `CHK-01`, `WPT-01` | AVAILABLE | Integrated | Flights, checklists, waypoints | Flight planning, detail, updates, readiness checks, lifecycle actions, and SRID 4326 routes use Laravel workflow states. |
 | `ENV-01`, `BAT-03` | UNDER CONSTRUCTION | Under Construction | Environment and battery-use logging | Environment and battery-use controls are explicitly unavailable with no fallback write. |
 | `SYNC-01..05` | Mixed | Not Applicable to Web | Mobile offline synchronization | Evaluated and intentionally excluded from React web integration. |
-| `MEDIA-01..04`, `MEDIA-06`, `SDS-01..02` | AVAILABLE | Pending | Media metadata, upload, QC, sensor datasets | Upload bytes only to the issued temporary storage URL. |
-| `MEDIA-05`, `MEDIA-07` | Mixed unavailable | Pending | Private download and media deletion | No signed-URL or Supabase fallback. |
+| `MEDIA-01..04`, `MEDIA-06`, `SDS-01..02` | AVAILABLE | Integrated | Media metadata, upload, QC, sensor datasets | Initiation and finalization use idempotency keys; bytes go only to the issued private storage URL. Sensor payloads preserve `EPSG:4326`. |
+| `MEDIA-05`, `MEDIA-07` | Mixed unavailable | Under Construction | Private download and media deletion | Detail is metadata-only; no signed-URL, delete control, storage path exposure, or Supabase fallback. |
 | `AISVC-01..04`, `MODEL-01..02` | AVAILABLE | Pending | AI administration and model registry | Browser communicates only with Laravel. |
 | `AISVC-05`, `MODEL-03` | UNDER CONSTRUCTION | Pending | Credential rotation and deployment | Must become unavailable UI. |
 | `JOB-01..04` | AVAILABLE | Pending | Processing jobs | Queue responses are asynchronous `202` results. |

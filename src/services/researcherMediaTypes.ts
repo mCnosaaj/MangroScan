@@ -91,7 +91,7 @@ export interface MediaProcessingJob {
 export interface CapturedAssetDetail {
   asset: CapturedAsset;
   jobs: MediaProcessingJob[];
-  previewUrl: string;
+  previewUrl: string | null;
   services: AiServiceConnection[];
 }
 

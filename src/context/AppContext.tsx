@@ -48,7 +48,7 @@ import type {
 import { useAuth } from "./AuthContext";
 
 interface ToastMessage { id: number; message: string; type: "success" | "error" | "info"; }
-interface StartUploadInput { file: File; flightCode: string; entity: CapturedAsset["entity"]; fileType: string; location: string; altitude?: number; resolution?: string; }
+interface StartUploadInput { file: File; flightCode: string; entity: CapturedAsset["entity"]; fileType: string; location: string; altitude?: number; resolution?: string; sensorId?: string; datasetType?: "lidar_point_cloud" | "depth_map" | "gps_log" | "imu_log"; }
 interface AnnotationImageUploadInput { file: File; flightCode: string; fileType: string; location: string; resolution: string; altitude?: number; }
 type NewAnnotationProject = Omit<AnnotationProject, "id" | "createdBy">;
 type NewAnnotationItem = Omit<AnnotationItem, "id" | "createdBy">;
@@ -86,9 +86,8 @@ interface AppContextValue {
   addExportedFileRecord: (record: ExportedFileRecord) => void;
   addSpecies: (species: Omit<SpeciesReference, "id">) => void;
   addGrowthModel: (model: Omit<GrowthModel, "id">) => void;
-  uploadCapturedAsset: (input: StartUploadInput) => void;
+  uploadCapturedAsset: (input: StartUploadInput) => Promise<void>;
   uploadAnnotationImage: (input: AnnotationImageUploadInput) => Promise<CapturedAsset>;
-  retryCapturedAssetUpload: (id: string) => void;
   updateCapturedAssetQuality: (id: string, quality: CapturedAsset["qualityStatus"]) => void;
   createAnnotationProject: (project: NewAnnotationProject) => Promise<AnnotationProject | null>;
   createAnnotationItem: (item: NewAnnotationItem) => Promise<AnnotationItem | null>;
@@ -141,7 +140,6 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const recentToast = useRef<{ at: number; message: string; type: ToastMessage["type"] } | null>(null);
   const [isMissionModalOpen, setMissionModalOpen] = useState(false);
-  const pendingUploads = useRef(new Map<string, File>()).current;
 
   const actor: Actor = { id: user?.id, name: profile?.name || "Unknown user" };
 
@@ -383,16 +381,17 @@ export function AppProvider({ children }: PropsWithChildren) {
     addGrowthModel: (model) => {
       growthModelsService.create(model, actor).then(() => growthModelsService.list().then((items) => { setGrowthModels(items); flash(`${model.name} added.`); })).catch(() => flash("Could not add growth model.", "error"));
     },
-    uploadCapturedAsset: (input) => {
-      capturedAssetsService
-        .upload(input, actor)
-        .then(({ id, failed }) => {
-          pendingUploads.set(id, input.file);
-          if (failed) flash(`${input.file.name} failed to upload.`, "error");
-          return capturedAssetsService.list().then(setCapturedAssets);
-        })
-        .catch(() => flash("Could not start upload.", "error"));
+    uploadCapturedAsset: async (input) => {
       flash(`Uploading ${input.file.name}...`, "info");
+      try {
+        const { id, failed, asset } = await capturedAssetsService.upload(input, actor);
+        setCapturedAssets((current) => [asset, ...current.filter((candidate) => candidate.id !== id)]);
+        if (failed) throw new Error("The upload did not finalize.");
+        flash(`${input.file.name} uploaded and finalized.`);
+      } catch (error) {
+        flash(error instanceof Error ? error.message : "Could not start upload.", "error");
+        throw error;
+      }
     },
     uploadAnnotationImage: async (input) => {
       flash(`Uploading ${input.file.name}...`, "info");
@@ -408,31 +407,15 @@ export function AppProvider({ children }: PropsWithChildren) {
         },
         actor,
       );
-      pendingUploads.set(id, input.file);
       const nextAsset = asset ?? (await capturedAssetsService.list()).find((candidate) => candidate.id === id);
       if (!nextAsset) throw new Error("The image was uploaded, but its metadata could not be loaded.");
       setCapturedAssets((current) => [nextAsset, ...current.filter((candidate) => candidate.id !== nextAsset.id)]);
       if (failed) {
         flash(`${input.file.name} failed to upload.`, "error");
-        throw new Error("Supabase Storage rejected the upload.");
+        throw new Error("Private storage rejected the upload.");
       }
       flash(`${input.file.name} uploaded.`);
       return nextAsset;
-    },
-    retryCapturedAssetUpload: (id) => {
-      const asset = capturedAssets.find((a) => a.id === id);
-      const file = pendingUploads.get(id);
-      if (!asset || !file) {
-        flash("The original browser file is no longer available. Open Upload Dataset and choose the file again.", "error");
-        return;
-      }
-      capturedAssetsService
-        .retryUpload(asset, file, actor)
-        .then(({ failed }) => {
-          flash(failed ? `${asset.fileName} failed again.` : `${asset.fileName} uploaded successfully.`, failed ? "error" : "success");
-          return capturedAssetsService.list().then(setCapturedAssets);
-        })
-        .catch(() => flash("Retry failed.", "error"));
     },
     updateCapturedAssetQuality: (id, quality) => {
       const previous = capturedAssets.find((asset) => asset.id === id)?.qualityStatus;

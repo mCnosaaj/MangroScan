@@ -1,33 +1,27 @@
-import { auditService } from "./auditService";
-import { supabase } from "./supabaseClient";
-import type { Actor } from "./crudService";
+import type { Point } from "geojson";
+import { mediaApi, type MediaResource, type SensorDatasetResource } from "../api/media";
+import { operationsApi, type FlightResource } from "../api/operations";
 import type { CapturedAsset } from "../types";
 import { formatLatLng, parseLatLng } from "../utils/geo";
+import type { Actor } from "./crudService";
 
-export const CAPTURED_ASSETS_BUCKET = "captured-assets";
+type DatasetType = SensorDatasetResource["dataset_type"];
 
-interface CapturedAssetRow {
-  id: string;
-  flight_code: string;
+export interface CapturedUploadInput {
+  file: File;
+  flightCode: string;
   entity: CapturedAsset["entity"];
-  file_type: string;
-  file_name: string;
-  storage_path: string | null;
-  size_bytes: number | null;
-  upload_status: CapturedAsset["uploadStatus"];
+  fileType: string;
   location: string;
-  latitude: number | null;
-  longitude: number | null;
-  altitude: number | null;
-  resolution: string | null;
-  quality_status: CapturedAsset["qualityStatus"];
-  created_by: string | null;
+  altitude?: number;
+  resolution?: string;
+  sensorId?: string;
+  datasetType?: DatasetType;
 }
 
-const COLUMNS =
-  "id, flight_code, entity, file_type, file_name, storage_path, size_bytes, upload_status, location, latitude, longitude, altitude, resolution, quality_status, created_by";
+const finalizedSensorDatasets = new Map<string, CapturedAsset>();
 
-function formatBytes(bytes: number | null): string {
+function formatBytes(bytes: number | null | undefined): string {
   if (!bytes) return "—";
   const units = ["B", "KB", "MB", "GB", "TB"];
   let value = bytes;
@@ -39,123 +33,134 @@ function formatBytes(bytes: number | null): string {
   return `${value.toFixed(1)} ${units[unitIndex]}`;
 }
 
-function toEntity(row: CapturedAssetRow): CapturedAsset {
-  const parsedLocation = parseLatLng(row.location);
-  const latitude = row.latitude ?? parsedLocation?.[0];
-  const longitude = row.longitude ?? parsedLocation?.[1];
+function pointFromLocation(location: string): Point | undefined {
+  const coordinates = parseLatLng(location);
+  return coordinates ? { type: "Point", coordinates: [coordinates[1], coordinates[0]] } : undefined;
+}
+
+function mediaEntity(item: MediaResource, flightCode: string): CapturedAsset {
+  const coordinates = item.capture_location?.coordinates;
+  const longitude = typeof coordinates?.[0] === "number" ? coordinates[0] : undefined;
+  const latitude = typeof coordinates?.[1] === "number" ? coordinates[1] : undefined;
   return {
-    id: row.id,
-    flightCode: row.flight_code,
-    entity: row.entity,
-    fileType: row.file_type,
-    fileName: row.file_name,
-    storagePath: row.storage_path ?? undefined,
-    size: formatBytes(row.size_bytes),
-    uploadStatus: row.upload_status,
-    location: row.location || formatLatLng(latitude, longitude),
+    id: item.media_asset_id,
+    flightCode,
+    entity: "media_assets",
+    fileType: item.mime_type || item.file_type,
+    fileName: item.file_name,
+    size: formatBytes(item.file_size_bytes),
+    uploadStatus: "uploaded",
+    location: formatLatLng(latitude, longitude),
     latitude,
     longitude,
-    altitude: row.altitude ?? undefined,
-    resolution: row.resolution ?? undefined,
-    qualityStatus: row.quality_status,
-    createdBy: row.created_by ?? undefined,
+    altitude: typeof item.metadata?.altitude_m === "number" ? item.metadata.altitude_m : undefined,
+    resolution: typeof item.metadata?.resolution === "string" ? item.metadata.resolution : undefined,
+    qualityStatus: item.quality_status,
+    createdBy: item.uploaded_by_user_id ?? undefined,
   };
 }
 
-function sanitizeFileName(fileName: string): string {
-  return fileName.replace(/[^a-z0-9._-]+/gi, "-").replace(/^-+|-+$/g, "") || "dataset";
+function sensorEntity(item: SensorDatasetResource, flightCode: string, size?: number): CapturedAsset {
+  return {
+    id: item.sensor_dataset_id,
+    flightCode,
+    entity: "sensor_datasets",
+    fileType: `${item.dataset_type} · ${item.file_format}`,
+    fileName: item.file_name,
+    size: formatBytes(size),
+    uploadStatus: "uploaded",
+    location: item.spatial_reference ?? "EPSG:4326",
+    qualityStatus: "pending",
+  };
+}
+
+async function visibleFlights(): Promise<FlightResource[]> {
+  const missions = await operationsApi.listMissions({ per_page: 100 });
+  return (await Promise.all(missions.map((mission) =>
+    operationsApi.listFlights(mission.mission_id, { per_page: 100 })))).flat();
+}
+
+async function findFlightByCode(code: string): Promise<FlightResource> {
+  const flight = (await visibleFlights()).find((item) => item.flight_code === code);
+  if (!flight) throw new Error("Select a flight that is visible to the authenticated user.");
+  return flight;
+}
+
+async function uploadBytes(uploadUrl: string | undefined, file: File): Promise<void> {
+  if (!uploadUrl) throw new Error("The storage service did not issue a direct upload URL. Multipart upload sessions are not exposed by the current response.");
+  const response = await fetch(uploadUrl, {
+    method: "PUT",
+    body: file,
+    headers: file.type ? { "Content-Type": file.type } : undefined,
+  });
+  if (!response.ok) throw new Error(`Private storage rejected the file upload (HTTP ${response.status}).`);
+}
+
+function fileFormat(file: File): string {
+  const extension = file.name.split(".").pop()?.trim();
+  return extension ? extension.toUpperCase() : "BINARY";
 }
 
 export const capturedAssetsService = {
   async list(): Promise<CapturedAsset[]> {
-    const { data, error } = await supabase.from("captured_assets").select(COLUMNS).order("id", { ascending: false });
-    if (error) throw error;
-    return (data ?? []).map(toEntity);
+    const flights = await visibleFlights();
+    const mediaGroups = await Promise.all(flights.map(async (flight) => {
+      const items = await mediaApi.listMedia(flight.flight_session_id, { per_page: 100 });
+      return items.map((item) => mediaEntity(item, flight.flight_code));
+    }));
+    return [...mediaGroups.flat(), ...finalizedSensorDatasets.values()];
   },
 
-  async upload(
-    input: {
-      file: File;
-      flightCode: string;
-      entity: CapturedAsset["entity"];
-      fileType: string;
-      location: string;
-      altitude?: number;
-      resolution?: string;
-    },
-    actor: Actor,
-  ): Promise<{ id: string; failed: boolean; asset?: CapturedAsset }> {
-    const parsedLocation = parseLatLng(input.location);
-    const path = `${input.entity}/${input.flightCode || "unassigned"}/${crypto.randomUUID()}-${sanitizeFileName(input.file.name)}`;
-    const { data: inserted, error: insertError } = await supabase
-      .from("captured_assets")
-      .insert({
-        flight_code: input.flightCode,
-        entity: input.entity,
-        file_type: input.fileType,
+  async upload(input: CapturedUploadInput, _actor?: Actor): Promise<{ id: string; failed: boolean; asset: CapturedAsset }> {
+    const flight = await findFlightByCode(input.flightCode);
+    if (input.entity === "photogrammetry_products") {
+      throw new Error("Photogrammetry-product upload is not exposed by the Laravel API.");
+    }
+
+    if (input.entity === "media_assets") {
+      const supportedMimeTypes = ["image/jpeg", "image/png", "image/tiff", "image/webp"];
+      if (!supportedMimeTypes.includes(input.file.type)) {
+        throw new Error("MEDIA-02 accepts JPEG, PNG, TIFF, or WebP files.");
+      }
+      const session = await mediaApi.initiateMediaUpload(flight.flight_session_id, {
         file_name: input.file.name,
-        storage_path: path,
-        size_bytes: input.file.size,
-        upload_status: "uploading",
-        location: input.location,
-        latitude: parsedLocation?.[0] ?? null,
-        longitude: parsedLocation?.[1] ?? null,
-        altitude: input.altitude ?? null,
-        resolution: input.resolution ?? null,
-        quality_status: "pending",
-        created_by: actor.id ?? null,
-      })
-      .select("id")
-      .single();
-    if (insertError) throw insertError;
+        file_type: "image",
+        mime_type: input.file.type,
+        file_size_bytes: input.file.size,
+        capture_location: pointFromLocation(input.location),
+        metadata: {
+          ...(input.altitude !== undefined ? { altitude_m: input.altitude } : {}),
+          ...(input.resolution ? { resolution: input.resolution } : {}),
+        },
+      }, crypto.randomUUID());
+      await uploadBytes(session.upload_url, input.file);
+      const finalized = await mediaApi.finalizeMediaUpload(session.upload_id, {}, crypto.randomUUID());
+      const asset = mediaEntity(finalized, flight.flight_code);
+      return { id: asset.id, failed: false, asset };
+    }
 
-    const { error: uploadError } = await supabase.storage.from(CAPTURED_ASSETS_BUCKET).upload(path, input.file);
-    await supabase
-      .from("captured_assets")
-      .update({ upload_status: uploadError ? "failed" : "uploaded" })
-      .eq("id", inserted.id);
-    const { data: assetRow } = await supabase
-      .from("captured_assets")
-      .select(COLUMNS)
-      .eq("id", inserted.id)
-      .maybeSingle();
-    await auditService.log(
-      "captured_assets",
-      "create",
-      input.file.name,
-      actor.name,
-      uploadError ? "Upload failed" : "Uploaded dataset",
-    );
-    return { id: inserted.id, failed: Boolean(uploadError), asset: assetRow ? toEntity(assetRow as CapturedAssetRow) : undefined };
+    if (!input.sensorId || !input.datasetType) throw new Error("Select a registered sensor and dataset type.");
+    const session = await mediaApi.initiateSensorUpload(flight.flight_session_id, {
+      file_name: input.file.name,
+      dataset_type: input.datasetType,
+      file_format: fileFormat(input.file),
+      sensor_id: input.sensorId,
+      file_size_bytes: input.file.size,
+      spatial_reference: "EPSG:4326",
+      metadata: input.altitude !== undefined ? { altitude_m: input.altitude } : undefined,
+    }, crypto.randomUUID());
+    await uploadBytes(session.upload_url, input.file);
+    const finalized = await mediaApi.finalizeSensorUpload(session.upload_id, {}, crypto.randomUUID());
+    const asset = sensorEntity(finalized, flight.flight_code, input.file.size);
+    finalizedSensorDatasets.set(asset.id, asset);
+    return { id: asset.id, failed: false, asset };
   },
 
-  async retryUpload(asset: CapturedAsset, file: File, actor: Actor): Promise<{ failed: boolean }> {
-    if (!asset.storagePath) throw new Error("No storage path recorded for this asset -- start a new upload instead.");
-    const { error: uploadError } = await supabase.storage
-      .from(CAPTURED_ASSETS_BUCKET)
-      .upload(asset.storagePath, file, { upsert: true });
-    await supabase
-      .from("captured_assets")
-      .update({ upload_status: uploadError ? "failed" : "uploaded" })
-      .eq("id", asset.id);
-    await auditService.log(
-      "captured_assets",
-      "update",
-      asset.fileName,
-      actor.name,
-      uploadError ? "Retry failed" : "Retry succeeded",
-    );
-    return { failed: Boolean(uploadError) };
+  async updateQuality(id: string, qualityStatus: CapturedAsset["qualityStatus"], _actor?: Actor): Promise<void> {
+    await mediaApi.updateMediaQuality(id, { quality_status: qualityStatus });
   },
 
-  async updateQuality(id: string, qualityStatus: CapturedAsset["qualityStatus"], actor: Actor): Promise<void> {
-    const { error } = await supabase.from("captured_assets").update({ quality_status: qualityStatus }).eq("id", id);
-    if (error) throw error;
-    await auditService.log("captured_assets", "update", id, actor.name, `Quality marked ${qualityStatus}`);
-  },
-
-  async getSignedUrl(path: string): Promise<string | null> {
-    const { data } = await supabase.storage.from(CAPTURED_ASSETS_BUCKET).createSignedUrl(path, 600);
-    return data?.signedUrl ?? null;
+  async getSignedUrl(_path: string): Promise<null> {
+    return null;
   },
 };
