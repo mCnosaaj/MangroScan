@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes, useParams } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { PermissionRoute } from "../components/auth/PermissionRoute";
 import { ProtectedRoute } from "../components/auth/ProtectedRoute";
 import { useAuth } from "../context/AuthContext";
@@ -12,23 +12,15 @@ import { ChangePasswordPage, ForgotPasswordPage, ResetPasswordPage } from "../pa
 import { UnauthorizedPage } from "../pages/UnauthorizedPage";
 import { EndpointUnavailablePage } from "../pages/EndpointUnavailablePage";
 
-const Dashboard = lazy(() => import("../pages/domain/DashboardPage").then((m) => ({ default: m.DashboardPage })));
 const Sites = lazy(() => import("../pages/domain/SurveySitesPage").then((m) => ({ default: m.SurveySitesPage })));
 const Missions = lazy(() => import("../pages/domain/MissionsPage").then((m) => ({ default: m.MissionsPage })));
 const Flights = lazy(() => import("../pages/domain/FlightSessionsPage").then((m) => ({ default: m.FlightSessionsPage })));
-const Confidence = lazy(() => import("../pages/domain/TreeObservationsPage").then((m) => ({ default: m.TreeObservationsPage })));
 const Reports = lazy(() => import("../pages/domain/ReportsExportsPage").then((m) => ({ default: m.ReportsExportsPage })));
-const Species = lazy(() => import("../pages/domain/SettingsReferencesPage").then((m) => ({ default: m.SettingsReferencesPage })));
 const Audit = lazy(() => import("../pages/domain/AuditLogsPage").then((m) => ({ default: m.AuditLogsPage })));
-const AdminDashboard = lazy(() => import("../pages/admin/AdminDashboardPage").then((m) => ({ default: m.AdminDashboardPage })));
-const ShareLinks = lazy(() => import("../pages/domain/ShareLinksPage").then((m) => ({ default: m.ShareLinksPage })));
-const PublicShare = lazy(() => import("../pages/PublicSharePage").then((m) => ({ default: m.PublicSharePage })));
 const Analysis = lazy(() => import("../pages/domain/AIAnalysisPage").then((m) => ({ default: m.AIAnalysisPage })));
 const MissionWorkspace = lazy(() => import("../pages/workflow/MissionWorkspacePage").then((m) => ({ default: m.MissionWorkspacePage })));
 const FlightWorkspace = lazy(() => import("../pages/workflow/FlightWorkspacePage").then((m) => ({ default: m.FlightWorkspacePage })));
 const TreeResultDetail = lazy(() => import("../pages/workflow/TreeResultDetailPage").then((m) => ({ default: m.TreeResultDetailPage })));
-const TrainingDatasets = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.TrainingDatasetsPage})));
-const TrainingDatasetItems = lazy(() => import("../pages/admin/AdminDirectoryPages").then((m) => ({default:m.TrainingDatasetItemsPage})));
 const Hardware = lazy(() => import("../pages/domain/HardwarePage").then((m) => ({default:m.HardwarePage})));
 const PermissionsDirectory = lazy(() => import("../pages/admin/AccessAdministrationPages").then((m) => ({default:m.PermissionsDirectoryPage})));
 const RolesDirectory = lazy(() => import("../pages/admin/AccessAdministrationPages").then((m) => ({default:m.RolesDirectoryPage})));
@@ -40,29 +32,18 @@ const MissionIndex = lazy(() => import("../pages/workflow/MissionIndexPage").the
 const MissionApprovals = lazy(() => import("../pages/workflow/MissionApprovalsPage").then((m) => ({default:m.MissionApprovalsPage})));
 const SurveySiteWorkspace = lazy(() => import("../pages/workflow/SurveySiteWorkspacePage").then((m) => ({default:m.SurveySiteWorkspacePage})));
 const MissionResultsMap = lazy(() => import("../pages/workflow/MissionResultsMapPage").then((m) => ({default:m.MissionResultsMapPage})));
-const RoleDashboard = lazy(() => import("../pages/workflow/RoleDashboardPage").then((m) => ({default:m.RoleDashboardPage})));
 const ResearcherMissionCreate = lazy(() => import("../pages/workflow/ResearcherMissionCreatePage").then((m) => ({default:m.ResearcherMissionCreatePage})));
 const SurveySiteCreate = lazy(() => import("../pages/workflow/ResearcherSurveyPlanningPages").then((m) => ({default:m.SurveySiteCreatePage})));
 const SiteGeometryManagement = lazy(() => import("../pages/workflow/ResearcherSurveyPlanningPages").then((m) => ({default:m.SiteGeometryManagementPage})));
-const ResearcherConfidenceReview = lazy(() => import("../pages/workflow/ConfidenceReviewPage").then((m) => ({default:m.ConfidenceReviewPage})));
 const ResearcherCapturedAssets = lazy(() => import("../pages/workflow/ResearcherCapturedAssetsPage").then((m) => ({default:m.ResearcherCapturedAssetsPage})));
-const ResearcherValidationIndex = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationIndexPage})));
-const ResearcherValidationCreate = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationCreatePage})));
-const ResearcherValidationWorkspace = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationWorkspacePage})));
 
 function HomeRedirect() {
   const { profile } = useAuth();
-  if (profile?.role === APP_ROLE.systemAdministrator) return <Navigate replace to="/admin/dashboard" />;
-  if (profile?.role === APP_ROLE.researcher) return <Navigate replace to="/research/dashboard" />;
-  if (profile?.role === APP_ROLE.droneOperator) return <Navigate replace to="/operator/dashboard" />;
+  if (profile?.role === APP_ROLE.systemAdministrator) return <Navigate replace to="/admin/ai-models" />;
+  if (profile?.role === APP_ROLE.researcher) return <Navigate replace to="/research/missions" />;
+  if (profile?.role === APP_ROLE.droneOperator) return <Navigate replace to="/operator/missions" />;
   if (profile?.role === APP_ROLE.environmentalSpecialist) return <Navigate replace to="/environment/validation-dashboard" />;
 }
-
-function RedirectResearchValidationWorkspace() {
-  const { validationSessionId } = useParams();
-  return <Navigate replace to={`/environment/validation/${validationSessionId}`} />;
-}
-
 
 function Fallback() {
   return <div className="auth-loading" role="status"><strong>Loading workspace</strong></div>;
@@ -75,17 +56,17 @@ export function AppRoutes() {
     <Route path="/forgot-password" element={<ForgotPasswordPage/>}/>
     <Route path="/reset-password" element={<ResetPasswordPage/>}/>
     <Route path="/unauthorized" element={<UnauthorizedPage/>}/>
-    <Route path="/share/:token" element={<PublicShare/>}/>
+    <Route path="/share/:token" element={<EndpointUnavailablePage endpointIds="VIEW-01..04" feature="Public saved-map sharing"/>}/>
     <Route element={<ProtectedRoute/>}>
       <Route path="/set-password" element={<Navigate replace to="/change-password"/>}/>
       <Route element={<MainLayout/>}>
         <Route path="/change-password" element={<ChangePasswordPage/>}/>
         <Route index element={<HomeRedirect/>}/>
         <Route element={<PermissionRoute required={["ai_models.read"]}/>}>
-          <Route path="/admin/dashboard" element={<AdminDashboard/>}/>
-          <Route path="/admin/training-datasets" element={<TrainingDatasets/>}/>
-          <Route path="/admin/training-datasets/:datasetId" element={<TrainingDatasets/>}/>
-          <Route path="/admin/training-datasets/:datasetId/items" element={<TrainingDatasetItems/>}/>
+          <Route path="/admin/dashboard" element={<EndpointUnavailablePage endpointIds="DASH-02" feature="Administrator aggregate dashboard"/>}/>
+          <Route path="/admin/training-datasets" element={<EndpointUnavailablePage endpointIds="DATASET-01..03, ANN-01..04" feature="Training datasets and annotations"/>}/>
+          <Route path="/admin/training-datasets/:datasetId" element={<EndpointUnavailablePage endpointIds="DATASET-01..03, ANN-01..04" feature="Training datasets and annotations"/>}/>
+          <Route path="/admin/training-datasets/:datasetId/items" element={<EndpointUnavailablePage endpointIds="DATASET-01..03, ANN-01..04" feature="Training datasets and annotations"/>}/>
         </Route>
 
         <Route element={<PermissionRoute required={["drones.read"]}/>}>
@@ -145,7 +126,7 @@ export function AppRoutes() {
         </Route>
 
         <Route element={<PermissionRoute required={["results.read"]}/>}>
-          <Route path="/research/dashboard" element={<RoleDashboard/>}/><Route path="/environment/dashboard" element={<Dashboard/>}/>
+          <Route path="/research/dashboard" element={<EndpointUnavailablePage endpointIds="DASH-01" feature="Researcher aggregate dashboard"/>}/><Route path="/environment/dashboard" element={<EndpointUnavailablePage endpointIds="DASH-01" feature="Environmental aggregate dashboard"/>}/>
           <Route path="/research/analysis/geospatial-results" element={<Navigate replace to="/research/dashboard"/>}/>
           <Route path="/research/analysis/:analysisKind" element={<Analysis/>}/>
           <Route path="/environment/analysis/:analysisKind" element={<Analysis/>}/>
@@ -171,8 +152,8 @@ export function AppRoutes() {
           <Route path="/research/missions/:missionId/flights/*" element={<Flights/>}/>
         </Route>
         <Route element={<PermissionRoute required={["results.read"]}/>}>
-          <Route path="/research/confidence-review" element={<ResearcherConfidenceReview/>}/>
-          <Route path="/research/confidence/*" element={<Confidence/>}/><Route path="/environment/confidence/*" element={<Confidence/>}/>
+          <Route path="/research/confidence-review" element={<EndpointUnavailablePage endpointIds="CONF-01..02" feature="Confidence review"/>}/>
+          <Route path="/research/confidence/*" element={<EndpointUnavailablePage endpointIds="CONF-01..02" feature="Confidence review"/>}/><Route path="/environment/confidence/*" element={<EndpointUnavailablePage endpointIds="CONF-01..02" feature="Confidence review"/>}/>
           <Route path="/results/trees/:treeObservationId" element={<TreeResultDetail/>}/>
         </Route>
         <Route element={<PermissionRoute required={["media.read"]}/>}>
@@ -180,26 +161,20 @@ export function AppRoutes() {
           <Route path="/research/captured-assets/:mediaId" element={<ResearcherCapturedAssets/>}/>
         </Route>
         <Route element={<PermissionRoute required={["validation.read"]}/>}>
-          <Route path="/research/validation" element={<Navigate replace to="/environment/validation"/>}/>
-          <Route path="/research/validation/new" element={<Navigate replace to="/environment/validation/new"/>}/>
-          <Route path="/research/validation/ground-truth" element={<Navigate replace to="/environment/validation"/>}/>
-          <Route path="/research/validation/matches" element={<Navigate replace to="/environment/validation"/>}/>
-          <Route path="/research/validation/:validationSessionId" element={<RedirectResearchValidationWorkspace/>}/>
-          <Route path="/environment/validation" element={<ResearcherValidationIndex/>}/>
-          <Route path="/environment/validation/new" element={<ResearcherValidationCreate/>}/>
-          <Route path="/environment/validation/:validationSessionId" element={<ResearcherValidationWorkspace/>}/>
+          <Route path="/research/validation/*" element={<EndpointUnavailablePage endpointIds="VAL-01..05, GT-01, MATCH-01, ACC-01" feature="Field validation and ground truth"/>}/>
+          <Route path="/environment/validation/*" element={<EndpointUnavailablePage endpointIds="VAL-01..05, GT-01, MATCH-01, ACC-01" feature="Field validation and ground truth"/>}/>
         </Route>
         <Route element={<PermissionRoute required={["reports.read"]}/>}>
           <Route path="/research/reports/*" element={<Reports/>}/><Route path="/research/exports" element={<Reports/>}/><Route path="/environment/reports/*" element={<Reports/>}/>
         </Route>
         <Route element={<PermissionRoute required={["share_links.manage"]}/>}>
-          <Route path="/research/share-links" element={<ShareLinks/>}/>
+          <Route path="/research/share-links" element={<EndpointUnavailablePage endpointIds="VIEW-01..04" feature="Saved views and public sharing"/>}/>
         </Route>
         <Route element={<PermissionRoute required={["species.manage"]}/>}>
-          <Route path="/environment/species/*" element={<Species/>}/>
+          <Route path="/environment/species/*" element={<EndpointUnavailablePage endpointIds="SET-01..02" feature="Managed species and growth references"/>}/>
         </Route>
         <Route element={<PermissionRoute required={["missions.read"]}/>}>
-          <Route path="/operator/dashboard" element={<RoleDashboard/>}/>
+          <Route path="/operator/dashboard" element={<EndpointUnavailablePage endpointIds="DASH-01" feature="Operator aggregate dashboard"/>}/>
           <Route path="/operator/missions" element={<MissionIndex/>}/>
           <Route path="/operator/missions/:missionId" element={<MissionWorkspace/>}/>
           <Route path="/operator/recapture" element={<Flights/>}/>
