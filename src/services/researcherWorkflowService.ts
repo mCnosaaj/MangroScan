@@ -1,6 +1,8 @@
 import type { Geometry, Polygon } from "geojson";
 import { surveyPlanningApi } from "../api/surveyPlanning";
-import { supabase } from "./supabaseClient";
+import { authApi } from "../api/auth";
+import { hardwareApi } from "../api/hardware";
+import { operationsApi } from "../api/operations";
 
 export type Coordinate = [longitude: number, latitude: number];
 
@@ -147,12 +149,6 @@ export interface MissionJourneyResult {
   coverage_count: number;
 }
 
-async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
-  const { data, error } = await supabase.rpc(name, args);
-  if (error) throw error;
-  return data as T;
-}
-
 export function polygonFromCoordinates(coordinates: Coordinate[]): Polygon {
   if (coordinates.length < 3) {
     throw new Error("A polygon needs at least three map points.");
@@ -201,7 +197,39 @@ export const researcherWorkflowService = {
         latest_mission: null,
       };
     }));
-    return { sites: planningSites, people: [], drones: [], sensors: [], batteries: [] };
+    const [identity, drones] = await Promise.all([authApi.me(), hardwareApi.listDrones({ per_page: 100 })]);
+    const droneDetails = await Promise.all(drones.map((drone) => hardwareApi.getDrone(drone.drone_id)));
+    const roleName = identity.roles[0] ?? "Researcher";
+    const people: PlanningPerson[] = [{
+      user_id: identity.user.user_id,
+      name: [identity.user.first_name, identity.user.last_name].filter(Boolean).join(" ") || identity.user.email,
+      email: identity.user.email,
+      role_code: roleName.trim().toLowerCase().replaceAll(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""),
+      role_name: roleName,
+    }];
+    return {
+      sites: planningSites,
+      people,
+      drones: drones.map((drone) => ({
+        drone_id: drone.drone_id,
+        asset_code: drone.drone_id,
+        name: drone.drone_name,
+        manufacturer: null,
+        model: drone.model ?? null,
+        status: drone.status,
+      })),
+      sensors: droneDetails.flatMap((detail) => detail.sensors.map((sensor) => ({
+        sensor_id: sensor.sensor_id,
+        drone_id: sensor.drone_id,
+        asset_code: sensor.sensor_id,
+        name: sensor.sensor_name,
+        sensor_type: sensor.sensor_type,
+        model: sensor.model ?? null,
+        status: sensor.status,
+        calibration: null,
+      }))),
+      batteries: [],
+    };
   },
 
   async createSite(input: SurveySiteInput): Promise<{ site_id: string; site_code: string; name: string }> {
@@ -258,7 +286,50 @@ export const researcherWorkflowService = {
     }));
   },
 
-  createMission(input: MissionJourneyInput): Promise<MissionJourneyResult> {
-    return rpc("create_researcher_mission_journey_v2", { p_payload: input });
+  async createMission(input: MissionJourneyInput): Promise<MissionJourneyResult> {
+    const mission = await operationsApi.createMission({
+      site_id: input.site_id,
+      mission_code: input.mission_code,
+      mission_title: input.title,
+      mission_objective: input.objective,
+      planned_start_at: input.planned_start,
+      planned_end_at: input.planned_end,
+      coverage_target_hectares: input.coverage_target_ha,
+    });
+    const team = input.team.map((member) => ({
+      user_id: member.user_id,
+      team_role: member.team_role === "drone_operator"
+        ? "pilot" as const
+        : member.team_role === "environmental_specialist" ? "validator" as const
+          : member.team_role === "researcher" ? "researcher" as const : "observer" as const,
+    })).filter((member, index, members) =>
+      members.findIndex((candidate) => candidate.user_id === member.user_id) === index);
+    if (team.length) await operationsApi.setMissionTeam(mission.mission_id, team);
+    for (const sortie of input.sorties) {
+      const flight = await operationsApi.createFlight(mission.mission_id, {
+        drone_id: sortie.drone_id,
+        pilot_user_id: sortie.operator_user_id,
+        flight_code: sortie.sortie_code,
+        planned_altitude_meters: sortie.altitude_m,
+        notes: `${sortie.objective}\nPlanned start: ${sortie.planned_start}`,
+      });
+      await operationsApi.replaceWaypoints(flight.flight_session_id, sortie.route.map(([longitude, latitude], sequence_no) => ({
+        sequence_no,
+        location: { type: "Point", coordinates: [longitude, latitude] },
+        altitude_meters: sortie.altitude_m,
+        action: "capture",
+      })));
+    }
+    return {
+      mission_id: mission.mission_id,
+      mission_code: mission.mission_code,
+      status: mission.status,
+      team_count: team.length,
+      drone_count: new Set(input.sorties.map((sortie) => sortie.drone_id)).size,
+      sensor_count: input.sensor_ids.length,
+      battery_count: 0,
+      sortie_count: input.sorties.length,
+      coverage_count: 0,
+    };
   },
 };

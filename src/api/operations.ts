@@ -1,0 +1,1 @@
+import{apiClient}from"./client";import{createOperationsApi}from"./operationsCore";export const operationsApi=createOperationsApi(apiClient);export{createOperationsApi}from"./operationsCore";export type{ChecklistResource,FlightDetail,FlightResource,FlightWrite,MissionDetail,MissionResource,MissionWrite,TeamMemberResource,WaypointWrite}from"./operationsCore";

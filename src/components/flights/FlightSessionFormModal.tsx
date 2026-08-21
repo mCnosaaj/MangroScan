@@ -1,6 +1,7 @@
 import { Check } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useApp } from "../../context/AppContext";
+import { useAuth } from "../../context/AuthContext";
 import type { FlightSession } from "../../types";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
@@ -14,17 +15,13 @@ const blank = {
   code: "",
   missionCode: "",
   droneId: "",
-  pilot: "",
-  takeoff: "",
-  landing: "",
   plannedAltitude: "",
-  startedAt: "",
-  environment: "",
   notes: "",
 };
 
 export function FlightSessionFormModal({ open, onClose }: FlightSessionFormModalProps) {
   const { missions, drones, addFlightSession } = useApp();
+  const { user } = useAuth();
   const [form, setForm] = useState(blank);
   const set = (key: keyof typeof form, value: string) => setForm({ ...form, [key]: value });
   const close = () => {
@@ -40,17 +37,17 @@ export function FlightSessionFormModal({ open, onClose }: FlightSessionFormModal
       code: form.code,
       missionCode: form.missionCode,
       droneId: form.droneId,
-      pilot: form.pilot,
-      takeoff: form.takeoff,
-      landing: form.landing,
+      pilot: user?.id ?? "",
+      takeoff: "",
+      landing: "",
       plannedAltitude: altitude,
       averageAltitude: 0,
-      startedAt: form.startedAt,
+      startedAt: "",
       durationMinutes: 0,
       status: "planned",
       qualityStatus: "pending",
       waypoints: 0,
-      environment: form.environment,
+      environment: "Under Construction",
       notes: form.notes,
       checklistPassed: false,
     };
@@ -84,28 +81,8 @@ export function FlightSessionFormModal({ open, onClose }: FlightSessionFormModal
           </select>
         </label>
         <label className="field">
-          <span>Pilot <b>*</b></span>
-          <input required value={form.pilot} onChange={(e) => set("pilot", e.target.value)} />
-        </label>
-        <label className="field">
           <span>Planned altitude (m) <b>*</b></span>
           <input required min="1" type="number" value={form.plannedAltitude} onChange={(e) => set("plannedAltitude", e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Planned start <b>*</b></span>
-          <input required type="datetime-local" value={form.startedAt} onChange={(e) => set("startedAt", e.target.value)} />
-        </label>
-        <label className="field">
-          <span>Takeoff coordinates</span>
-          <input value={form.takeoff} onChange={(e) => set("takeoff", e.target.value)} placeholder="lat, lng" />
-        </label>
-        <label className="field">
-          <span>Landing coordinates</span>
-          <input value={form.landing} onChange={(e) => set("landing", e.target.value)} placeholder="lat, lng" />
-        </label>
-        <label className="field field--wide">
-          <span>Environment conditions</span>
-          <input value={form.environment} onChange={(e) => set("environment", e.target.value)} placeholder="Wind 9 km/h · 29°C · visibility good" />
         </label>
         <label className="field field--wide">
           <span>Flight notes</span>
