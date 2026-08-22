@@ -827,7 +827,7 @@ table tbody tr:hover { background: color-mix(in srgb, var(--primary-soft) 42%, t
 .notification-technical summary { color: var(--text-muted); cursor: pointer; font-size: 10px; font-weight: 650; list-style-position: inside; padding: 7px 9px; }
 .notification-technical[open] summary { background: var(--surface-muted); border-bottom: 1px solid var(--border); color: var(--text); }
 .notification-technical > div { display: grid; gap: 8px; padding: 9px; }
-.notification-technical p,.notification-technical pre { font-family: ui-monospace,SFMono-Regular,Consolas,monospace; font-size: 9px; line-height: 1.5; margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; word-break: break-word; }
+.notification-technical p,.notification-technical pre { font-family: var(--font-mono); font-size: 9px; line-height: 1.5; margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; word-break: break-word; }
 .notification-technical pre { background: var(--surface-muted); border-radius: 6px; max-height: 170px; overflow: auto; padding: 8px; }
 .notification-item__actions { align-items: center; display: flex; min-height: 26px; }
 .notification-action { align-items: center; color: var(--primary); display: inline-flex; font-size: 11px; font-weight: 700; gap: 4px; text-decoration: none; }
@@ -898,7 +898,7 @@ table tbody tr:hover { background: color-mix(in srgb, var(--primary-soft) 42%, t
 .approval-metadata > div { align-items: start; display: grid; gap: 12px; grid-template-columns: minmax(90px,.45fr) minmax(0,1fr); }
 .approval-metadata dt { color: var(--text-muted); font-size: 11px; }
 .approval-metadata dd { font-size: 12px; font-weight: 650; margin: 0; overflow-wrap: anywhere; }
-.technical-id { font-family: ui-monospace,SFMono-Regular,Consolas,monospace; font-size: 11px !important; }
+.technical-id { font-family: var(--font-mono); font-size: 11px !important; }
 .approval-chip-list { display: flex; flex-wrap: wrap; gap: 8px; }
 .approval-chip-list > span { background: var(--surface-muted); border: 1px solid var(--border); border-radius: var(--radius-md); display: grid; gap: 3px; min-width: 150px; padding: 9px 11px; }
 .approval-chip-list strong { font-size: 11px; }.approval-chip-list small { color: var(--text-muted); font-size: 9px; text-transform: capitalize; }
