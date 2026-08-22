@@ -29,7 +29,7 @@ const confidence = (record: DetailRecord, key: string) => {
 
 function DataTable({ rows, columns, empty }: {
   rows: DetailRecord[];
-  columns: Array<{ key: string; label: string; render?: (row: DetailRecord) => string }>;
+  columns: Array<{ key: string; label: string; render?: (row: DetailRecord) => React.ReactNode }>;
   empty: string;
 }) {
   return <div className="table-scroll"><table><thead><tr>{columns.map((column) => <th key={column.key}>{column.label}</th>)}</tr></thead><tbody>
@@ -116,9 +116,9 @@ export function TreeResultDetailPage() {
 
       {activeTab === "species" && <section className="panel table-panel tree-detail-section"><div className="panel__header"><div><span className="section-kicker">Ranked predictions</span><h2>Species classification evidence</h2></div></div><DataTable empty="No species predictions" rows={species} columns={[
         { key: "rank_no", label: "Rank" },
-        { key: "predicted_species", label: "Predicted species" },
+        { key: "predicted_species", label: "Predicted species", render: (row) => <em className="scientific-name">{text(row, "predicted_species")}</em> },
         { key: "confidence_score", label: "Confidence", render: (row) => confidence(row, "confidence_score") },
-        { key: "corrected_species", label: "Corrected species" },
+        { key: "corrected_species", label: "Corrected species", render: (row) => row.corrected_species ? <em className="scientific-name">{text(row, "corrected_species")}</em> : "None" },
         { key: "validation_status", label: "Validation" },
         { key: "model_run_id", label: "Model run" },
       ]}/></section>}

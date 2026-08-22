@@ -270,7 +270,7 @@ export function AIAnalysisPage() {
           <div className="table-meta"><div><span className="section-kicker">Secondary archive</span><h2>Detailed result provenance</h2></div><span>{payload.total_count.toLocaleString()} filtered records</span></div>
           <div className="table-scroll"><table><thead><tr><th>Tree / result</th><th>Mission / flight</th><th>Confidence</th><th>Model provenance</th><th>Source data</th><th>Validation</th><th>Actions</th></tr></thead><tbody>
             {payload.records.map((record) => <tr key={record.result_id}>
-              <td><strong>{record.tree_code}</strong><small className="table-subtext">{record.result_label}</small></td>
+              <td><strong>{record.tree_code}</strong><small className="table-subtext">{kind === "species-classification" ? <em className="scientific-name">{record.result_label}</em> : record.result_label}</small></td>
               <td>{record.mission_code}<small className="table-subtext">{record.flight_code ?? "Mission-level result"}</small></td>
               <td>{pct(record.confidence)}</td>
               <td>{record.model_name ?? "Model unavailable"}<small className="table-subtext">{record.version_label ?? "Version unavailable"} · {record.processing_job_id ?? "No job"}</small></td>
