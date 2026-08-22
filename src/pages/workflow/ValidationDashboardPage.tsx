@@ -129,7 +129,7 @@ export function ValidationDashboardPage() {
             <div className="panel__header">
               <div>
                 <span className="section-kicker">Mission and flight decisions remain separate</span>
-                <h3>Approval work queue</h3>
+                <h2>Approval work queue</h2>
               </div>
             </div>
             <div className="table-scroll">
@@ -158,7 +158,7 @@ export function ValidationDashboardPage() {
             <div className="panel__header">
               <div>
                 <span className="section-kicker">Shared canonical AI records</span>
-                <h3>Processed results awaiting ground-truth validation</h3>
+                <h2>Processed results awaiting ground-truth validation</h2>
               </div>
               <Link to="/environment/validation">All validation sessions</Link>
             </div>
@@ -185,7 +185,7 @@ export function ValidationDashboardPage() {
           </section>
 
           <section className="panel">
-            <div className="panel__header"><div><span className="section-kicker">Completed evidence</span><h3>Recent validated insights</h3></div></div>
+            <div className="panel__header"><div><span className="section-kicker">Completed evidence</span><h2>Recent validated insights</h2></div></div>
             <div className="relationship-list">
               {data.recent_validations.map((item) => (
                 <div key={text(item, "validation_session_id")}>

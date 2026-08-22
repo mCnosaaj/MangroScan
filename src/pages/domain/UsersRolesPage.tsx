@@ -198,7 +198,7 @@ export function UsersRolesPage() {
       </section>
       <section className="panel">
         <div className="panel__header">
-          <div><span className="eyebrow">role_permissions</span><h3>Permission matrix</h3></div>
+          <div><span className="eyebrow">role_permissions</span><h2>Permission matrix</h2></div>
         </div>
         <div className="permission-grid">
           <strong>Role</strong><strong>Hardware</strong><strong>Planning</strong><strong>Analysis</strong><strong>Validation</strong><strong>Administration</strong>

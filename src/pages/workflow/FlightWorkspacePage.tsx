@@ -59,12 +59,12 @@ export function FlightWorkspacePage() {
     <FlightRouteMap flightId={flightSessionId}/>
 
     <section className="panel">
-      <div className="panel__header"><h3>Operational pipeline</h3></div>
+      <div className="panel__header"><h2>Operational pipeline</h2></div>
       <div className="status-pipeline status-pipeline--flight">
         {PIPELINE.map((label, index) => <div className={index <= stage ? "complete" : ""} key={label}><i/><span>{label}</span></div>)}
       </div>
     </section>
-    {profile?.permissions.includes("checklists.submit")&&status==="planned"&&!preFlightPassed?<section className="panel"><div className="panel__header"><h3>Pre-flight checklist</h3></div><div className="checklist-list">{Object.keys(checks).map((key)=><label key={key}><input checked={checks[key as keyof typeof checks]} type="checkbox" onChange={(event)=>setChecks((current)=>({...current,[key]:event.target.checked}))}/><span>{key.replaceAll("_"," ")}</span></label>)}</div><Button loading={busy==="checklist"} onClick={()=>void act("checklist")}>Submit checklist</Button></section>:null}
+    {profile?.permissions.includes("checklists.submit")&&status==="planned"&&!preFlightPassed?<section className="panel"><div className="panel__header"><h2>Pre-flight checklist</h2></div><div className="checklist-list">{Object.keys(checks).map((key)=><label key={key}><input checked={checks[key as keyof typeof checks]} type="checkbox" onChange={(event)=>setChecks((current)=>({...current,[key]:event.target.checked}))}/><span>{key.replaceAll("_"," ")}</span></label>)}</div><Button loading={busy==="checklist"} onClick={()=>void act("checklist")}>Submit checklist</Button></section>:null}
 
     <section className="dataset-stats">
       <div className="panel"><small>Flight status</small><strong>{value(flight, "status")}</strong></div>

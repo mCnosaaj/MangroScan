@@ -132,11 +132,11 @@ export function MissionWorkspacePage() {
 
     <section className="mission-relationship-grid">
       <article className="panel">
-        <div className="panel__header"><h3>Accountable team</h3><Link to={`/research/missions/${missionId}/team`}>Manage</Link></div>
+        <div className="panel__header"><h2>Accountable team</h2><Link to={`/research/missions/${missionId}/team`}>Manage</Link></div>
         <div className="relationship-list">{data?.team.map((member) => <div key={value(member, "user_id")}><span><strong>{value(member, "name")}</strong><small>{value(member, "role").replaceAll("_", " ")}</small></span></div>)}</div>
       </article>
       <article className="panel">
-        <div className="panel__header"><h3>Mission resources</h3><Link to={`/research/missions/${missionId}/resources`}>Manage</Link></div>
+        <div className="panel__header"><h2>Mission resources</h2><Link to={`/research/missions/${missionId}/resources`}>Manage</Link></div>
         <dl className="resource-summary-list">
           <div><dt>Drones</dt><dd>{data?.resources.drones.map((item) => value(item, "name")).join(", ") || "None"}</dd></div>
           <div><dt>Sensors</dt><dd>{data?.resources.sensors.map((item) => value(item, "name")).join(", ") || "None"}</dd></div>
@@ -147,7 +147,7 @@ export function MissionWorkspacePage() {
     </section>
 
     <section className="panel">
-      <div className="panel__header"><h3>Mission progress</h3></div>
+      <div className="panel__header"><h2>Mission progress</h2></div>
       <div className="status-pipeline" aria-label="Mission progress">
         {["Planned", "Team assigned", "Flights captured", "Reviewed", "Processed", "Results ready"].map((stage, index) =>
           <div className={index <= (data?.processing_jobs.length ? 5 : data?.flights.length ? 2 : 1) ? "complete" : ""} key={stage}><i/><span>{stage}</span></div>)}
@@ -155,7 +155,7 @@ export function MissionWorkspacePage() {
     </section>
 
     <section className="panel table-panel" id="flight-evidence">
-      <div className="panel__header"><h3>Flight evidence</h3></div>
+      <div className="panel__header"><h2>Flight evidence</h2></div>
       <div className="table-scroll"><table><thead><tr><th>Flight / objective</th><th>Status</th><th>Planned start</th><th>Route</th><th>Lifecycle</th></tr></thead><tbody>
         {data?.flights.map((flight) => <tr key={value(flight, "flight_session_id")}>
           <td><Link to={`/missions/${missionId}/flights/${value(flight, "flight_session_id")}`}><strong>{value(flight, "sortie_code")}</strong></Link><small className="table-subtext">{value(flight, "objective")}</small></td>

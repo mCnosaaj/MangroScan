@@ -50,7 +50,7 @@ export function AccuracyMetricsPage() {
         </article>
       ))}</section>
       <section className="panel">
-        <div className="panel__header"><div><span className="eyebrow">Evaluation coverage</span><h3>Validation and annotation sample composition</h3></div></div>
+        <div className="panel__header"><div><span className="eyebrow">Evaluation coverage</span><h2>Validation and annotation sample composition</h2></div></div>
         <div className="horizontal-bars">{speciesReferences.map((species) => {
           const annotationCount = annotationObjects.filter((object) => object.label === species.scientificName).length;
           const observationCount = treeObservations.filter((tree) => tree.finalSpecies === species.scientificName).length;
