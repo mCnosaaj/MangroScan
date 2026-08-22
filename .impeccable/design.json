@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-08-17T15:37:45Z",
+  "title": "Design System: MangroScan",
+  "extensions": {
+    "colorMeta": {
+      "primary": { "role": "primary", "displayName": "Estuary Emerald", "canonical": "#176B4D", "tonalRamp": ["#072017", "#0d3c2b", "#12543c", "#176B4D", "#2a8a66", "#4fa884", "#84c7ab", "#c4e7d7"] },
+      "green": { "role": "primary", "displayName": "Forest Green", "canonical": "#2F7D5B", "tonalRamp": ["#0c2319", "#174331", "#236046", "#2F7D5B", "#439b73", "#69b794", "#9ad0b8", "#d1ecdf"] },
+      "cyan": { "role": "secondary", "displayName": "Coastal Cyan", "canonical": "#0d9488", "tonalRamp": ["#042f2b", "#064e47", "#0a7066", "#0d9488", "#14b8a6", "#5eead4", "#99f6e4", "#ccfbf1"] },
+      "gold": { "role": "secondary", "displayName": "Amber Sun", "canonical": "#d97706", "tonalRamp": ["#451a03", "#78350f", "#b45309", "#d97706", "#f59e0b", "#fbbf24", "#fde68a", "#fef3c7"] },
+      "red": { "role": "secondary", "displayName": "Mangrove Crimson", "canonical": "#dc2626", "tonalRamp": ["#450a0a", "#7f1d1d", "#b91c1c", "#dc2626", "#ef4444", "#f87171", "#fca5a5", "#fee2e2"] },
+      "blue": { "role": "secondary", "displayName": "Ocean Sapphire", "canonical": "#2563eb", "tonalRamp": ["#172554", "#1e3a8a", "#1d4ed8", "#2563eb", "#3b82f6", "#60a5fa", "#93c5fd", "#dbeafe"] },
+      "purple": { "role": "secondary", "displayName": "Flora Amethyst", "canonical": "#7c3aed", "tonalRamp": ["#2e1065", "#4c1d95", "#6d28d9", "#7c3aed", "#8b5cf6", "#a78bfa", "#c4b5fd", "#ede9fe"] },
+      "neutral-bg": { "role": "neutral", "displayName": "Estuary Mist", "canonical": "#F4F7F5", "tonalRamp": ["#0b1411", "#121e1a", "#233830", "#475569", "#94a3b8", "#cbd5e1", "#e2e8f0", "#F4F7F5"] },
+      "neutral-surface": { "role": "neutral", "displayName": "Salt Spray White", "canonical": "#ffffff", "tonalRamp": ["#0f172a", "#1e293b", "#334155", "#475569", "#64748b", "#cbd5e1", "#f1f5f9", "#ffffff"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display Title", "purpose": "Page header titles (26px, 750 weight)." },
+      "headline": { "displayName": "Panel Headline", "purpose": "Primary workspace section panels (18px, 700 weight)." },
+      "title": { "displayName": "Card Title", "purpose": "Cards, sub-sections, and modal headings (15px, 650 weight)." },
+      "body": { "displayName": "Body Text", "purpose": "Readout notes, descriptions, and audit logs (13px, 400 weight)." },
+      "label": { "displayName": "Kicker / Label", "purpose": "Section kickers, table th headers, and metadata tags (10px uppercase)." }
+    },
+    "shadows": [
+      { "name": "card-hover", "value": "0 10px 15px -3px rgba(23, 107, 77, 0.07)", "purpose": "Elevation on interactive cards and metric tiles." },
+      { "name": "floating-control", "value": "0 12px 34px rgba(6, 61, 43, 0.3)", "purpose": "Floating action buttons and spatial toolbar drawers." },
+      { "name": "modal-overlay", "value": "0 24px 56px -18px rgba(15, 43, 33, 0.24)", "purpose": "Modal dialogs and backdrop popovers." }
+    ],
+    "motion": [
+      { "name": "fast", "value": "140ms ease", "purpose": "Hover elevations, active states, and button presses." },
+      { "name": "normal", "value": "200ms ease", "purpose": "Modal fades and drawer transitions." }
+    ],
+    "breakpoints": [
+      { "name": "mobile", "value": "640px" },
+      { "name": "tablet", "value": "1000px" },
+      { "name": "desktop", "value": "1200px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "High-emphasis action trigger for mission launches and confirmations.",
+      "html": "<button class=\"ds-btn-primary\">LAUNCH SORTIE</button>",
+      "css": ".ds-btn-primary { background: #176B4D; color: #ffffff; padding: 10px 18px; font-size: 11px; font-weight: 720; letter-spacing: 0.005em; border: none; border-radius: 8px; min-height: 44px; cursor: pointer; transition: transform 0.15s ease, background 0.15s ease; } .ds-btn-primary:hover { background: #12543c; transform: translateY(-1px); }"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "status-badge",
+      "description": "Semantic status indicator with high-contrast text and border.",
+      "html": "<span class=\"ds-status-badge ds-status-badge--validated\">VALIDATED</span>",
+      "css": ".ds-status-badge { align-items: center; border: 1px solid transparent; border-radius: 999px; display: inline-flex; font-size: 9px; font-weight: 750; letter-spacing: 0.02em; min-height: 24px; padding: 4px 9px; } .ds-status-badge--validated { background: #EAF5EF; border-color: rgba(47,125,91,0.25); color: #2F7D5B; }"
+    },
+    {
+      "name": "Metric Card",
+      "kind": "card",
+      "refersTo": "metric-card",
+      "description": "Fluid metric summary card with tabular numeral display.",
+      "html": "<article class=\"ds-metric-card\"><span class=\"ds-metric-kicker\">Canopy Cover</span><strong class=\"ds-metric-value\">84.6%</strong><small class=\"ds-metric-subtext\">+2.4% vs baseline</small></article>",
+      "css": ".ds-metric-card { background: #ffffff; border: 1px solid #D8E7DE; border-radius: 11px; display: grid; gap: 6px; padding: 18px; } .ds-metric-kicker { color: #475569; font-size: 10px; font-weight: 750; text-transform: uppercase; letter-spacing: 0.05em; } .ds-metric-value { font-size: 28px; font-weight: 800; font-variant-numeric: tabular-nums lining-nums; color: #0f172a; } .ds-metric-subtext { color: #475569; font-size: 11px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Coastal Biosphere Observatory",
+    "overview": "MangroScan is a precision ecological intelligence platform designed for field researchers, drone operators, and conservation authorities monitoring mangrove biomes. The visual system marries dense GIS data visualization and machine learning provenance with the calm, grounded palette of coastal mangrove estuaries.",
+    "keyCharacteristics": [
+      "Deep mangrove forest greens paired with natural estuary stone neutrals.",
+      "Strict WCAG AA accessible contrast across daylight field use and dark-mode nighttime flight operations.",
+      "Jitter-free tabular numeric alignment for coordinates, timestamps, and confidence percentages.",
+      "Clean, unadorned cards free of artificial gradients or decorative grids."
+    ],
+    "rules": [
+      { "name": "The Data Provenance Rule", "body": "Color is never decorative. Every colored accent corresponds directly to a domain status.", "section": "colors" },
+      { "name": "The Tabular Telemetry Rule", "body": "All coordinates, confidence ratings, timestamps, and metric counts must use tabular numbers.", "section": "typography" },
+      { "name": "The Botanical Nomenclature Rule", "body": "Species binomial taxonomy names must be rendered in italicized font weight.", "section": "typography" }
+    ],
+    "dos": [
+      "Do use semantic <h2> headings for all primary panel and section containers.",
+      "Do format all PostGIS coordinates with longitude-first SRID 4326 order and monospace tabular fonts.",
+      "Do maintain full light and dark mode token compatibility in all new view components.",
+      "Do ensure interactive controls maintain a minimum 44×44px touch footprint."
+    ],
+    "donts": [
+      "Don't add artificial background grids, scanlines, or decorative glow borders.",
+      "Don't use transition width or grid reflow animations that trigger layout thrashing.",
+      "Don't skip heading levels between the page <h1> and content containers.",
+      "Don't hardcode hex values directly in component JSX; reference CSS custom properties from variables.css."
+    ]
+  }
+}
