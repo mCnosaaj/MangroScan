@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Button } from "../../components/common/Button";
+import { Modal } from "../../components/common/Modal";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { MissionCoverageMap } from "../../components/maps/DomainMaps";
@@ -34,6 +35,8 @@ export function MissionWorkspacePage() {
   const [state, setState] = useState<{ data?: MissionWorkspace; loadError?: string }>({});
   const [actionError, setActionError] = useState<{ title: string; message: string }>();
   const [busy, setBusy] = useState("");
+  const [rejectModalOpen, setRejectModalOpen] = useState(false);
+  const [rejectionNotes, setRejectionNotes] = useState("");
 
   const load = useCallback(() => workflowService.mission(missionId)
       .then((data) => setState({ data }))
@@ -53,19 +56,33 @@ export function MissionWorkspacePage() {
   const allFlightsCompleted = Boolean(data?.flights.length)
     && data!.flights.every((flight) => value(flight, "status") === "completed");
 
-  const runMissionAction = async (action: "approve" | "reject" | "start" | "complete") => {
+  const runMissionAction = async (action: "approve" | "reject" | "start" | "complete", notes?: string) => {
     setBusy(action);
     setActionError(undefined);
     try {
-      if (action === "approve") await operationsApi.approveMission(missionId, "approved");
-      if (action === "reject") await operationsApi.approveMission(missionId, "rejected", window.prompt("Rejection notes") || undefined);
-      if (action === "start") await operationsApi.startMission(missionId, new Date().toISOString());
-      if (action === "complete") await operationsApi.completeMission(missionId, new Date().toISOString());
-      showToast(`Mission ${action} action completed.`);
+      if (action === "approve") {
+        await operationsApi.approveMission(missionId, "approved");
+        showToast("Mission submitted for approval.");
+      }
+      if (action === "reject") {
+        await operationsApi.approveMission(missionId, "rejected", notes || undefined);
+        showToast("Mission reject action completed.");
+      }
+      if (action === "start") {
+        await operationsApi.startMission(missionId, new Date().toISOString());
+        showToast("Mission start action completed.");
+      }
+      if (action === "complete") {
+        await operationsApi.completeMission(missionId, new Date().toISOString());
+        showToast("Mission complete action completed.");
+      }
       await load();
     } catch (error) {
       setActionError({ title: "Mission action failed", message: workflowErrorMessage(error, "Mission action failed") });
-    } finally { setBusy(""); }
+    } finally {
+      setBusy("");
+      setRejectModalOpen(false);
+    }
   };
 
   return <div className="page mission-workspace-page">
@@ -74,7 +91,7 @@ export function MissionWorkspacePage() {
       title={value(mission, "title")}
       description={value(mission, "objective")}
       actions={<>
-        {profile?.permissions.includes("missions.approve") && missionStatus === "planned" && !missionApproved ? <><Button loading={busy === "approve"} onClick={() => void runMissionAction("approve")}>Approve</Button><Button loading={busy === "reject"} variant="danger" onClick={() => void runMissionAction("reject")}>Reject</Button></> : null}
+        {profile?.permissions.includes("missions.approve") && missionStatus === "planned" && !missionApproved ? <><Button loading={busy === "approve"} onClick={() => void runMissionAction("approve")}>Approve</Button><Button loading={busy === "reject"} variant="danger" onClick={() => setRejectModalOpen(true)}>Reject</Button></> : null}
         {profile?.permissions.includes("missions.update") && missionStatus === "planned" && missionApproved ? <Button loading={busy === "start"} onClick={() => void runMissionAction("start")}>Start mission</Button> : null}
         {profile?.permissions.includes("missions.complete") && missionStatus === "in_progress" && allFlightsCompleted ? <Button loading={busy === "complete"} onClick={() => void runMissionAction("complete")}>Complete mission</Button> : null}
         <Link className="button button--primary" to={`/research/missions/${missionId}/results`}>Explore AI results</Link>
@@ -142,12 +159,29 @@ export function MissionWorkspacePage() {
       <div className="table-scroll"><table><thead><tr><th>Flight / objective</th><th>Status</th><th>Planned start</th><th>Route</th><th>Lifecycle</th></tr></thead><tbody>
         {data?.flights.map((flight) => <tr key={value(flight, "flight_session_id")}>
           <td><Link to={`/missions/${missionId}/flights/${value(flight, "flight_session_id")}`}><strong>{value(flight, "sortie_code")}</strong></Link><small className="table-subtext">{value(flight, "objective")}</small></td>
-          <td><StatusBadge status={value(flight, "status")}/></td><td>{formatDateTime(value(flight, "planned_start"))}</td><td>{flight.planned_route ? "Spatial route saved" : "No planned route"}</td>
+          <td><StatusBadge status={value(flight, "review_status")}/></td><td>{formatDateTime(value(flight, "planned_start"))}</td><td>{flight.planned_route ? "Spatial route saved" : "No planned route"}</td>
           <td><Link to={`/missions/${missionId}/flights/${value(flight, "flight_session_id")}`}>Open flight workspace</Link></td>
         </tr>)}
         {!data?.flights.length ? <tr><td colSpan={5}><div className="table-empty"><strong>No flights planned</strong><span>Add a planned sortie to begin operational flight evidence.</span></div></td></tr> : null}
       </tbody></table></div>
     </section>
 
+    <Modal onClose={() => setRejectModalOpen(false)} open={rejectModalOpen} title="Reject Mission">
+        <form onSubmit={(e) => { e.preventDefault(); void runMissionAction("reject", rejectionNotes); }}>
+          <div className="form-group">
+            <label htmlFor="rejection-notes">Rejection notes</label>
+            <textarea
+              id="rejection-notes"
+              onChange={(e) => setRejectionNotes(e.target.value)}
+              rows={4}
+              value={rejectionNotes}
+            />
+          </div>
+          <div className="modal-actions">
+            <Button onClick={() => setRejectModalOpen(false)} type="button" variant="outline">Cancel</Button>
+            <Button loading={busy === "reject"} type="submit" variant="danger">Confirm Rejection</Button>
+          </div>
+        </form>
+      </Modal>
   </div>;
 }

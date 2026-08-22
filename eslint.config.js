@@ -18,6 +18,8 @@ export default [
       "ux-artifacts/**",
       "node_modules/**",
       "supabase/functions/**",
+      ".agents/**",
+      ".impeccable/**",
     ],
   },
   js.configs.recommended,
