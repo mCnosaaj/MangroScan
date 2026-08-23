@@ -1,4 +1,4 @@
-import { Bell, KeyRound, LogOut, Menu } from "lucide-react";
+import { Bell, ChevronDown, KeyRound, LogOut, Menu } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../../context/AppContext";
@@ -31,8 +31,11 @@ export function Header({ navigationCollapsed, onNavigationToggle }: HeaderProps)
   } = useApp();
   const { profile, signOut } = useAuth();
   const [notificationOpen, setNotificationOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const notificationRef = useRef<HTMLDivElement | null>(null);
   const notificationTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const accountRef = useRef<HTMLDivElement | null>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement | null>(null);
   const unreadCount = notificationsUnreadCount;
 
   useEffect(() => {
@@ -56,6 +59,27 @@ export function Header({ navigationCollapsed, onNavigationToggle }: HeaderProps)
     };
   }, [notificationOpen]);
 
+  useEffect(() => {
+    if (!accountOpen) return undefined;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setAccountOpen(false);
+        accountTriggerRef.current?.focus();
+      }
+    };
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (event.target instanceof Node && !accountRef.current?.contains(event.target)) {
+        setAccountOpen(false);
+      }
+    };
+    document.addEventListener("keydown", closeOnEscape);
+    document.addEventListener("pointerdown", closeOnOutsideClick);
+    return () => {
+      document.removeEventListener("keydown", closeOnEscape);
+      document.removeEventListener("pointerdown", closeOnOutsideClick);
+    };
+  }, [accountOpen]);
+
   const toggleNotifications = () => {
     setNotificationOpen((current) => !current);
   };
@@ -63,13 +87,6 @@ export function Header({ navigationCollapsed, onNavigationToggle }: HeaderProps)
   return (
     <header className="topbar">
       <div className="topbar__left">
-        <Button
-          aria-label="Change password"
-          icon={<KeyRound size={17} />}
-          onClick={() => navigate("/change-password")}
-          size="icon"
-          variant="ghost"
-        />
         <Button
           aria-label={navigationCollapsed ? "Expand navigation" : "Collapse navigation"}
           className="topbar__menu"
@@ -110,20 +127,38 @@ export function Header({ navigationCollapsed, onNavigationToggle }: HeaderProps)
             </div>
           ) : null}
         </div>
-        <div className="operator">
-          <div className="operator__avatar">{initials(profile?.name || "?")}</div>
-          <div>
-            <strong>{profile?.name || "Loading..."}</strong>
-            <small>{profile?.role ? (ROLE_LABEL[profile.role] ?? profile.role.replaceAll("_", " ")) : ""}</small>
-          </div>
+        <div className="account-control" ref={accountRef}>
+          <button
+            aria-controls="account-menu"
+            aria-expanded={accountOpen}
+            aria-haspopup="menu"
+            className="operator account-trigger"
+            onClick={() => setAccountOpen((current) => !current)}
+            ref={accountTriggerRef}
+            type="button"
+          >
+            <span className="operator__avatar" aria-hidden="true">{initials(profile?.name || "?")}</span>
+            <span className="operator__identity">
+              <strong>{profile?.name || "Loading..."}</strong>
+              <small>{profile?.role ? (ROLE_LABEL[profile.role] ?? profile.role.replaceAll("_", " ")) : ""}</small>
+            </span>
+            <ChevronDown aria-hidden="true" className="account-trigger__chevron" size={15} />
+          </button>
+          {accountOpen ? <div className="account-menu" id="account-menu" role="menu">
+            <div className="account-menu__identity">
+              <strong>{profile?.name || "MangroScan account"}</strong>
+              <span>{profile?.email || profile?.organization || "Authenticated account"}</span>
+            </div>
+            <button onClick={() => { setAccountOpen(false); navigate("/change-password"); }} role="menuitem" type="button">
+              <span className="account-menu__icon"><KeyRound size={16} /></span>
+              <span><strong>Account & security</strong><small>Profile details and password</small></span>
+            </button>
+            <button className="account-menu__signout" onClick={() => void signOut()} role="menuitem" type="button">
+              <span className="account-menu__icon"><LogOut size={16} /></span>
+              <span><strong>Sign out</strong><small>End this MangroScan session</small></span>
+            </button>
+          </div> : null}
         </div>
-        <Button
-          aria-label="Sign out"
-          icon={<LogOut size={17} />}
-          onClick={signOut}
-          size="icon"
-          variant="ghost"
-        />
       </div>
     </header>
   );
