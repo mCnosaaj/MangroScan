@@ -1522,3 +1522,33 @@ td > .app-empty-state { margin: -1px; }
   .flight-readings-rail { grid-template-columns: 1fr; }
   .flight-checklist-actions .button { width: 100%; }
 }
+
+/* Analysis families and result explorer */
+.analysis-kind--tree-detection { --analysis-accent: #167755; --analysis-soft: #e8f3ed; }
+.analysis-kind--species-classification { --analysis-accent: #6854a6; --analysis-soft: #f0edf8; }
+.analysis-kind--canopy-height { --analysis-accent: #277c9b; --analysis-soft: #e8f2f5; }
+.analysis-kind--age-approximation { --analysis-accent: #a66a2c; --analysis-soft: #f8f0e7; }
+.researcher-analysis-page[class*="analysis-kind--"] .page-header h1,
+.researcher-analysis-page[class*="analysis-kind--"] .page-header .eyebrow { color: var(--analysis-accent); }
+.researcher-analysis-page[class*="analysis-kind--"] .analysis-selection-copy { background: var(--analysis-soft); }
+.researcher-analysis-page[class*="analysis-kind--"] .analysis-selection-copy svg,
+.researcher-analysis-page[class*="analysis-kind--"] .analysis-map-panel .section-kicker { color: var(--analysis-accent); }
+
+.result-mode-tabs { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); }
+.result-mode-tabs button { align-items: center; display: flex; gap: 9px; justify-content: flex-start; text-align: left; }
+.result-mode-tabs button > svg { color: var(--mode-color); flex: 0 0 auto; }
+.result-mode-tabs button > span { display: grid; gap: 2px; }
+.result-mode-tabs button strong { font-size: 10px; }
+.result-mode-tabs button small { color: var(--text-muted); font-size: 8px; }
+.result-mode-tabs button.active { box-shadow: inset 0 -2px var(--mode-color); }
+.result-map-surface { min-width: 0; overflow: hidden; padding: 14px; }
+.result-map-surface__heading { align-items: center; display: flex; justify-content: space-between; padding: 3px 3px 13px; }
+.result-map-surface__heading h2 { color: var(--mode-color); font-size: 17px; margin: 3px 0 0; }
+.result-map-surface__heading > span { color: var(--text-muted); font-size: 9px; }
+.result-map-surface > .spatial-map-shell { border-color: color-mix(in srgb,var(--mode-color) 24%,var(--border)); }
+.result-map-grid .result-insight { border-top: 3px solid var(--mode-color); }
+@media (max-width: 760px) {
+  .result-mode-tabs { display: flex; }
+  .result-mode-tabs button { flex: 0 0 150px; }
+  .result-map-surface { padding: 10px; }
+}

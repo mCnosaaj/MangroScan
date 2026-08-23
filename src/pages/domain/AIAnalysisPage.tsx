@@ -203,7 +203,7 @@ export function AIAnalysisPage() {
     { id: "validation", label: "Validation points", features: payload.layers.validation_points?.features ?? [] },
   ] : [], [copy.layerId, copy.resultLabel, payload]);
 
-  return <div className="page researcher-analysis-page">
+  return <div className={`page researcher-analysis-page analysis-kind--${kind}`}>
     <PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description}/>
 
     {location.pathname.startsWith("/research/") && (kind === "tree-detection" || kind === "species-classification") && <section className="notice">
