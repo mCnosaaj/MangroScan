@@ -1,0 +1,6 @@
+{
+  "compositionId": "briefing-workflow",
+  "outputPath": ".impeccable/mocks/conservation-briefing-workflow.png",
+  "promptFile": ".impeccable/mocks/conservation-briefing-workflow.prompt.txt",
+  "approved": false
+}

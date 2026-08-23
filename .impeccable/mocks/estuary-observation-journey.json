@@ -1,0 +1,6 @@
+{
+  "compositionId": "observation-journey",
+  "output": ".impeccable/mocks/estuary-observation-journey.png",
+  "promptFile": ".impeccable/mocks/estuary-observation-journey.prompt.txt",
+  "approved": false
+}

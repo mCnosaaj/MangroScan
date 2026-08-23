@@ -1,0 +1,43 @@
+{
+  "title": "Approve the Conservation Briefing composition",
+  "question": "Choose the first-viewport structure to carry across MangroScan. Identity, palette, and material stay fixed.",
+  "options": [
+    {
+      "id": "briefing-balanced",
+      "label": "Balanced Briefing",
+      "kicker": "DIRECTION COMP",
+      "lineage": "approved Conservation Briefing Room direction",
+      "thesis": "One headline ecological finding leads into an equal map-and-chart evidence pair with decisions immediately below.",
+      "palette": ["#F1F4F1", "#FFFFFF", "#163E32", "#8BE260", "#2A332F"],
+      "materials": ["report-paper ground", "soft raised data plates", "inset chart wells", "crisp rules"],
+      "viewport": "Emphasized finding and two supporting metrics above a balanced mission map, change chart, recent missions, and next decisions.",
+      "risk": "The balanced evidence pair can make the map feel less dominant on spatial workflows.",
+      "comp": ".impeccable/mocks/decision/safer-briefing.png"
+    },
+    {
+      "id": "briefing-map-led",
+      "label": "Map-Led Briefing",
+      "kicker": "COMPOSITION OPTION",
+      "lineage": "approved Conservation Briefing Room direction",
+      "thesis": "The live survey map becomes the briefing canvas while findings and decisions form a precise evidence rail.",
+      "palette": ["#F1F4F1", "#FFFFFF", "#163E32", "#8BE260", "#2A332F"],
+      "materials": ["report-paper ground", "soft raised data plates", "clear map glass", "crisp rules"],
+      "viewport": "A compact reading strip sits above a map occupying nearly two thirds of the workspace, with finding, chart, and decision modules stacked at right.",
+      "risk": "Excellent for analysis and survey workflows, but small administrative forms need a calmer non-map adaptation.",
+      "comp": ".impeccable/mocks/conservation-briefing-map-led.png"
+    },
+    {
+      "id": "briefing-workflow",
+      "label": "Workflow Briefing",
+      "kicker": "COMPOSITION OPTION",
+      "lineage": "approved Conservation Briefing Room direction",
+      "thesis": "Mission progress is the briefing spine, connecting spatial evidence, analytical findings, and the next decision in one scan path.",
+      "palette": ["#F1F4F1", "#FFFFFF", "#163E32", "#8BE260", "#2A332F"],
+      "materials": ["report-paper ground", "soft raised data plates", "inset stage rail", "crisp rules"],
+      "viewport": "A compact mission-stage ribbon leads to a map-and-finding workspace, with an exceptions queue and recent mission strip completing the first viewport.",
+      "risk": "The stage ribbon adds operational clarity but may be unnecessary on static record and settings pages.",
+      "comp": ".impeccable/mocks/conservation-briefing-workflow.png"
+    }
+  ],
+  "steer": false
+}
