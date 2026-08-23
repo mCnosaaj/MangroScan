@@ -6,6 +6,7 @@ import { StartUploadModal } from "../../components/captured/StartUploadModal";
 import { AppCallout } from "../../components/common/AppCallout";
 import { AppToolbar } from "../../components/common/AppToolbar";
 import { Button } from "../../components/common/Button";
+import { EmptyState } from "../../components/common/EmptyState";
 import { Modal } from "../../components/common/Modal";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatCard } from "../../components/common/StatCard";
@@ -108,7 +109,7 @@ export function Progress({ value }: { value: number }) {
   const safeValue = Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0;
   return <span className="table-progress"><span className="progress"><span style={{ width: `${safeValue}%` }} /></span>{safeValue}%</span>;
 }
-export function Empty({ show }: { show: boolean }) { return show ? <div className="empty-state">No records match this view.</div> : null; }
+export function Empty({ show }: { show: boolean }) { return show ? <EmptyState compact/> : null; }
 
 export const MISSION_SORTS = { date: "Planned date", status: "Status", site: "Survey site" } as const;
 export type MissionSort = keyof typeof MISSION_SORTS;

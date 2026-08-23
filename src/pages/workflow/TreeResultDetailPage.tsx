@@ -2,6 +2,7 @@ import { ArrowLeft, Database, FileImage, MapPinned } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { PageHeader } from "../../components/common/PageHeader";
+import { LoadingState } from "../../components/common/LoadingState";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { SpatialWorkspaceMap, type SpatialLayer } from "../../components/maps/SpatialWorkspaceMap";
 import { workflowService } from "../../services/workflowService";
@@ -83,7 +84,7 @@ export function TreeResultDetailPage() {
       description="Mission-contextual detection, ranked species predictions, height estimates, approximate age, source evidence, model provenance, and validation history."
       actions={<Link className="button button--outline" to={`/research/analysis/tree-detection?mission=${text(mission, "id", "")}`}><ArrowLeft size={15}/> Back to analysis</Link>}
     />
-    {loading && <div className="analysis-loading" role="status">Loading tree provenance from the MangroScan API…</div>}
+    {loading && <LoadingState label="Loading tree provenance" rows={5}/>}
     {error && <section className="enterprise-error"><div><strong>Tree result could not be loaded</strong><p>{error}</p></div></section>}
     {data && !loading && <>
       <section className="tree-detail-context">

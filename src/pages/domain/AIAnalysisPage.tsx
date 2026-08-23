@@ -3,6 +3,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AnalysisCharts } from "../../components/analysis/AnalysisCharts";
 import { Button } from "../../components/common/Button";
+import { EmptyState } from "../../components/common/EmptyState";
+import { LoadingState } from "../../components/common/LoadingState";
 import { PageHeader } from "../../components/common/PageHeader";
 import { RowActionsMenu } from "../../components/common/RowActionsMenu";
 import { StatusBadge } from "../../components/common/StatusBadge";
@@ -230,11 +232,11 @@ export function AIAnalysisPage() {
 
     {!missionId && <section className="analysis-mission-selection">
       <div className="analysis-selection-copy"><MapPinned size={24}/><div><span className="section-kicker">Mission required</span><h2>Select a processed mission</h2><p>Results stay hidden until a mission is selected, preventing unrelated sites, flights, and model runs from being mixed together.</p></div></div>
-      {scopeLoading ? <div className="analysis-loading" role="status">Loading visible missions…</div> : <div className="analysis-mission-grid">{missions.map((mission) => <MissionCard kind={kind} key={mission.mission_id} mission={mission} onSelect={() => selectMission(mission)}/>)}{!missions.length && !scopeError && <div className="contextual-empty"><strong>No visible processed missions</strong><p>Create or join a mission, approve its flights, and complete the required processing pipeline.</p></div>}</div>}
+      {scopeLoading ? <LoadingState label="Loading visible missions" rows={3}/> : <div className="analysis-mission-grid">{missions.map((mission) => <MissionCard kind={kind} key={mission.mission_id} mission={mission} onSelect={() => selectMission(mission)}/>)}{!missions.length && !scopeError && <EmptyState description="Create or join a mission, approve its flights, and complete the required processing pipeline." title="No visible processed missions"/>}</div>}
     </section>}
 
     {missionId && <>
-      {loading && <div className="analysis-loading" role="status">Loading mission analysis from the MangroScan API…</div>}
+      {loading && <LoadingState label="Loading mission analysis" rows={5}/>}
       {error && <section className="enterprise-error"><div><strong>Mission analysis could not be loaded</strong><p>{error}</p></div></section>}
       {payload && !loading && <>
         {payload.missing_reasons.length > 0 && <section className="analysis-readiness-list" aria-label="Missing workflow steps">{payload.missing_reasons.map((reason) => <article key={reason}><Database size={17}/><span>{MISSING_COPY[reason] ?? reason.replaceAll("_", " ")}</span></article>)}</section>}
