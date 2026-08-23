@@ -60,6 +60,7 @@ export function AppRoutes() {
     <Route element={<ProtectedRoute/>}>
       <Route path="/set-password" element={<Navigate replace to="/change-password"/>}/>
       <Route element={<MainLayout/>}>
+        <Route path="/account" element={<ChangePasswordPage/>}/>
         <Route path="/change-password" element={<ChangePasswordPage/>}/>
         <Route index element={<HomeRedirect/>}/>
         <Route element={<PermissionRoute required={["ai_models.read"]}/>}>
