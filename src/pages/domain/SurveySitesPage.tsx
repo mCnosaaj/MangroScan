@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { APP_ROLE } from "../../lib/authz";
 import { TablePagination } from "../../components/common/TablePagination";
 import { RowActionsMenu } from "../../components/common/RowActionsMenu";
+import { ViewToggle, useCollectionView } from "../../components/common/ViewToggle";
 import { useTablePagination } from "../../hooks/useTablePagination";
 import {
   Button,
@@ -29,6 +30,7 @@ export function SurveySitesPage() {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<SurveySite | null>(null);
   const [creating, setCreating] = useState(false);
+  const [view, setView] = useCollectionView("survey-sites");
   const rows = surveySites.filter((site) =>
     `${site.name} ${site.code} ${site.city} ${site.province}`.toLowerCase().includes(query.toLowerCase()),
   );
@@ -52,8 +54,10 @@ export function SurveySitesPage() {
         setQuery(value);
         pagination.resetPage();
       }}
-    />
-    <section className="panel table-panel">
+    >
+      <ViewToggle onChange={setView} value={view}/>
+    </Toolbar>
+    {view === "list" ? <section className="panel table-panel">
       <div className="table-scroll">
         <table>
           <thead><tr><th>Survey site</th><th>Location</th><th>Area</th><th>Boundary / plots</th><th>Environment</th><th>Status</th><th>Actions</th></tr></thead>
@@ -79,7 +83,18 @@ export function SurveySitesPage() {
         total={rows.length}
       />
       <Empty show={!rows.length}/>
-    </section>
+    </section> : pagination.visibleRows.length ? <section className="collection-grid" aria-label="Survey sites grid">
+      {pagination.visibleRows.map((site) => <article className="collection-card collection-card--site" key={site.id}>
+        <div className="collection-card__header"><div><span className="collection-card__code">{site.code}</span><h2>{site.name}</h2></div><StatusBadge status={site.status}/></div>
+        <p className="collection-card__summary">{site.barangay}, {site.city}, {site.province}</p>
+        <dl className="collection-card__facts"><div><dt>Area</dt><dd>{site.areaHectares} ha</dd></div><div><dt>Boundary</dt><dd>{site.boundaryDefined ? "Defined" : "Pending"}</dd></div><div><dt>Monitoring plots</dt><dd>{site.monitoringPlots}</dd></div><div><dt>Environment</dt><dd>{site.environmentType}</dd></div></dl>
+        <div className="collection-card__footer">{researcher
+          ? <Link className="button button--outline button--sm" to={`/research/sites/${site.id}`}>View site</Link>
+          : <Button onClick={() => setSelected(site)} size="sm" variant="outline">View site</Button>}
+        </div>
+      </article>)}
+      <div className="collection-grid__pagination"><TablePagination onPageChange={pagination.setPage} onPageSizeChange={pagination.setPageSize} page={pagination.page} pageSize={pagination.pageSize} total={rows.length}/></div>
+    </section> : <section className="contextual-empty"><strong>No survey sites match this view</strong><p>Clear the search or register a survey site.</p></section>}
     <Modal onClose={() => setSelected(null)} open={Boolean(selected)} title={selected?.name || "Site details"}>
       {selected && <div className="detail-grid">
         <div><span>Site code</span><strong>{selected.code}</strong></div>
