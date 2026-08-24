@@ -645,26 +645,27 @@
 /* Map interaction safety ----------------------------------------------------- */
 .map-panel__canvas { inset: 0; position: absolute; }
 .map-interaction-overlay {
-  align-items: center;
-  backdrop-filter: blur(4px);
-  background: rgba(11, 36, 28, .32);
+  align-items: flex-end;
+  backdrop-filter: none;
+  background: transparent;
   border: 0;
   color: white;
   cursor: pointer;
   display: flex;
   inset: 0;
-  justify-content: center;
-  padding: 20px;
+  justify-content: flex-end;
+  padding: 10px;
   position: absolute;
   transition: background var(--duration-normal) ease, opacity var(--duration-normal) ease;
   width: 100%;
   z-index: 900;
 }
 .map-interaction-overlay--hidden { opacity: 0; pointer-events: none; visibility: hidden; transition: opacity var(--duration-normal) ease, visibility 0s linear var(--duration-normal); }
-.map-interaction-overlay:hover { background: rgba(11, 36, 28, .42); }
-.map-interaction-overlay:focus-visible { outline: 3px solid white; outline-offset: -5px; }
-.map-interaction-overlay__message { align-items: center; background: rgba(7, 35, 27, .88); border: 1px solid rgba(255,255,255,.38); border-radius: 12px; box-shadow: 0 16px 42px rgba(0,0,0,.25); display: flex; flex-direction: column; gap: 6px; max-width: 310px; padding: 15px 20px; text-align: center; }
-.map-interaction-overlay__message strong { color: white; font-size: 13px; }.map-interaction-overlay__message small { color: rgba(255,255,255,.78); font-size: 10px; }
+.map-interaction-overlay:hover { background: transparent; }
+.map-interaction-overlay:focus-visible { outline: 3px solid var(--lime); outline-offset: -5px; }
+.map-interaction-overlay__message { align-items: center; background: rgba(7, 35, 27, .92); border: 1px solid rgba(255,255,255,.38); border-radius: 9px; box-shadow: 0 10px 28px rgba(0,0,0,.2); display: flex; flex-direction: row; gap: 8px; max-width: 320px; padding: 9px 11px; text-align: left; }
+.map-interaction-overlay__message > svg { color: var(--lime); flex: 0 0 auto; height: 17px; width: 17px; }
+.map-interaction-overlay__message strong { color: white; font-size: 11px; }.map-interaction-overlay__message small { color: rgba(255,255,255,.78); font-size: 11px; }
 .map-interaction-lock { align-items: center; background: rgba(7,35,27,.86); border: 1px solid rgba(255,255,255,.35); border-radius: 8px; bottom: 28px; color: white; cursor: pointer; display: flex; font-size: 11px; font-weight: 650; gap: 6px; min-height: 34px; padding: 7px 10px; position: absolute; right: 10px; z-index: 900; }
 .map-interaction-lock:hover { background: rgba(7,35,27,.98); }
 
@@ -1444,10 +1445,12 @@ td > .app-empty-state { margin: -1px; }
 .journey-stage-rail li.complete { color: var(--primary); }
 .journey-stage-rail li.complete::before { background: color-mix(in srgb,var(--primary) 45%,var(--border)); }
 .journey-stage-rail li.complete .journey-stage-rail__marker { background: var(--primary); border-color: var(--primary); color: white; }
-.journey-stage-rail li.current .journey-stage-rail__marker { box-shadow: 0 0 0 4px var(--primary-soft); }
+.journey-stage-rail li.current { color: var(--primary); }
+.journey-stage-rail li.current .journey-stage-rail__marker { background: var(--lime); border-color: var(--primary); box-shadow: 0 0 0 4px color-mix(in srgb,var(--lime) 28%,transparent); color: var(--primary); }
 
 .mission-observation-deck { align-items: stretch; display: grid; gap: 14px; grid-template-columns: minmax(0,1fr) 292px; }
 .mission-observation-map {
+  animation: evidence-surface-arrive 420ms cubic-bezier(.2,.75,.25,1);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius-xl);
@@ -1455,6 +1458,11 @@ td > .app-empty-state { margin: -1px; }
   min-width: 0;
   overflow: hidden;
   padding: 14px;
+}
+.mission-reading-card--coverage .dataset-progress span { background: var(--lime); }
+@keyframes evidence-surface-arrive {
+  from { opacity: .72; transform: translateY(5px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 .mission-observation-map__heading { align-items: center; display: flex; justify-content: space-between; padding: 3px 3px 13px; }
 .mission-observation-map__heading h2 { color: var(--primary); font-size: 17px; margin: 3px 0 0; }
@@ -1488,14 +1496,30 @@ td > .app-empty-state { margin: -1px; }
   .mission-readings-rail { grid-template-columns: repeat(3,minmax(0,1fr)); grid-template-rows: none; }
 }
 @media (max-width: 820px) {
-  .journey-stage-rail { overflow-x: auto; }
-  .journey-stage-rail ol { min-width: 760px; }
+  .journey-stage-rail { overflow: visible; }
+  .journey-stage-rail ol { gap: 10px 14px; grid-template-columns: repeat(2,minmax(0,1fr)); min-width: 0; }
+  .journey-stage-rail li::before { display: none; }
   .mission-readings-rail { grid-template-columns: 1fr; }
 }
 @media (max-width: 560px) {
   .mission-observation-map { border-radius: var(--radius-lg); padding: 10px; }
   .mission-observation-map__heading { align-items: flex-start; flex-direction: column; gap: 5px; }
   .mission-observation-map .spatial-map-shell { height: 380px !important; }
+  .mission-observation-map .map-layer-controls { flex-wrap: wrap; overflow: visible; }
+  .mission-observation-map .map-layer-controls label { flex: 1 1 150px; justify-content: space-between; white-space: normal; }
+  .map-interaction-overlay__message small { display: none; }
+  .mission-flight-band .table-scroll { overflow: visible; }
+  .mission-flight-band table,
+  .mission-flight-band tbody,
+  .mission-flight-band tr,
+  .mission-flight-band td { display: block; min-width: 0; width: 100%; }
+  .mission-flight-band thead { border: 0; clip: rect(0 0 0 0); height: 1px; margin: -1px; overflow: hidden; padding: 0; position: absolute; white-space: nowrap; width: 1px; }
+  .mission-flight-band tbody { display: grid; gap: 10px; padding: 0 10px 10px; }
+  .mission-flight-band tr { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 11px; }
+  .mission-flight-band td { align-items: baseline; border: 0; display: grid; gap: 10px; grid-template-columns: minmax(88px,.42fr) minmax(0,1fr); padding: 7px 0; }
+  .mission-flight-band td::before { color: var(--text-muted); content: attr(data-label); font-size: 11px; font-weight: 650; }
+  .mission-flight-band td:first-child { display: block; padding-bottom: 10px; }
+  .mission-flight-band td:first-child::before { display: block; margin-bottom: 5px; }
 }
 
 /* Flight evidence workspace */
@@ -1569,4 +1593,22 @@ td > .app-empty-state { margin: -1px; }
   .ai-registry-page .enterprise-metric-grid,
   .admin-dashboard .enterprise-metric-grid { grid-template-columns: 1fr; }
   .access-management-page .table-meta { align-items: flex-start; flex-direction: column; gap: 4px; }
+}
+
+/* Quiet metadata labels preserve hierarchy without dashboard-style green all-caps. */
+.eyebrow,
+.section-kicker,
+.researcher-analysis-page[class*="analysis-kind--"] .page-header .eyebrow,
+.researcher-analysis-page[class*="analysis-kind--"] .analysis-map-panel .section-kicker {
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mission-observation-map { animation: none; }
+  .journey-stage-rail li.current .journey-stage-rail__marker { transition: none; }
 }
