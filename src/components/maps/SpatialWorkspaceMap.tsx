@@ -40,7 +40,7 @@ function colorForFeature(layer: SpatialLayer, feature: Feature): string {
   const properties = feature.properties ?? {};
   if (layer.id === "tree") {
     const confidence = Number(properties.confidence ?? properties.detection_confidence ?? 1);
-    return confidence < .65 ? "#c83e45" : confidence < .85 ? "#d19122" : "#167755";
+    return confidence < .65 ? "#c83e45" : confidence < .85 ? "#d19122" : "#72d64a";
   }
   if (layer.id === "species") {
     const species = String(properties.species ?? properties.result_label ?? "Unknown");
