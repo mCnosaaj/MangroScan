@@ -48,7 +48,7 @@ export function Sidebar({ collapsed, open, onClose }: SidebarProps) {
 
   return <>
     {open && <button aria-label="Close navigation" className="sidebar-scrim" onClick={onClose} />}
-    <aside className={`sidebar ${open ? "sidebar--open" : ""} ${collapsed ? "sidebar--collapsed" : ""}`}>
+    <aside className={`sidebar ${open ? "sidebar--open" : ""} ${collapsed ? "sidebar--collapsed" : ""}`} id="primary-navigation">
       <div className="sidebar__brand">
         <BrandLogo variant="adaptive"/>
         <Button aria-label="Close navigation" className="sidebar__close" icon={<X size={19}/>} onClick={onClose} size="icon" variant="ghost" />
