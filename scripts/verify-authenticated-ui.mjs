@@ -23,6 +23,16 @@ async function noOverflow(page, name) {
   if (overflow > 1) failures.push(`${name}: horizontal overflow ${overflow}px`);
 }
 
+async function waitForHeading(page, name) {
+  try {
+    await page.getByRole("heading", { name }).waitFor({ timeout: 20000 });
+  } catch (error) {
+    const headings = await page.getByRole("heading").allTextContents();
+    const alert = await page.getByRole("alert").allTextContents();
+    throw new Error(`Expected heading "${name}" at ${page.url()}; rendered headings: ${headings.join(" | ") || "none"}; alerts: ${alert.join(" | ") || "none"}`, { cause: error });
+  }
+}
+
 try {
   for (let attempt = 0; attempt < 40; attempt += 1) {
     try { if ((await fetch(baseUrl)).ok) break; } catch { /* preview starting */ }
@@ -40,20 +50,16 @@ try {
   await page.getByLabel("Email").fill("seed.admin@example.test");
   await page.locator('input[type="password"]').fill("MangroScan-Dev-2026!");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await page.getByRole("heading", { name: "System Administration" }).waitFor({ timeout: 20000 });
-
-  await page.getByRole("button", { name: "AI Management" }).click();
-  await page.getByRole("link", { name: "AI Services & Models", exact: true }).click();
-  await page.getByRole("heading", { name: "AI Services and Deployed Models" }).waitFor({ timeout: 20000 });
+  await waitForHeading(page, "AI services and model registry");
   await page.getByRole("button", { name: "Register service" }).waitFor({ timeout: 20000 });
-  await page.locator(".analysis-loading").waitFor({ state: "hidden", timeout: 20000 });
+  await page.locator(".loading-state").waitFor({ state: "hidden", timeout: 20000 });
   await settle();
   if (await page.getByText("AI operation could not be completed", { exact: true }).count()) {
     failures.push("AI overview: deployed service integration returned an error");
   }
-  aiServiceCards = await page.locator(".ai-service-card").count();
-  if (!aiServiceCards && await page.getByText("No FastAPI service registered", { exact: true }).count() !== 1) {
-    failures.push("AI overview: expected a registered service card or the explicit empty state");
+  aiServiceCards = await page.locator(".ai-registry-page .table-panel").first().locator("tbody > tr").count();
+  if (!aiServiceCards && await page.getByText("No AI service is registered", { exact: true }).count() !== 1) {
+    failures.push("AI overview: expected a registered service row or the explicit empty state");
   }
   if (await page.locator(".model-family-card").count() !== 0) {
     failures.push("AI overview: legacy static model-family cards are still rendered");
@@ -83,7 +89,7 @@ try {
     };
   });
   const expandedWidth = expandedRect.width;
-  if (expandedWidth < 260) failures.push(`sidebar: expanded width was ${expandedWidth}px`);
+  if (expandedWidth < 220 || expandedWidth > 232) failures.push(`sidebar: expanded width was ${expandedWidth}px`);
   if (expandedRect.left < -1) failures.push(`sidebar: expanded left edge was ${expandedRect.left}px`);
   await noOverflow(page, "AI overview expanded");
   await page.screenshot({ path: `${output}/ai-management-expanded.png`, fullPage: true });
@@ -139,6 +145,7 @@ try {
   await noOverflow(page, "site map desktop");
   await page.screenshot({ path: `${output}/survey-site-map.png`, fullPage: true });
 
+  await page.locator(".account-trigger").click();
   await page.getByRole("button", { name: "Sign out" }).click();
   await page.getByRole("heading", { name: "Sign in", exact: true }).waitFor({ timeout: 20000 });
   await page.getByLabel("Email").fill("seed.researcher@example.test");
@@ -149,7 +156,7 @@ try {
     history.pushState(null, "", "/research/missions/50000000-0000-4000-8000-000000000001/results");
     window.dispatchEvent(new PopStateEvent("popstate"));
   });
-  await page.getByRole("heading", { name: "AI Results Explorer" }).waitFor({ timeout: 20000 });
+  await page.getByRole("heading", { name: "AI results explorer" }).waitFor({ timeout: 20000 });
   await page.locator(".leaflet-container").waitFor({ timeout: 20000 });
   await page.getByRole("heading", { name: "100 trees" }).waitFor({ timeout: 20000 });
   if (await page.locator(".result-mode-tabs button").count() !== 5) failures.push("mission results: expected five analysis modes");
