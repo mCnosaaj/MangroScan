@@ -21,6 +21,7 @@ import { adminAccessApi, type UserResource } from "../../api/adminAccess";
 import { formatDateTime } from "../../utils/date";
 import { normalizeRole } from "../../lib/authz";
 import { TablePagination } from "../../components/common/TablePagination";
+import { LoadingState } from "../../components/common/LoadingState";
 
 const ACCOUNT_STATUSES = ["active", "inactive"] as const;
 
@@ -115,12 +116,12 @@ export function UsersRolesPage() {
   };
 
   return (
-    <div className="page">
+    <div className="page access-management-page">
       <PageHeader
         actions={isAdmin ? <Button icon={<Plus size={17} />} onClick={() => setInviting(true)}>Create user</Button> : undefined}
         description="Manage MangroScan accounts, lifecycle state, and module permissions for each role."
-        eyebrow="users - roles - permissions - organizations"
-        title="Users & Role-Based Access"
+        eyebrow="Access administration"
+        title="Users and role-based access"
       />
       <section className="panel toolbar" aria-label="User filters">
         <div className="toolbar__search">
@@ -153,7 +154,7 @@ export function UsersRolesPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr><td colSpan={6}>Loading accounts...</td></tr>
+                <tr><td colSpan={6}><LoadingState compact label="Loading accounts" rows={3}/></td></tr>
               ) : visible.map((user) => {
                 const isSelf = user.id === currentProfile?.id;
                 return (
@@ -198,7 +199,7 @@ export function UsersRolesPage() {
       </section>
       <section className="panel">
         <div className="panel__header">
-          <div><span className="eyebrow">role_permissions</span><h2>Permission matrix</h2></div>
+          <div><span className="eyebrow">Effective access</span><h2>Permission matrix</h2></div>
         </div>
         <div className="permission-grid">
           <strong>Role</strong><strong>Hardware</strong><strong>Planning</strong><strong>Analysis</strong><strong>Validation</strong><strong>Administration</strong>
