@@ -140,7 +140,7 @@ export function MissionWorkspacePage() {
 
       <section className="mission-observation-deck">
         <div className="mission-observation-map" key={`evidence-stage-${currentStage}`}>
-          <div className="mission-observation-map__heading"><div><span className="section-kicker">Mission map</span><h2>Field evidence footprint</h2></div><span>{data.flights.length} flight{data.flights.length === 1 ? "" : "s"} linked</span></div>
+          <div className="mission-observation-map__heading"><div><h2>Mission map · Field evidence footprint</h2></div><span>{data.flights.length} flight{data.flights.length === 1 ? "" : "s"} linked</span></div>
           <MissionCoverageMap missionId={missionId}/>
         </div>
         <aside className="mission-readings-rail">
@@ -162,7 +162,7 @@ export function MissionWorkspacePage() {
       </section>
 
       <section className="panel table-panel mission-flight-band" id="flight-evidence">
-        <div className="panel__header"><div><span className="section-kicker">Recent evidence</span><h2>Mission flights</h2></div><span>{data.flights.length} total</span></div>
+        <div className="panel__header"><div><h2>Recent mission flights</h2></div><span>{data.flights.length} total</span></div>
         <div className="table-scroll"><table><thead><tr><th>Flight / objective</th><th>Status</th><th>Planned start</th><th>Route</th><th>Lifecycle</th></tr></thead><tbody>
           {data.flights.map((flight) => <tr key={value(flight, "flight_session_id")}>
             <td data-label="Flight"><Link to={`/missions/${missionId}/flights/${value(flight, "flight_session_id")}`}><strong>{value(flight, "sortie_code")}</strong></Link><small className="table-subtext">{value(flight, "objective")}</small></td>
@@ -175,11 +175,11 @@ export function MissionWorkspacePage() {
 
       <section className="mission-relationship-grid mission-support-grid">
         <article className="panel">
-          <div className="panel__header"><div><span className="section-kicker">Accountability</span><h2>Mission team</h2></div><Link to={`/research/missions/${missionId}/team`}>Manage</Link></div>
+          <div className="panel__header"><div><h2>Mission team accountability</h2></div><Link to={`/research/missions/${missionId}/team`}>Manage</Link></div>
           {data.team.length ? <div className="relationship-list">{data.team.map((member) => <div key={value(member, "user_id")}><Users aria-hidden="true" size={15}/><span><strong>{value(member, "name")}</strong><small>{value(member, "role").replaceAll("_", " ")}</small></span></div>)}</div> : <EmptyState compact description="Assign accountable mission members before field deployment." title="No team assigned"/>}
         </article>
         <article className="panel">
-          <div className="panel__header"><div><span className="section-kicker">Readiness</span><h2>Mission resources</h2></div><Link to={`/research/missions/${missionId}/resources`}>Manage</Link></div>
+          <div className="panel__header"><div><h2>Mission resource readiness</h2></div><Link to={`/research/missions/${missionId}/resources`}>Manage</Link></div>
           <dl className="resource-summary-list"><div><dt>Drones</dt><dd>{data.resources.drones.map((item) => value(item, "name")).join(", ") || "None"}</dd></div><div><dt>Sensors</dt><dd>{data.resources.sensors.map((item) => value(item, "name")).join(", ") || "None"}</dd></div><div><dt>Batteries</dt><dd>{data.resources.batteries.map((item) => value(item, "asset_code")).join(", ") || "None"}</dd></div><div><dt>Monitoring plots</dt><dd>{data.plots.map((item) => value(item, "plot_code")).join(", ") || "Entire coverage"}</dd></div></dl>
         </article>
       </section>
