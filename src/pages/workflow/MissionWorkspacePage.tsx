@@ -42,9 +42,9 @@ export function MissionWorkspacePage() {
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectionNotes, setRejectionNotes] = useState("");
 
-  const load = useCallback(() => workflowService.mission(missionId)
+  const load = useCallback(() => workflowService.mission(missionId, profile?.permissions ?? [])
     .then((data) => setState({ data }))
-    .catch((error: unknown) => setState({ loadError: workflowErrorMessage(error, "Mission unavailable") })), [missionId]);
+    .catch((error: unknown) => setState({ loadError: workflowErrorMessage(error, "Mission unavailable") })), [missionId, profile?.permissions]);
   useEffect(() => { void load(); }, [load]);
 
   const data = state.data;
@@ -118,7 +118,7 @@ export function MissionWorkspacePage() {
         {profile?.permissions.includes("missions.approve") && missionStatus === "planned" && !missionApproved ? <><Button loading={busy === "approve"} onClick={() => void runMissionAction("approve")}>Approve</Button><Button loading={busy === "reject"} variant="danger" onClick={() => setRejectModalOpen(true)}>Reject</Button></> : null}
         {profile?.permissions.includes("missions.update") && missionStatus === "planned" && missionApproved ? <Button loading={busy === "start"} onClick={() => void runMissionAction("start")}>Start mission</Button> : null}
         {profile?.permissions.includes("missions.complete") && missionStatus === "in_progress" && allFlightsCompleted ? <Button loading={busy === "complete"} onClick={() => void runMissionAction("complete")}>Complete mission</Button> : null}
-        {profile?.permissions.includes("results.read") ? <><Link className="button button--outline" to={`/${analyticsPrefix}/missions/${missionId}/analytics`}>View analytics</Link><Link className="button button--primary" to={`/research/missions/${missionId}/results`}>Explore AI results</Link></> : null}
+        {profile?.permissions.includes("results.read") ? <><Link className="button button--outline" to={`/${analyticsPrefix}/missions/${missionId}/analytics`}>View analytics</Link>{analyticsPrefix !== "operator" ? <Link className="button button--primary" to={`/${analyticsPrefix}/missions/${missionId}/results`}>Explore AI results</Link> : null}</> : null}
       </> : undefined}
     />
     {(location.state as { createdMissionCode?: string } | null)?.createdMissionCode ? <div className="enterprise-success" role="status">
@@ -176,11 +176,11 @@ export function MissionWorkspacePage() {
 
       <section className="mission-relationship-grid mission-support-grid">
         <article className="panel">
-          <div className="panel__header"><div><h2>Mission team accountability</h2></div><Link to={`/research/missions/${missionId}/team`}>Manage</Link></div>
+          <div className="panel__header"><div><h2>Mission team accountability</h2></div>{profile?.permissions.includes("mission_team.manage") ? <Link to={`/research/missions/${missionId}/team`}>Manage</Link> : <span>Read only</span>}</div>
           {data.team.length ? <div className="relationship-list">{data.team.map((member) => <div key={value(member, "user_id")}><Users aria-hidden="true" size={15}/><span><strong>{value(member, "name")}</strong><small>{value(member, "role").replaceAll("_", " ")}</small></span></div>)}</div> : <EmptyState compact description="Assign accountable mission members before field deployment." title="No team assigned"/>}
         </article>
         <article className="panel">
-          <div className="panel__header"><div><h2>Mission resource readiness</h2></div><Link to={`/research/missions/${missionId}/resources`}>Manage</Link></div>
+          <div className="panel__header"><div><h2>Mission resource readiness</h2></div>{profile?.permissions.includes("mission_team.manage") ? <Link to={`/research/missions/${missionId}/resources`}>Manage</Link> : <span>Read only</span>}</div>
           <dl className="resource-summary-list"><div><dt>Drones</dt><dd>{data.resources.drones.map((item) => value(item, "name")).join(", ") || "None"}</dd></div><div><dt>Sensors</dt><dd>{data.resources.sensors.map((item) => value(item, "name")).join(", ") || "None"}</dd></div><div><dt>Batteries</dt><dd>{data.resources.batteries.map((item) => value(item, "asset_code")).join(", ") || "None"}</dd></div><div><dt>Monitoring plots</dt><dd>{data.plots.map((item) => value(item, "plot_code")).join(", ") || "Entire coverage"}</dd></div></dl>
         </article>
       </section>
