@@ -223,6 +223,39 @@
 .enterprise-metric-card > strong { display: block; font-size: 30px; font-variant-numeric: tabular-nums; font-weight: 680; letter-spacing: -.025em; line-height: 1; }
 .enterprise-metric-card p { font-size: 12px; margin: 10px 0 0; }
 
+.reports-workflow-page .form-grid { padding: 20px; }
+.reports-workflow-page .form-group { display: grid; gap: 7px; min-width: 0; }
+.reports-workflow-page .form-group--full { grid-column: 1 / -1; }
+.reports-workflow-page .form-group label { color: var(--text); font-size: 11px; font-weight: 700; }
+.reports-workflow-page .form-group input,
+.reports-workflow-page .form-group select,
+.reports-workflow-page .form-group textarea {
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  color: var(--text);
+  font: inherit;
+  min-height: 44px;
+  min-width: 0;
+  padding: 10px 12px;
+  width: 100%;
+}
+.reports-workflow-page .form-group textarea { line-height: 1.55; resize: vertical; }
+.reports-workflow-page .form-group input:focus,
+.reports-workflow-page .form-group select:focus,
+.reports-workflow-page .form-group textarea:focus { border-color: var(--green); outline: 3px solid color-mix(in srgb, var(--green) 18%, transparent); outline-offset: 1px; }
+.reports-workflow-page .form-group :disabled { background: var(--surface-raised); color: var(--text-muted); cursor: not-allowed; }
+.reports-workflow-page .table-link { background: transparent; border: 0; color: var(--green); cursor: pointer; font: inherit; padding: 0; text-align: left; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 3px; }
+.reports-workflow-page .table-link:hover { text-decoration-color: currentColor; }
+.reports-workflow-page .table-link:focus-visible { border-radius: 3px; outline: 3px solid color-mix(in srgb, var(--green) 18%, transparent); outline-offset: 2px; }
+.reports-workflow-page .toolbar .form-group { min-width: 180px; }
+
+@media (max-width: 720px) {
+  .reports-workflow-page .form-grid { grid-template-columns: 1fr; padding: 16px; }
+  .reports-workflow-page .form-group--full { grid-column: auto; }
+  .reports-workflow-page .toolbar { align-items: stretch; flex-direction: column; }
+}
+
 .admin-dashboard-grid {
   align-items: start;
   display: grid;

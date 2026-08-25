@@ -167,7 +167,7 @@ export function MissionWorkspacePage() {
         <div className="table-scroll"><table><thead><tr><th>Flight / objective</th><th>Status</th><th>Planned start</th><th>Route</th><th>Lifecycle</th></tr></thead><tbody>
           {data.flights.map((flight) => <tr key={value(flight, "flight_session_id")}>
             <td data-label="Flight"><Link to={`/missions/${missionId}/flights/${value(flight, "flight_session_id")}`}><strong>{value(flight, "sortie_code")}</strong></Link><small className="table-subtext">{value(flight, "objective")}</small></td>
-            <td data-label="Status"><StatusBadge status={value(flight, "status")}/></td><td data-label="Planned start">{formatDateTime(value(flight, "planned_start"))}</td><td data-label="Route">{flight.planned_route ? "Spatial route saved" : "No planned route"}</td>
+            <td data-label="Status"><StatusBadge status={value(flight, "review_status")}/><small className="table-subtext">{value(flight, "status").replaceAll("_", " ")}</small></td><td data-label="Planned start">{formatDateTime(value(flight, "planned_start"))}</td><td data-label="Route">{flight.planned_route ? "Spatial route saved" : "No planned route"}</td>
             <td data-label="Lifecycle"><Link to={`/missions/${missionId}/flights/${value(flight, "flight_session_id")}`}>Open flight workspace</Link></td>
           </tr>)}
           {!data.flights.length ? <tr><td colSpan={5}><EmptyState compact description="Add a planned sortie to begin operational flight evidence." title="No flights planned"/></td></tr> : null}
