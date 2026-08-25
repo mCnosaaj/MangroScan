@@ -1,4 +1,4 @@
-import { Building2, Save, Search } from "lucide-react";
+import { AlertTriangle, Building2, Search, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { adminAccessApi, type OrganizationResource, type PermissionResource, type RoleResource } from "../../api/adminAccess";
 import { Button } from "../../components/common/Button";
@@ -96,68 +96,28 @@ function useAccessCatalog() {
   const [roles, setRoles] = useState<RoleResource[]>([]);
   const [permissions, setPermissions] = useState<PermissionResource[]>([]);
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(true);
   useEffect(() => { void Promise.all([adminAccessApi.listRoles(), adminAccessApi.listPermissions()])
-    .then(([nextRoles, nextPermissions]) => { setRoles(nextRoles); setPermissions(nextPermissions); })
-    .catch((failure) => setError(message(failure))); }, []);
-  return { roles, permissions, error };
+    .then(([nextRoles, nextPermissions]) => { setRoles(nextRoles); setPermissions(nextPermissions); setError(""); })
+    .catch((failure) => setError(message(failure)))
+    .finally(() => setLoading(false)); }, []);
+  return { roles, permissions, error, loading };
 }
 
 export function RolesDirectoryPage() {
-  const { roles, permissions, error } = useAccessCatalog();
+  const { roles, permissions, error, loading } = useAccessCatalog();
   const [roleId, setRoleId] = useState("");
-  const [selected, setSelected] = useState<string[]>([]);
-  const [status, setStatus] = useState("");
-  
-  const groupedByCategory = useMemo(() => {
-    const groups: Record<string, PermissionResource[]> = {};
-    permissions.forEach((permission) => {
-      const category = permission.permission_code.split(".")[0];
-      if (!groups[category]) groups[category] = [];
-      groups[category].push(permission);
-    });
-    return Object.entries(groups)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .map(([category, perms]) => ({
-        category,
-        permissions: perms.sort((a, b) => a.permission_code.localeCompare(b.permission_code)),
-      }));
-  }, [permissions]);
-
-  const getCategoryCount = (category: string) => {
-    const perms = groupedByCategory.find((g) => g.category === category)?.permissions ?? [];
-    return perms.filter((p) => selected.includes(p.permission_id)).length;
-  };
-
-  const getCategoryTotal = (category: string) => {
-    return groupedByCategory.find((g) => g.category === category)?.permissions.length ?? 0;
-  };
-
-  const toggleCategory = (category: string) => {
-    const perms = groupedByCategory.find((g) => g.category === category)?.permissions ?? [];
-    const permIds = perms.map((p) => p.permission_id);
-    const allSelected = permIds.every((id) => selected.includes(id));
-    if (allSelected) {
-      setSelected((current) => current.filter((id) => !permIds.includes(id)));
-    } else {
-      setSelected((current) => [...new Set([...current, ...permIds])]);
-    }
-  };
-
-  const save = async () => {
-    if (!roleId) return;
-    setStatus("");
-    try { await adminAccessApi.setRolePermissions(roleId, selected); setStatus("Role permissions replaced successfully."); }
-    catch (failure) { setStatus(message(failure)); }
-  };
+  const selectedRole = useMemo(() => roles.find((role) => role.role_id === roleId), [roleId, roles]);
 
   return <div className="page">
-    <PageHeader eyebrow="roles · role permissions" title="Roles and access profiles" description="Review Laravel roles and explicitly replace a role's effective permission set." />
+    <PageHeader eyebrow="roles · role permissions" title="Roles and access profiles" description="Review Laravel roles and their access-management contract." />
     {error ? <p className="error-message">{error}</p> : null}
-    <section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Role</th><th>Code</th><th>Scope</th><th>Description</th></tr></thead><tbody>{roles.map((role)=><tr key={role.role_id}><td>{role.role_name}</td><td>{role.role_code}</td><td>{role.is_system_role?"System":"Organization"}</td><td>{role.description||"—"}</td></tr>)}</tbody></table></div></section>
+    <section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Role</th><th>Code</th><th>Scope</th><th>Description</th><th>Action</th></tr></thead><tbody>
+      {loading ? <tr><td colSpan={5}>Loading…</td></tr> : roles.length ? roles.map((role)=><tr key={role.role_id}><td>{role.role_name}</td><td>{role.role_code}</td><td>{role.is_system_role?"System":"Organization"}</td><td>{role.description||"—"}</td><td><Button size="sm" variant="outline" onClick={() => setRoleId(role.role_id)}>Review</Button></td></tr>) : <tr><td colSpan={5}>No roles are available.</td></tr>}
+    </tbody></table></div></section>
     
-    <section className="panel"><div className="panel__header"><div><span className="eyebrow">RBAC-04</span><h3>Replace role permissions</h3></div></div>
-      <p className="prototype-note">This is a replacement operation. Select the complete permission set that the role should retain.</p>
-      <label className="field"><span>Role</span><select value={roleId} onChange={(event)=>{setRoleId(event.target.value);setSelected([]);}}><option value="">Select role</option>{roles.map((role)=><option key={role.role_id} value={role.role_id}>{role.role_name}</option>)}</select></label>
+    <section className="panel"><div className="panel__header"><div><span className="eyebrow">RBAC-01 · RBAC-04</span><h3>Role permission assignments</h3></div></div>
+      <label className="field"><span>Role</span><select value={roleId} onChange={(event)=>setRoleId(event.target.value)}><option value="">Select role</option>{roles.map((role)=><option key={role.role_id} value={role.role_id}>{role.role_name}</option>)}</select></label>
       
       <div className="permissions-container">
         {!roleId ? (
@@ -170,56 +130,20 @@ export function RolesDirectoryPage() {
               </svg>
             </div>
             <h3>No role selected</h3>
-            <p>Select a role from the dropdown above to manage its permissions</p>
+            <p>Select a role to review whether its current permission assignments can be loaded safely.</p>
           </div>
         ) : (
-          groupedByCategory.map(({ category, permissions: perms }) => {
-            const count = getCategoryCount(category);
-            const total = getCategoryTotal(category);
-            const allSelected = count === total;
-            return (
-              <div key={category} className="permission-category-card">
-                <div className="permission-category-header">
-                  <label className="category-select">
-                    <input
-                      type="checkbox"
-                      checked={allSelected}
-                      onChange={() => toggleCategory(category)}
-                      aria-label={`Select all ${category} permissions`}
-                    />
-                    <span className="category-name">{category}</span>
-                  </label>
-                  <span className="category-badge">{count}/{total}</span>
-                </div>
-                <div className="permission-items">
-                  {perms.map((permission) => (
-                    <label key={permission.permission_id} className="permission-item">
-                      <input
-                        type="checkbox"
-                        checked={selected.includes(permission.permission_id)}
-                        onChange={(event) =>
-                          setSelected((current) =>
-                            event.target.checked
-                              ? [...current, permission.permission_id]
-                              : current.filter((id) => id !== permission.permission_id)
-                          )
-                        }
-                      />
-                      <span className="permission-code">{permission.permission_code}</span>
-                      {permission.permission_name && (
-                        <span className="permission-name">{permission.permission_name}</span>
-                      )}
-                    </label>
-                  ))}
-                </div>
-              </div>
-            );
-          })
+          <div className="permissions-contract-blocker" role="status">
+            <AlertTriangle aria-hidden="true" size={22}/>
+            <div>
+              <h3>Current assignments are unavailable</h3>
+              <p><strong>{selectedRole?.role_name}</strong> cannot be edited safely yet. RBAC-01 returns role metadata but not its assigned permission IDs, while RBAC-04 replaces the entire permission set.</p>
+              <p>The editor is disabled to prevent an empty or incomplete selection from removing access. The Laravel contract needs a read response for existing role assignments before Edit Permissions can be enabled.</p>
+              <span><ShieldCheck aria-hidden="true" size={15}/> {permissions.length} permission definitions loaded; none are presented as current assignments.</span>
+            </div>
+          </div>
         )}
       </div>
-      
-      {status ? <p role="status" className={status.includes("successfully") ? "success-message" : "error-message"}>{status}</p> : null}
-      <Button disabled={!roleId} icon={<Save size={16}/>} onClick={() => void save()}>Replace permissions</Button>
     </section>
   </div>;
 }
