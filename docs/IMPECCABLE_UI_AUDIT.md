@@ -1,0 +1,45 @@
+# Impeccable UI audit
+
+Audit date: 2026-08-25
+
+Scope: the production React frontend under `src/`, with emphasis on the authenticated Administrator, Researcher, and Environmental Specialist role journeys. This is an audit record, not a claim that every detector advisory should be changed mechanically.
+
+## Evidence
+
+- Impeccable project context and `DESIGN.md` were resolved before the audit.
+- The mechanical detector was run over `src/` with project configuration enabled.
+- The production-build role browser harness exercises login, role guards, default routes, primary navigation, dashboard evidence, safe RBAC handling, Specialist mission visibility, and a 390 px mobile viewport.
+- Static navigation and adapter verifiers cover permission filtering, request composition, error states, and endpoint cutover.
+- Live authenticated Laravel QA remains separately blocked by unavailable matching test identities; an isolated browser fixture is not treated as live integration proof.
+
+## Mechanical detector result
+
+The detector reported 439 findings: 418 advisory design-system observations and 21 warnings. It reported no error-severity findings.
+
+| Finding family | Count | Interpretation |
+| --- | ---: | --- |
+| Type-ramp values outside `DESIGN.md` | 267 | Mostly historical literal sizes. Consolidate deliberately; do not bulk-replace without checking hierarchy and dense data surfaces. |
+| Radius values outside `DESIGN.md` | 93 | Token drift across legacy and enterprise surfaces. Normalize by component family during bounded UI work. |
+| Colors outside `DESIGN.md` | 58 | Includes map/species semantic colors and report-preview values. Some need explicit semantic tokens rather than replacement with a brand color. |
+| Font-family warnings | 21 | Monospace stacks used in `globals.css` and `enterprise.css` are not documented in the design system. Add an intentional code/data font token or replace the stacks after visual verification. |
+
+## Audit scorecard
+
+Scores use a 10-point scale and reflect the checked-in frontend plus executable evidence, not the unavailable live Laravel identities.
+
+| Dimension | Score | Evidence and remaining risk |
+| --- | ---: | --- |
+| Accessibility | 8 | Role/landmark-based browser assertions, labeled navigation, keyboard-safe shared modal focus, focus restoration, and semantic status/error surfaces are covered. A full screen-reader and contrast pass is still warranted for every legacy route. |
+| Performance | 8 | Dashboard request fan-out was removed, authenticated startup requests are permission-aware, and coalescing prevents duplicate role overview calls. Bundle and per-route runtime budgets are not yet recorded. |
+| Responsive behavior | 8 | Specialist dashboard is checked at 390 px with no horizontal overflow; the live suite also defines laptop/tablet/mobile coverage. Broader route-by-route mobile evidence still depends on valid live identities. |
+| Theming and design-system consistency | 6 | `DESIGN.md`, CSS variables, and the Estuary Observation Deck direction are established, but the detector found substantial literal type/radius drift and undocumented monospace stacks. |
+| Interaction integrity | 8 | Role guards, destructive RBAC safety, read-only Specialist mission controls, API-request allowlists, modal typing, Escape, tabbing, and focus restoration are executable. Live backend mutations remain outside this isolated browser harness. |
+| Overall | 7.6 | The core role journeys are coherent and defensively integrated. The largest polish debt is design-token consolidation across older surfaces, followed by live authenticated route and responsive evidence. |
+
+## Prioritized follow-up
+
+1. Define a documented monospace token for identifiers, code, and coordinate/data readouts, then resolve the 21 font warnings as one bounded design-system change.
+2. Inventory the most frequent off-ramp font sizes and radii by reusable component, beginning with shared primitives and enterprise surfaces rather than page-specific overrides.
+3. Promote intentional map, species, chart, and report-preview colors to named semantic tokens before replacing raw literals.
+4. Re-run the detector after each bounded consolidation and verify representative desktop/mobile screens rather than optimizing only for a zero finding count.
+5. Provision matching Laravel test identities and run `npm run test:ux-browser` to complete live authenticated screenshots and route assertions.
