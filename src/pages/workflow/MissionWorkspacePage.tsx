@@ -68,6 +68,7 @@ export function MissionWorkspacePage() {
     Boolean(data?.result_counts.validated),
   ];
   const currentStage = Math.max(0, stageComplete.lastIndexOf(true));
+  const analyticsPrefix = location.pathname.startsWith("/environment") ? "environment" : location.pathname.startsWith("/operator") ? "operator" : "research";
   const exceptions = useMemo(() => {
     if (!data) return [];
     const items: Array<{ title: string; detail: string }> = [];
@@ -117,7 +118,7 @@ export function MissionWorkspacePage() {
         {profile?.permissions.includes("missions.approve") && missionStatus === "planned" && !missionApproved ? <><Button loading={busy === "approve"} onClick={() => void runMissionAction("approve")}>Approve</Button><Button loading={busy === "reject"} variant="danger" onClick={() => setRejectModalOpen(true)}>Reject</Button></> : null}
         {profile?.permissions.includes("missions.update") && missionStatus === "planned" && missionApproved ? <Button loading={busy === "start"} onClick={() => void runMissionAction("start")}>Start mission</Button> : null}
         {profile?.permissions.includes("missions.complete") && missionStatus === "in_progress" && allFlightsCompleted ? <Button loading={busy === "complete"} onClick={() => void runMissionAction("complete")}>Complete mission</Button> : null}
-        <Link className="button button--primary" to={`/research/missions/${missionId}/results`}>Explore AI results</Link>
+        {profile?.permissions.includes("results.read") ? <><Link className="button button--outline" to={`/${analyticsPrefix}/missions/${missionId}/analytics`}>View analytics</Link><Link className="button button--primary" to={`/research/missions/${missionId}/results`}>Explore AI results</Link></> : null}
       </> : undefined}
     />
     {(location.state as { createdMissionCode?: string } | null)?.createdMissionCode ? <div className="enterprise-success" role="status">
