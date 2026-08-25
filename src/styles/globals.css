@@ -165,7 +165,7 @@ a {
 .eyebrow {
   color: var(--text-muted);
   display: block;
-  font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0;
@@ -318,7 +318,7 @@ a {
 .sidebar__brand small {
   color: var(--text-muted);
   display: block;
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 9px;
   margin-top: 2px;
 }
@@ -368,7 +368,7 @@ a {
 
 .sidebar__section-label {
   color: var(--text-muted);
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   margin: 0 11px 8px;
   text-transform: uppercase;
@@ -598,7 +598,7 @@ a {
   align-items: center;
   border-right: 1px solid var(--border);
   display: flex;
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   gap: 5px;
   padding: 5px 10px;
@@ -831,7 +831,7 @@ a {
 
 .stat-card > strong {
   display: block;
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 24px;
   margin: 13px 0 4px;
   overflow-wrap: anywhere;
@@ -1001,7 +1001,7 @@ a {
   align-items: center;
   bottom: 16px;
   display: flex;
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
   gap: 16px;
   padding: 11px 13px;
@@ -1034,7 +1034,7 @@ a {
 .panel__header > strong,
 .panel__header > small {
   color: var(--text-muted);
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
 }
 
@@ -1051,7 +1051,7 @@ a {
 }
 
 .weather-card__temperature strong {
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 34px;
 }
 
@@ -1120,7 +1120,7 @@ a {
 }
 
 .fleet-health__summary strong {
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 15px;
 }
 
@@ -1188,7 +1188,7 @@ a {
 
 .mission-card__id {
   color: var(--text-muted);
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 9px;
 }
 
@@ -1253,7 +1253,7 @@ a {
   border-radius: 999px;
   color: var(--text-muted);
   display: inline-flex;
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 9px;
   font-weight: 700;
   padding: 5px 8px;
@@ -1399,7 +1399,7 @@ a {
 }
 
 .distribution-list b {
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 
@@ -1434,7 +1434,7 @@ td {
 th {
   background: var(--surface-raised);
   color: var(--text-muted);
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 9px;
   text-transform: uppercase;
 }
@@ -1475,7 +1475,7 @@ tbody tr:last-child td {
 .table-progress {
   align-items: center;
   display: flex;
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 9px;
   gap: 8px;
 }
@@ -1522,7 +1522,7 @@ tbody tr:last-child td {
 
 .bar-chart__item b {
   color: var(--text);
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 9px;
   left: 50%;
   position: absolute;
@@ -1657,7 +1657,7 @@ tbody tr:last-child td {
 }
 
 .drone-card__metrics strong {
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 
@@ -1919,7 +1919,7 @@ tbody tr:last-child td {
 }
 
 .detail-grid strong {
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 
@@ -2626,7 +2626,7 @@ tbody tr:hover { background: color-mix(in srgb,var(--primary-soft) 34%,var(--sur
 }
 
 .annotation-species-card dd {
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   font-weight: 800;
 }
@@ -2766,7 +2766,7 @@ tbody tr:hover { background: color-mix(in srgb,var(--primary-soft) 34%,var(--sur
 }
 
 .annotation-placeholder span {
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 10px;
 }
 
@@ -2896,7 +2896,7 @@ tbody tr:hover { background: color-mix(in srgb,var(--primary-soft) 34%,var(--sur
 }
 
 .annotation-ai-banner dd {
-  font-family: "Cascadia Code", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 800;
 }
