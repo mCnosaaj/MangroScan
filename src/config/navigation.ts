@@ -16,15 +16,16 @@ export interface NavigationItem {
 }
 
 export const navigation: NavigationItem[] = [
+  { id: "admin-dashboard", label: "Dashboard", href: "/admin/dashboard", icon: Gauge, allowedRoles: [APP_ROLE.systemAdministrator] },
   { id: "research-dashboard", label: "Dashboard", href: "/research/dashboard", icon: Gauge, allowedRoles: [APP_ROLE.researcher], requiredPermissions: ["results.read"] },
-  { id:"admin-survey-management",label:"Survey Management",icon:Map,children:[
+  { id:"admin-survey-management",label:"Survey Management",icon:Map,allowedRoles:[APP_ROLE.systemAdministrator],children:[
     {id:"admin-survey-sites",label:"Survey Sites",href:"/admin/survey-sites",requiredPermissions:["sites.read"]},
     {id:"admin-site-boundaries",label:"Site Boundaries",href:"/admin/survey-sites/boundaries",requiredPermissions:["sites.read"]},
     {id:"admin-monitoring-plots",label:"Monitoring Plots",href:"/admin/survey-sites/plots",requiredPermissions:["sites.read"]},
     {id:"admin-missions",label:"Missions",href:"/admin/missions",requiredPermissions:["missions.read"]},
   ]},
   {
-    id: "admin-ai-management", label: "AI & Analysis", icon: Bot,
+    id: "admin-ai-management", label: "AI & Analysis", icon: Bot, allowedRoles: [APP_ROLE.systemAdministrator],
     children: [
       { id: "admin-ai-models-overview", label: "AI Services & Models", href: "/admin/ai-models", requiredPermissions: ["ai_services.manage"] },
       { id: "admin-training-data", label: "Training Datasets", href: "/admin/training-datasets", requiredPermissions: ["ai_models.read"] },
@@ -32,25 +33,33 @@ export const navigation: NavigationItem[] = [
     ],
   },
   {
-    id: "admin-hardware", label: "Hardware", icon: Plane,
+    id: "admin-hardware", label: "Hardware", icon: Plane, allowedRoles: [APP_ROLE.systemAdministrator],
     children: [
       { id: "admin-drones", label: "Drones", href: "/admin/hardware/drones", requiredPermissions: ["drones.read"] },
       { id: "admin-sensors", label: "Sensors", href: "/admin/hardware/sensors", requiredPermissions: ["sensors.manage"] },
       { id: "admin-calibrations", label: "Calibrations", href: "/admin/hardware/calibrations", requiredPermissions: ["sensor_calibrations.manage"] },
     ],
   },
-  { id: "admin-users", label: "Users", href: "/admin/users", icon: Users, requiredPermissions: ["users.manage"] },
-  { id: "admin-organizations", label: "Organizations", href: "/admin/organizations", icon: Users, requiredPermissions: ["organizations.manage"] },
+  { id: "admin-users", label: "Users", href: "/admin/users", icon: Users, allowedRoles: [APP_ROLE.systemAdministrator], requiredPermissions: ["users.manage"] },
+  { id: "admin-organizations", label: "Organizations", href: "/admin/organizations", icon: Users, allowedRoles: [APP_ROLE.systemAdministrator], requiredPermissions: ["organizations.manage"] },
   {
-    id: "admin-access", label: "Access Control", icon: ShieldCheck,
+    id: "admin-access", label: "Access Control", icon: ShieldCheck, allowedRoles: [APP_ROLE.systemAdministrator],
     children: [
       { id: "admin-roles", label: "Roles", href: "/admin/access/roles", requiredPermissions: ["roles.manage"] },
       { id: "admin-permissions", label: "Permissions", href: "/admin/access/permissions", requiredPermissions: ["permissions.manage"] },
     ],
   },
-  { id: "admin-audit", label: "Audit Logs", href: "/admin/audit-logs", icon: History, requiredPermissions: ["audit.read"] },
+  { id: "admin-audit", label: "Audit Logs", href: "/admin/audit-logs", icon: History, allowedRoles: [APP_ROLE.systemAdministrator], requiredPermissions: ["audit.read"] },
 
-  
+  {
+    id: "research-survey-planning", label: "Survey Planning", icon: Map,
+    allowedRoles: [APP_ROLE.researcher],
+    children: [
+      { id: "research-survey-sites", label: "Survey Sites", href: "/research/sites", requiredPermissions: ["sites.read"] },
+      { id: "research-site-boundaries", label: "Site Boundaries", href: "/research/sites/boundaries", requiredPermissions: ["sites.read"] },
+      { id: "research-monitoring-plots", label: "Monitoring Plots", href: "/research/sites/plots", requiredPermissions: ["sites.read"] },
+    ],
+  },
   {
     id: "research-mission-management", label: "Mission Management", icon: Plane,
     allowedRoles: [APP_ROLE.researcher],
@@ -79,7 +88,8 @@ export const navigation: NavigationItem[] = [
   },
   { id: "research-shares", label: "Share Results", href: "/research/share-links", icon: Map, allowedRoles: [APP_ROLE.researcher], requiredPermissions: ["share_links.manage"] },
 
-  { id: "environment-dashboard", label: "Validation Dashboard", href: "/environment/validation-dashboard", icon: Gauge, allowedRoles: [APP_ROLE.environmentalSpecialist], requiredPermissions: ["validation.read"] },
+  { id: "environment-dashboard", label: "Dashboard", href: "/environment/dashboard", icon: Gauge, allowedRoles: [APP_ROLE.environmentalSpecialist], requiredPermissions: ["results.read"] },
+  { id: "environment-approvals", label: "Mission Approvals", href: "/environment/validation-dashboard", icon: ClipboardCheck, allowedRoles: [APP_ROLE.environmentalSpecialist], requiredPermissions: ["validation.read"] },
   { id:"environment-analysis",label:"Analysis",icon:Bot,allowedRoles:[APP_ROLE.environmentalSpecialist],requiredPermissions:["results.read"],children:[
     {id:"environment-tree-detection",label:"Tree Detection & Counting",href:"/environment/analysis/tree-detection"},
     {id:"environment-species-analysis",label:"Species Classification",href:"/environment/analysis/species-classification"},
@@ -90,7 +100,6 @@ export const navigation: NavigationItem[] = [
   { id: "environment-validation", label: "Ground-Truth Validation", href: "/environment/validation", icon: ClipboardCheck, allowedRoles: [APP_ROLE.environmentalSpecialist], requiredPermissions: ["validation.read"] },
   { id: "environment-species", label: "Species Reference", href: "/environment/species", icon: Trees, allowedRoles: [APP_ROLE.environmentalSpecialist], requiredPermissions: ["species.manage"] },
   { id: "environment-reports", label: "Reports", href: "/environment/reports", icon: FileOutput, allowedRoles: [APP_ROLE.environmentalSpecialist], requiredPermissions: ["reports.read"] },
-  { id:"operator-dashboard",label:"Dashboard",href:"/operator/dashboard",icon:Gauge,allowedRoles:[APP_ROLE.droneOperator],requiredPermissions:["missions.read"] },
   { id:"operator-missions",label:"Assigned Missions",href:"/operator/missions",icon:Map,allowedRoles:[APP_ROLE.droneOperator],requiredPermissions:["missions.read"] },
   { id:"operator-flights",label:"Flight Operations",href:"/operator/flights",icon:Plane,allowedRoles:[APP_ROLE.droneOperator],requiredPermissions:["flights.create"] },
   { id:"operator-recapture",label:"Recapture Requests",href:"/operator/recapture",icon:ClipboardCheck,allowedRoles:[APP_ROLE.droneOperator],requiredPermissions:["flights.read"] },

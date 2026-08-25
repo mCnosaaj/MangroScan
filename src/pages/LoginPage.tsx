@@ -10,9 +10,10 @@ import { PasswordField } from "../components/auth/PasswordField";
 import { Button } from "../components/common/Button";
 import { BrandLogo } from "../components/common/BrandLogo";
 import { useAuth } from "../context/AuthContext";
+import { resolveDefaultRoute } from "../lib/defaultRoute";
 
 export function LoginPage() {
-  const { user, signIn } = useAuth();
+  const { user, profile, signIn } = useAuth();
   const location = useLocation();
   const successMessage = (location.state as { message?: string } | null)?.message;
 
@@ -21,9 +22,10 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  if (user) {
+  if (user && profile) {
     const redirectTo =
-      (location.state as { from?: string } | null)?.from ?? "/";
+      (location.state as { from?: string } | null)?.from
+      ?? resolveDefaultRoute(profile.role, profile.permissions);
 
     return <Navigate replace to={redirectTo} />;
   }

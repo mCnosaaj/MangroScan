@@ -1,89 +1,151 @@
-import { ArrowRight, Bot, Database, History, Map, Plane, RefreshCw, Users } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import {
+  ArrowRight,
+  Bot,
+  History,
+  Plane,
+  RefreshCw,
+  ShieldCheck,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
+import { LoadingState } from "../../components/common/LoadingState";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
-import { TablePagination } from "../../components/common/TablePagination";
-import { useTablePagination } from "../../hooks/useTablePagination";
-import { adminDashboardService, type AdminDashboardSnapshot } from "../../services/adminDashboardService";
+import { useAuth } from "../../context/AuthContext";
+import type { PermissionCode } from "../../lib/authz";
+import {
+  adminDashboardService,
+  type AdminDashboardSnapshot,
+} from "../../services/adminDashboardService";
 
-function metric(value: number | null, suffix = "") {
-  return value === null ? "Not evaluated" : `${(value * 100).toFixed(1)}${suffix}`;
+interface AdminModule {
+  label: string;
+  detail: string;
+  href: string;
+  icon: LucideIcon;
+  permission: PermissionCode;
 }
+
+const adminModules: AdminModule[] = [
+  { label: "AI management", detail: "Services, registered models, versions, and deployment", href: "/admin/ai-models", icon: Bot, permission: "ai_services.manage" },
+  { label: "Hardware", detail: "Drone and sensor inventory for field operations", href: "/admin/hardware/drones", icon: Plane, permission: "drones.read" },
+  { label: "Users", detail: "Account lifecycle and organization access", href: "/admin/users", icon: Users, permission: "users.manage" },
+  { label: "Access control", detail: "Role assignments and effective permissions", href: "/admin/access/roles", icon: ShieldCheck, permission: "roles.manage" },
+  { label: "Audit logs", detail: "Immutable security and workflow activity", href: "/admin/audit-logs", icon: History, permission: "audit.read" },
+];
 
 function MetricCard({ label, value, detail }: { label: string; value: string; detail: string }) {
   return <article className="enterprise-metric-card">
-    <span>{label}</span><strong>{value}</strong><p>{detail}</p>
+    <span>{label}</span>
+    <strong>{value}</strong>
+    <p>{detail}</p>
   </article>;
 }
 
+function isHealthy(status: string) {
+  return ["healthy", "online", "available", "ok"].includes(status.toLowerCase());
+}
+
 export function AdminDashboardPage() {
+  const { profile } = useAuth();
+  const canReadAiOverview = profile?.permissions.includes("ai_services.manage") ?? false;
   const [snapshot, setSnapshot] = useState<AdminDashboardSnapshot | null>(null);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(canReadAiOverview);
   const [refreshedAt, setRefreshedAt] = useState<Date | null>(null);
+
   const load = useCallback(async () => {
-    setLoading(true); setError("");
-    try { setSnapshot(await adminDashboardService.load()); setRefreshedAt(new Date()); }
-    catch { setError("MangroScan could not load the administration health snapshot."); }
-    finally { setLoading(false); }
-  }, []);
+    if (!canReadAiOverview) return;
+    setLoading(true);
+    setError("");
+    try {
+      setSnapshot(await adminDashboardService.load());
+      setRefreshedAt(new Date());
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "The administration overview is unavailable.");
+    } finally {
+      setLoading(false);
+    }
+  }, [canReadAiOverview]);
+
   useEffect(() => { void load(); }, [load]);
-  const datasetPagination = useTablePagination(snapshot?.datasetRows ?? []);
-  const modelPagination = useTablePagination(snapshot?.modelRows ?? []);
+
+  const visibleModules = useMemo(
+    () => adminModules.filter((module) => profile?.permissions.includes(module.permission)),
+    [profile?.permissions],
+  );
+  const enabledServices = snapshot?.services.filter((service) => service.enabled).length ?? 0;
+  const healthyServices = snapshot?.services.filter((service) => isHealthy(service.health_status)).length ?? 0;
+  const activeJobs = (snapshot?.jobs.queued ?? 0) + (snapshot?.jobs.running ?? 0);
 
   return <div className="page admin-dashboard">
     <PageHeader
-      eyebrow="Administration"
-      title="System administration"
-      description="Monitor AI readiness, training data quality, model evaluation, and recent security-sensitive activity."
-      actions={<div className="admin-refresh">
+      eyebrow="System administration"
+      title="Administration dashboard"
+      description="Review AI infrastructure health and move directly into the administration areas allowed by your effective permissions."
+      actions={canReadAiOverview ? <div className="admin-refresh">
         <span>{refreshedAt ? `Updated ${refreshedAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "Not refreshed"}</span>
         <Button disabled={loading} icon={<RefreshCw size={16}/>} onClick={() => void load()} variant="outline">Refresh</Button>
-      </div>}
+      </div> : undefined}
     />
-    {error && <section className="enterprise-error" role="alert"><div><strong>Unable to load system health</strong><p>{error}</p></div><Button onClick={() => void load()} variant="outline">Try again</Button></section>}
-    <section aria-label="System health metrics" className="enterprise-metric-grid">
-      <MetricCard label="Active AI models" value={loading ? "—" : String(snapshot?.models.active ?? 0)} detail={`${snapshot?.models.deployed ?? 0} deployed · ${snapshot?.models.undeployed ?? 0} need deployment`} />
-      <MetricCard label="Dataset readiness" value={loading ? "—" : String(snapshot?.datasets.ready ?? 0)} detail={`${snapshot?.datasets.review ?? 0} need review · ${snapshot?.datasets.blocked ?? 0} blocked`} />
-      <MetricCard label="Best model accuracy" value={loading ? "—" : metric(snapshot?.models.bestAccuracy ?? null, "%")} detail={`${snapshot?.models.missingMetrics ?? 0} versions missing evaluation`} />
-      <MetricCard label="Recent activity" value={loading ? "—" : String(snapshot?.activity.length ?? 0)} detail="Latest administrative audit events" />
-    </section>
 
-    <section className="admin-module-preview" aria-label="Administration module preview">
-      <Link className="panel" to="/admin/survey-sites"><Map/><span><strong>Survey management</strong><small>Sites, boundaries, monitoring plots, and live spatial workspaces</small></span><ArrowRight/></Link>
-      <Link className="panel" to="/admin/ai-models"><Bot/><span><strong>AI management</strong><small>{snapshot?.models.deployed ?? 0} deployed · {snapshot?.models.undeployed ?? 0} need deployment</small></span><ArrowRight/></Link>
-      <Link className="panel" to="/admin/hardware/drones"><Plane/><span><strong>Hardware</strong><small>Drones, sensors, batteries, and calibration evidence</small></span><ArrowRight/></Link>
-      <Link className="panel" to="/admin/users"><Users/><span><strong>Access control</strong><small>Account status, role assignments, and permissions</small></span><ArrowRight/></Link>
-      <Link className="panel" to="/admin/audit-logs"><History/><span><strong>Audit activity</strong><small>{snapshot?.activity.length ?? 0} recent security-sensitive events</small></span><ArrowRight/></Link>
-    </section>
+    {!canReadAiOverview ? <section className="panel" role="status">
+      <div>
+        <strong>AI infrastructure overview is outside your current access</strong>
+        <p>This dashboard will not request AISVC-01 without <code>ai_services.manage</code>. Use the authorized administration modules below.</p>
+      </div>
+    </section> : null}
 
-    <div className="admin-dashboard-grid">
-      <section className="enterprise-panel admin-dataset-health">
-        <header><div><span className="section-kicker">Training pipeline</span><h2>Dataset readiness</h2><p>Review label quality and split safety before training or deployment.</p></div><Link to="/admin/training-datasets">Open datasets <ArrowRight size={15}/></Link></header>
-        <div className="enterprise-table-wrap"><table><caption className="sr-only">Training dataset readiness</caption><thead><tr><th>Dataset</th><th>Approved</th><th>Pending</th><th>Split</th><th>Status</th></tr></thead><tbody>
-          {datasetPagination.visibleRows.map((row) => <tr key={row.id}><td><strong>{row.name}</strong><small>{row.type} · {row.version}</small></td><td className="numeric">{row.approved}/{row.total}</td><td className="numeric">{row.pending}</td><td><span className="split-line"><i style={{ width: `${row.total ? row.train / row.total * 100 : 0}%` }}/></span><small>{row.train}/{row.validation}/{row.test}</small></td><td><StatusBadge status={row.status}/></td></tr>)}
-          {!loading && !snapshot?.datasetRows.length && <tr><td colSpan={5}><EmptyState compact description="Create a dataset to begin readiness tracking." icon={Database} title="No training datasets yet"/></td></tr>}
-        </tbody></table></div>
-        <TablePagination page={datasetPagination.page} pageSize={datasetPagination.pageSize} total={snapshot?.datasetRows.length ?? 0} onPageChange={datasetPagination.setPage} onPageSizeChange={datasetPagination.setPageSize}/>
+    {error ? <section className="enterprise-error" role="alert">
+      <div><strong>Unable to load AI infrastructure</strong><p>{error}</p></div>
+      <Button onClick={() => void load()} variant="outline">Try again</Button>
+    </section> : null}
+
+    {loading && !snapshot ? <LoadingState label="Loading administration overview" rows={4}/> : null}
+
+    {snapshot ? <>
+      <section aria-label="AI infrastructure overview" className="enterprise-metric-grid">
+        <MetricCard label="Registered services" value={String(snapshot.services.length)} detail={`${enabledServices} enabled · ${snapshot.services.length - enabledServices} disabled`}/>
+        <MetricCard label="Healthy services" value={String(healthyServices)} detail={`${snapshot.services.length - healthyServices} require attention or a health check`}/>
+        <MetricCard label="Deployed models" value={String(snapshot.models.deployed)} detail={`${snapshot.models.total} registered · ${snapshot.models.versions} versions`}/>
+        <MetricCard label="Active processing" value={String(activeJobs)} detail={`${snapshot.jobs.completed} completed · ${snapshot.jobs.failed} failed`}/>
       </section>
 
-      <section className="enterprise-panel admin-activity">
-        <header><div><span className="section-kicker">Traceability</span><h2>Recent activity</h2></div><Link to="/admin/audit-logs">View audit log</Link></header>
-        <div className="activity-feed">{snapshot?.activity.map((item) => <article key={item.id}><span className="activity-dot"/><div><strong>{item.action.replaceAll("_", " ")}</strong><p>{item.module} · {item.record || "system"}</p><small>{new Date(item.at).toLocaleString()} · {item.actor}</small></div></article>)}
-        {!loading && !snapshot?.activity.length && <EmptyState compact description="Administrative changes will appear here." title="No recent activity"/>}</div>
+      <section className="enterprise-panel">
+        <header>
+          <div><h2>AI service health</h2><p>Canonical service state returned by AISVC-01.</p></div>
+          <Link to="/admin/ai-models">Manage AI services <ArrowRight size={15}/></Link>
+        </header>
+        {snapshot.services.length ? <div className="enterprise-table-wrap"><table>
+          <caption className="sr-only">Registered AI service health</caption>
+          <thead><tr><th>Service</th><th>Environment</th><th>State</th><th>Health</th><th>Version</th><th>Last checked</th></tr></thead>
+          <tbody>{snapshot.services.map((service) => <tr key={service.ai_service_id}>
+            <td><strong>{service.service_name}</strong></td>
+            <td>{service.environment}</td>
+            <td><StatusBadge status={service.enabled ? "enabled" : "disabled"}/></td>
+            <td><StatusBadge status={service.health_status}/></td>
+            <td>{service.service_version || "Not reported"}</td>
+            <td>{service.last_health_checked_at ? new Date(service.last_health_checked_at).toLocaleString() : "Not checked"}</td>
+          </tr>)}</tbody>
+        </table></div> : <EmptyState compact description="Register an AI service to begin infrastructure monitoring." icon={Bot} title="No AI services registered"/>}
       </section>
-    </div>
+    </> : null}
 
-    <section className="enterprise-panel">
-      <header><div><span className="section-kicker">Evaluation</span><h2>Model performance</h2><p>Deployed and candidate versions with metrics appropriate to their model type.</p></div><Link to="/admin/ai-models">Manage models <ArrowRight size={15}/></Link></header>
-      <div className="enterprise-table-wrap"><table><caption className="sr-only">AI model performance</caption><thead><tr><th>Model</th><th>Version</th><th>State</th><th className="numeric">Accuracy</th><th className="numeric">Precision</th><th className="numeric">Recall</th><th className="numeric">F1 / RMSE</th></tr></thead><tbody>
-        {modelPagination.visibleRows.map((row) => <tr key={row.id}><td><strong>{row.model}</strong><small>{row.type}</small></td><td>{row.version}</td><td><StatusBadge status={row.deployed ? "deployed" : "draft"}/></td><td className="numeric">{metric(row.accuracy, "%")}</td><td className="numeric">{metric(row.precision, "%")}</td><td className="numeric">{metric(row.recall, "%")}</td><td className="numeric">{row.f1 !== null ? metric(row.f1, "%") : row.rmse !== null ? row.rmse.toFixed(2) : "Not evaluated"}</td></tr>)}
-        {!loading && !snapshot?.modelRows.length && <tr><td colSpan={7}><EmptyState compact description="Register a model and evaluation metrics to populate this view." title="No model versions found"/></td></tr>}
-      </tbody></table></div>
-      <TablePagination page={modelPagination.page} pageSize={modelPagination.pageSize} total={snapshot?.modelRows.length ?? 0} onPageChange={modelPagination.setPage} onPageSizeChange={modelPagination.setPageSize}/>
+    <section aria-label="Authorized administration modules" className="admin-module-preview">
+      {visibleModules.map((module) => {
+        const Icon = module.icon;
+        return <Link className="panel" key={module.href} to={module.href}>
+          <Icon/>
+          <span><strong>{module.label}</strong><small>{module.detail}</small></span>
+          <ArrowRight/>
+        </Link>;
+      })}
     </section>
+
+    {!visibleModules.length ? <EmptyState description="Your account has no administration module permissions. Ask another System Administrator to review the role assignment." icon={ShieldCheck} title="No administration modules available"/> : null}
   </div>;
 }

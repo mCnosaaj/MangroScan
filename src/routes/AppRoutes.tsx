@@ -2,8 +2,11 @@ import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { PermissionRoute } from "../components/auth/PermissionRoute";
 import { ProtectedRoute } from "../components/auth/ProtectedRoute";
+import { RoleRoute } from "../components/auth/RoleRoute";
+import { WorkspaceDataGate } from "../components/auth/WorkspaceDataGate";
 import { useAuth } from "../context/AuthContext";
 import { APP_ROLE } from "../lib/authz";
+import { resolveDefaultRoute } from "../lib/defaultRoute";
 import { MainLayout } from "../layouts/MainLayout";
 import { AdminLoginPage } from "../pages/AdminLoginPage";
 import { LoginPage } from "../pages/LoginPage";
@@ -43,13 +46,11 @@ const ValidationCreate = lazy(() => import("../pages/workflow/ResearcherValidati
 const ValidationWorkspace = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationWorkspacePage})));
 const ConfidenceReview = lazy(() => import("../pages/workflow/ConfidenceReviewPage").then((m) => ({default:m.ConfidenceReviewPage})));
 const TrainingData = lazy(() => import("../pages/admin/TrainingDataPage").then((m) => ({default:m.TrainingDataPage})));
+const AdminDashboard = lazy(() => import("../pages/admin/AdminDashboardPage").then((m) => ({default:m.AdminDashboardPage})));
 
 function HomeRedirect() {
   const { profile } = useAuth();
-  if (profile?.role === APP_ROLE.systemAdministrator) return <Navigate replace to="/admin/ai-models" />;
-  if (profile?.role === APP_ROLE.researcher) return <Navigate replace to="/research/missions" />;
-  if (profile?.role === APP_ROLE.droneOperator) return <Navigate replace to="/operator/missions" />;
-  if (profile?.role === APP_ROLE.environmentalSpecialist) return <Navigate replace to="/environment/validation-dashboard" />;
+  return <Navigate replace to={resolveDefaultRoute(profile?.role ?? null, profile?.permissions ?? [])} />;
 }
 
 function Fallback() {
@@ -70,8 +71,10 @@ export function AppRoutes() {
         <Route path="/account" element={<ChangePasswordPage/>}/>
         <Route path="/change-password" element={<ChangePasswordPage/>}/>
         <Route index element={<HomeRedirect/>}/>
+        <Route element={<RoleRoute allowed={[APP_ROLE.systemAdministrator]}/>}>
+          <Route path="/admin/dashboard" element={<AdminDashboard/>}/>
+        </Route>
         <Route element={<PermissionRoute required={["ai_models.read"]}/>}>
-          <Route path="/admin/dashboard" element={<Navigate replace to="/admin/ai-models"/>}/>
           <Route path="/admin/training-datasets" element={<TrainingData/>}/>
           <Route path="/admin/training-datasets/:datasetId" element={<TrainingData/>}/>
           <Route path="/admin/training-datasets/:datasetId/items" element={<TrainingData/>}/>
@@ -79,12 +82,12 @@ export function AppRoutes() {
 
         <Route element={<PermissionRoute required={["drones.read"]}/>}>
           <Route path="/admin/hardware" element={<Navigate replace to="/admin/hardware/drones"/>}/>
-          <Route path="/admin/hardware/drones" element={<Hardware/>}/>
-          <Route path="/admin/hardware/drones/:droneId" element={<Hardware/>}/>
+          <Route path="/admin/hardware/drones" element={<WorkspaceDataGate><Hardware/></WorkspaceDataGate>}/>
+          <Route path="/admin/hardware/drones/:droneId" element={<WorkspaceDataGate><Hardware/></WorkspaceDataGate>}/>
         </Route>
         <Route element={<PermissionRoute required={["sensors.manage"]}/>}>
-          <Route path="/admin/hardware/sensors" element={<Hardware/>}/>
-          <Route path="/admin/hardware/sensors/:sensorId" element={<Hardware/>}/>
+          <Route path="/admin/hardware/sensors" element={<WorkspaceDataGate><Hardware/></WorkspaceDataGate>}/>
+          <Route path="/admin/hardware/sensors/:sensorId" element={<WorkspaceDataGate><Hardware/></WorkspaceDataGate>}/>
         </Route>
         <Route element={<PermissionRoute required={["sensor_calibrations.manage"]}/>}>
           <Route path="/admin/hardware/calibrations" element={<EndpointUnavailablePage endpointIds="CAL-01" feature="Sensor calibration records"/>}/>
@@ -120,8 +123,8 @@ export function AppRoutes() {
           <Route path="/admin/audit-logs" element={<Audit/>}/>
         </Route>
         <Route element={<PermissionRoute required={["sites.read"]}/>}>
-          <Route path="/admin/survey-sites" element={<Sites/>}/>
-          <Route path="/admin/survey-sites/new" element={<Sites/>}/>
+          <Route path="/admin/survey-sites" element={<WorkspaceDataGate><Sites/></WorkspaceDataGate>}/>
+          <Route path="/admin/survey-sites/new" element={<WorkspaceDataGate><Sites/></WorkspaceDataGate>}/>
           <Route path="/admin/survey-sites/:siteId" element={<SurveySiteWorkspace/>}/>
           <Route path="/admin/survey-sites/:siteId/boundaries" element={<SiteGeometryManagement kind="boundary"/>}/>
           <Route path="/admin/survey-sites/:siteId/plots" element={<SiteGeometryManagement kind="plot"/>}/>
@@ -148,7 +151,7 @@ export function AppRoutes() {
           <Route path="/research/sites/:siteId/boundaries" element={<SiteGeometryManagement kind="boundary"/>}/>
           <Route path="/research/sites/:siteId/plots" element={<SiteGeometryManagement kind="plot"/>}/>
           <Route path="/research/sites/:siteId" element={<SurveySiteWorkspace/>}/>
-          <Route path="/research/sites/*" element={<Sites/>}/>
+          <Route path="/research/sites/*" element={<WorkspaceDataGate><Sites/></WorkspaceDataGate>}/>
         </Route>
         <Route element={<PermissionRoute required={["missions.read"]}/>}>
           <Route path="/research/missions" element={<MissionIndex/>}/>
@@ -157,9 +160,9 @@ export function AppRoutes() {
           <Route path="/research/missions/resources" element={<MissionIndex/>}/>
           <Route path="/research/missions/:missionId" element={<MissionWorkspace/>}/>
           <Route path="/research/missions/:missionId/results" element={<MissionResultsMap/>}/>
-          <Route path="/research/missions/:missionId/team" element={<Missions/>}/>
-          <Route path="/research/missions/:missionId/resources" element={<Missions/>}/>
-          <Route path="/research/missions/:missionId/flights/*" element={<Flights/>}/>
+          <Route path="/research/missions/:missionId/team" element={<WorkspaceDataGate><Missions/></WorkspaceDataGate>}/>
+          <Route path="/research/missions/:missionId/resources" element={<WorkspaceDataGate><Missions/></WorkspaceDataGate>}/>
+          <Route path="/research/missions/:missionId/flights/*" element={<WorkspaceDataGate><Flights/></WorkspaceDataGate>}/>
         </Route>
         <Route element={<PermissionRoute required={["results.read"]}/>}>
           <Route path="/research/confidence-review" element={<ConfidenceReview/>}/>
@@ -181,7 +184,7 @@ export function AppRoutes() {
           <Route path="/environment/validation/new" element={<ValidationCreate/>}/>
         </Route>
         <Route element={<PermissionRoute required={["reports.read"]}/>}>
-          <Route path="/research/reports/*" element={<Reports/>}/><Route path="/research/exports" element={<Reports/>}/><Route path="/environment/reports/*" element={<Reports/>}/>
+          <Route path="/research/reports/*" element={<WorkspaceDataGate><Reports/></WorkspaceDataGate>}/><Route path="/research/exports" element={<WorkspaceDataGate><Reports/></WorkspaceDataGate>}/><Route path="/environment/reports/*" element={<WorkspaceDataGate><Reports/></WorkspaceDataGate>}/>
         </Route>
         <Route element={<PermissionRoute required={["share_links.manage"]}/>}>
           <Route path="/research/share-links" element={<EndpointUnavailablePage endpointIds="VIEW-01..04" feature="Saved views and public sharing"/>}/>
@@ -196,13 +199,13 @@ export function AppRoutes() {
         <Route element={<PermissionRoute required={["missions.read"]}/>}>
           <Route path="/operator/missions" element={<MissionIndex/>}/>
           <Route path="/operator/missions/:missionId" element={<MissionWorkspace/>}/>
-          <Route path="/operator/recapture" element={<Flights/>}/>
+          <Route path="/operator/recapture" element={<WorkspaceDataGate><Flights/></WorkspaceDataGate>}/>
         </Route>
         <Route element={<PermissionRoute required={["validation.read"]}/>}>
           <Route path="/environment/validation-dashboard" element={<MissionApprovals/>}/>
         </Route>
         <Route element={<PermissionRoute required={["flights.create"]}/>}>
-          <Route path="/operator/flights" element={<Flights/>}/>
+          <Route path="/operator/flights" element={<WorkspaceDataGate><Flights/></WorkspaceDataGate>}/>
         </Route>
         <Route element={<PermissionRoute required={["flights.read"]}/>}>
           <Route path="/missions/:missionId/flights/:flightSessionId" element={<FlightWorkspace/>}/>

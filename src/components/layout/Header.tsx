@@ -90,7 +90,9 @@ export function Header({ mobileNavigationOpen, navigationCollapsed, onNavigation
   }, [accountOpen]);
 
   const toggleNotifications = () => {
-    setNotificationOpen((current) => !current);
+    const nextOpen = !notificationOpen;
+    setNotificationOpen(nextOpen);
+    if (nextOpen) void refreshNotifications();
   };
 
   return (
