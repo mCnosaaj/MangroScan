@@ -293,6 +293,23 @@ Every response includes an `X-Request-ID` header. Include the same value when re
 
 Polygon rings must be closed and valid according to backend geometry validation.
 
+### Report Markdown persistence
+
+RPT-02 and RPT-04 `summary`, `interpretation`, `limitations`, and
+`recommendations` are UTF-8 Markdown source carried in ordinary JSON strings and
+stored in the existing PostgreSQL `TEXT` columns. Laravel trims only the outer
+boundary, preserves interior Markdown and line breaks, normalizes a blank optional
+field to JSON `null`, and returns source rather than rendered HTML. Each field is
+limited to 20,000 Markdown-source characters.
+
+Supported authoring is paragraphs and line breaks, headings, bold/italic emphasis,
+ordered and unordered lists, block quotes, inline/fenced code, and links using only
+`http`, `https`, or `mailto`. Raw HTML, scripts, styles, iframes, images/media,
+data or JavaScript URLs, tables, task-list controls, and editor-specific formats
+are outside the contract. Frontend display must disable raw HTML and sanitize the
+rendered tree. `report_title`, `audience`, operational notes/descriptions,
+`mission_objective`, dataset descriptions, and annotation JSON remain non-Markdown.
+
 ## Primary role reference
 
 ### System Administrator
@@ -9042,6 +9059,10 @@ Representative response using only implemented keys (full resource fields are li
 | `recommendations` | Nullable trimmed string, max 20,000 characters | No |
 | `formats` | Nullable array of 1–5 distinct values: `pdf`, `csv`, `xlsx`, `geojson`, `kml` | No |
 
+`summary`, `interpretation`, `limitations`, and `recommendations` use the Report
+Markdown persistence contract above. Send Markdown source, not HTML or an editor
+document model. Existing plain text remains valid Markdown-compatible source.
+
 **Wire example**
 
 ```http
@@ -9205,6 +9226,9 @@ The `source_summary` always contains all five groups. Counts are integers; all s
 `Partial report fields`
 
 At least one field is required. Editable fields are `report_title`, `report_type`, `report_status`, `audience`, `summary`, `interpretation`, `limitations`, `recommendations`, and `formats`. All RPT-02 normalization and validation rules apply. `report_status` accepts only `draft` or `archived`; generation and approval states cannot be set here.
+
+The four long-form report fields retain the RPT-02 Markdown-source contract.
+Omitting one preserves its existing source; sending JSON `null` clears it.
 
 **Wire example**
 

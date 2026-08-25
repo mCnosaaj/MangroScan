@@ -34,7 +34,7 @@ work is committed.
 | `LAYER-02`, `CONF-01..02` | AVAILABLE | Integrated | Layer build and confidence review | Researchers can queue selected mission-layer refreshes and review mission-scoped confidence results without overwriting original model scores or predictions. |
 | `VAL-01..04` | AVAILABLE | Integrated | Validation scopes, sessions, and workspace | Mission/site/plot lineage comes from Laravel; workspace geometry uses EPSG:4326 and excludes private paths. |
 | `GT-01`, `MATCH-01`, `ACC-01`, `VAL-05` | AVAILABLE | Integrated | Ground truth, decisions, accuracy, completion | Decision-specific payloads preserve original predictions; all six fresh metrics are required before final completion. |
-| `RPT-01..06` | AVAILABLE | Integrated | Report registry and lifecycle | Draft, live source preview, edit/archive, idempotent PDF generation, and approval/rejection use Laravel. |
+| `RPT-01..06` | AVAILABLE | Integrated | Report registry and lifecycle | Draft, live source preview, edit/archive, idempotent PDF generation, and approval/rejection use Laravel. RPT-02/RPT-04 report prose round-trips the documented Markdown source contract through one shared editor and sanitized read-only renderer. |
 | `EXP-01..03` | AVAILABLE | Integrated | Canonical result exports | Queueing, safe registry metadata, and audited temporary downloads expose no permanent storage path. |
 | `DASH-01..02` | AVAILABLE | Integrated | Researcher/Specialist overview and mission analytics | Researcher and Environmental Specialist land on their DASH-01 overview when `results.read` is effective. The five overview groups and six mission-detail groups render only server-returned evidence. System Administrator does not probe DASH-01 because the seeded role intentionally lacks `results.read`; its dashboard uses the canonical AISVC-01 administration overview. |
 | `VIEW-01..04` | UNDER CONSTRUCTION | Under Construction | Saved views and sharing | Saved-view and public-sharing routes show unavailable states and issue no requests. |
@@ -73,7 +73,14 @@ The shared modal previously tied its focus-initialization effect to the `onClose
 
 ## Long-form content compatibility
 
-The long-form field audit is recorded in `docs/LONG_FORM_EDITOR_AUDIT.md`. Current request contracts define plain strings (and ANN-03 defines structured JSON) without an HTML, Markdown, or rich-document format. The frontend therefore retains compatible controlled textareas and escaped React rendering; it does not install a WYSIWYG framework, store undocumented markup, or render untrusted HTML. Rich-text adoption requires an explicit versioned storage and sanitation contract from Laravel first.
+The long-form field audit is recorded in `docs/LONG_FORM_EDITOR_AUDIT.md`. Laravel
+now authorizes UTF-8 Markdown source only for RPT-02/RPT-04 `summary`,
+`interpretation`, `limitations`, and `recommendations`, each limited to 20,000
+source characters. Those fields use the shared Tiptap `RichTextEditor` and reopen
+the Markdown returned by Laravel. Read-only rendering disables raw HTML, applies
+an explicit element allowlist plus `rehype-sanitize`, and accepts only `http`,
+`https`, and `mailto` links. Every other audited prose field stays plaintext and
+ANN-03 remains structured JSON; no undocumented markup format was introduced.
 
 ## Authenticated browser QA environment
 

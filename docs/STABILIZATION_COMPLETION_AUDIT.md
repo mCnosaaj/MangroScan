@@ -17,7 +17,7 @@ This audit maps the brief's definitions of done to current repository evidence. 
 | Role-permission editor | RBAC-05 preloads the complete assignment set; explicit edit/cancel, added/removed/unchanged confirmation, RBAC-04 replacement, and RBAC-05 read-back are covered in the production-build browser journey | Proven in isolated production build |
 | Input focus | Shared modal focus lifecycle no longer restarts on each controlled value change; real Chrome regression covers typing, editing, Tab, Escape, and focus restoration in two forms | Proven |
 | Dataset and annotation workflow | DATASET-01..03 and ANN-01..04 adapters, routes, navigation, loading/empty/error states, mutation UI, contract tests, and production-build browser lifecycle | Proven |
-| Rich-text suitability | Long-form audit finds only plaintext strings and ANN-03 structured JSON. The brief explicitly requires retaining a compatible textarea when format semantics are ambiguous | Contract-constrained — no safe rich-text field currently exists |
+| Rich-text workflow | Laravel now authorizes Markdown source for only the four RPT-02/RPT-04 prose fields. One shared Tiptap editor, sanitized React Markdown display, exact source limit, persistence/read-back, focus, unsafe-content, and 390px browser checks cover the workflow | Proven in isolated production build |
 | Impeccable consistency | Existing design system preserved; bounded audit recorded; raw telemetry stacks consolidated; current detector has advisory findings only | Proven for modified scope |
 | Final browser QA | Isolated production-build role, validation, data lifecycle, focus, desktop, and 390px checks pass | Partial — live Laravel login is externally blocked |
 
@@ -31,14 +31,11 @@ This audit maps the brief's definitions of done to current repository evidence. 
 - Role administration: `GET /roles/{id}/permissions`, deliberate `PUT /roles/{id}/permissions`, then authoritative `GET` read-back.
 - Training data: `GET/POST /training-datasets` and `POST /training-datasets/{id}/items`.
 - Annotation: `GET/POST /annotation/projects`, `PUT /annotation/items/{id}/objects`, and `POST /annotation/projects/{id}/exports`.
+- Report Markdown: RPT-03 source opens in the editor; RPT-04 receives Markdown strings and its response is reopened as authoritative content. Raw HTML and unsafe link schemes are excluded from display.
 
 The production-build browser harness checks every protected resource request carries the token returned for the signed-in test identity and fails any unexpected API request.
 
 ## Remaining contract and environment blockers
-
-### Rich-text persistence contract
-
-No current manual entry authorizes HTML, Markdown, or a versioned rich-document format. Adding a WYSIWYG would silently change persistence semantics and could not satisfy reopen/display/sanitation acceptance criteria. `docs/LONG_FORM_EDITOR_AUDIT.md` records the exact backend contract needed before adoption.
 
 ### Live authenticated browser identities
 
