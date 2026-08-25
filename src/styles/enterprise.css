@@ -1605,10 +1605,17 @@ td > .app-empty-state { margin: -1px; }
 .result-map-surface__heading > span { color: var(--text-muted); font-size: 11px; }
 .result-map-surface > .spatial-map-shell { border-color: color-mix(in srgb,var(--mode-color) 24%,var(--border)); }
 .result-map-grid .result-insight { border-top: 3px solid var(--mode-color); }
+.layer-build-panel { align-items: center; display: grid; gap: 22px; grid-template-columns: minmax(240px,.75fr) minmax(0,1.25fr); padding: 18px; }
+.layer-build-panel h2 { font-size: 15px; margin: 0; }
+.layer-build-panel p { color: var(--text-muted); font-size: 11px; line-height: 1.5; margin: 5px 0 0; max-width: 62ch; }
+.layer-build-options { display: grid; gap: 8px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.layer-build-options .app-choice { background: var(--surface-muted); border: 1px solid var(--border); border-radius: 10px; min-width: 0; padding: 10px 12px; }
 @media (max-width: 760px) {
   .result-mode-tabs { display: flex; }
   .result-mode-tabs button { flex: 0 0 150px; }
   .result-map-surface { padding: 10px; }
+  .layer-build-panel { grid-template-columns: 1fr; }
+  .layer-build-options { grid-template-columns: 1fr; }
 }
 
 /* Administration surfaces */

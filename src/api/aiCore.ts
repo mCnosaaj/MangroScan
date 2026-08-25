@@ -56,7 +56,7 @@ export interface ProcessingJobResource {
   mission_id: string;
   flight_session_id?: string | null;
   job_type: "image_quality" | "detection" | "classification" | "photogrammetry" | "full_pipeline";
-  job_status: "pending" | "queued" | "running" | "completed" | "failed";
+  job_status: "pending" | "queued" | "running" | "completed" | "failed" | "cancelled";
   input_summary?: Record<string, unknown> | unknown[] | null;
   output_summary?: Record<string, unknown> | unknown[] | null;
   started_at?: string | null;
@@ -99,5 +99,6 @@ export function createAiApi(client: ApiClient) {
     createJob: (body: { mission_id: string; flight_session_id?: string; job_type: "detection" | "classification" | "full_pipeline"; media_ids: string[]; parameters?: Record<string, unknown> | unknown[] }, idempotencyKey: string) => unwrap(client.request<Envelope<{ processing_job_id: string; job_status: "queued" }>>("/processing-jobs", { method: "POST", body, idempotencyKey })),
     getJob: (id: string) => unwrap(client.request<Envelope<ProcessingJobDetail>>(`/processing-jobs/${id}`)),
     retryJob: (id: string, reason: string | undefined, idempotencyKey: string) => unwrap(client.request<Envelope<ProcessingJobResource>>(`/processing-jobs/${id}/retry`, { method: "POST", body: reason ? { reason } : {}, idempotencyKey })),
+    cancelJob: (id: string, reason?: string) => unwrap(client.request<Envelope<ProcessingJobResource>>(`/processing-jobs/${id}/cancel`, { method: "POST", body: reason?.trim() ? { reason: reason.trim() } : {} })),
   };
 }

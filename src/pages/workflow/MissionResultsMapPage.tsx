@@ -1,11 +1,14 @@
-import { Hourglass, Leaf, Ruler, ShieldCheck, TreePine, type LucideIcon } from "lucide-react";
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Hourglass, Layers3, Leaf, Ruler, ShieldCheck, TreePine, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
 import { resultsApi, type LayerResource } from "../../api/results";
+import { AppCheckbox } from "../../components/common/AppForm";
+import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { LoadingState } from "../../components/common/LoadingState";
 import { PageHeader } from "../../components/common/PageHeader";
 import { SpatialWorkspaceMap, type SpatialLayer } from "../../components/maps/SpatialWorkspaceMap";
+import { useAuth } from "../../context/AuthContext";
 import { mapVisualizationService } from "../../services/mapVisualizationService";
 
 type ResultMode = "tree" | "species" | "height" | "age" | "validation";
@@ -16,23 +19,49 @@ const MODES: ReadonlyArray<{ id: ResultMode; label: string; description: string;
   { id: "age", label: "Age approximation", description: "Modeled ranges", color: "#A66A2C", icon: Hourglass },
   { id: "validation", label: "Validation", description: "Review status", color: "#B44852", icon: ShieldCheck },
 ];
+const BUILDABLE_LAYERS: ReadonlyArray<{ id: LayerResource["layer_type"]; label: string }> = [
+  { id: "tree_points", label: "Tree points" },
+  { id: "species_map", label: "Species map" },
+  { id: "canopy_height", label: "Canopy height" },
+  { id: "orthomosaic", label: "Orthomosaic" },
+];
 
 export function MissionResultsMapPage() {
   const { missionId = "" } = useParams();
+  const { profile } = useAuth();
   const [mode, setMode] = useState<ResultMode>("tree");
   const [features, setFeatures] = useState<GeoJSON.Feature[]>([]);
   const [configuredLayers, setConfiguredLayers] = useState<LayerResource[]>([]);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
+  const [building, setBuilding] = useState(false);
+  const [buildSelection, setBuildSelection] = useState<LayerResource["layer_type"][]>(["tree_points", "species_map", "canopy_height"]);
 
-  useEffect(() => {
+  const load = useCallback(async () => {
     setLoading(true);
     setError("");
-    void Promise.all([mapVisualizationService.results(missionId), resultsApi.listLayers(missionId)])
-      .then(([result, layers]) => { setFeatures(result.features ?? []); setConfiguredLayers(layers); })
-      .catch((failure: unknown) => setError(failure instanceof Error ? failure.message : "AI results unavailable"))
-      .finally(() => setLoading(false));
+    try {
+      const [result, layers] = await Promise.all([mapVisualizationService.results(missionId), resultsApi.listLayers(missionId)]);
+      setFeatures(result.features ?? []);
+      setConfiguredLayers(layers);
+    } catch (failure: unknown) { setError(failure instanceof Error ? failure.message : "AI results unavailable"); }
+    finally { setLoading(false); }
   }, [missionId]);
+  useEffect(() => { void load(); }, [load]);
+
+  const buildLayers = async () => {
+    if (!buildSelection.length) return;
+    setBuilding(true);
+    setError("");
+    setNotice("");
+    try {
+      const job = await resultsApi.buildLayers(missionId, { layer_types: buildSelection });
+      setNotice(`Layer build queued as job ${job.job_id}. Existing layers remain visible while refreshed outputs are generated.`);
+      await load();
+    } catch (failure: unknown) { setError(failure instanceof Error ? failure.message : "The layer build could not be queued."); }
+    finally { setBuilding(false); }
+  };
 
   const current = MODES.find((item) => item.id === mode)!;
   const layer = useMemo<SpatialLayer[]>(() => [{ id: mode, label: current.label, color: current.color, features }], [current, features, mode]);
@@ -45,7 +74,7 @@ export function MissionResultsMapPage() {
       eyebrow="Mission-aware analysis"
       title="AI results explorer"
       description="Interpret detection, species, canopy height, approximate age, and validation evidence without losing mission, flight, model, or source-file provenance."
-      actions={<Link className="button button--outline" to={`/research/missions/${missionId}`}>Back to mission journey</Link>}
+      actions={<><Link className="button button--outline" to={`/research/missions/${missionId}`}>Back to mission journey</Link>{profile?.permissions.includes("processing_jobs.create") ? <Button icon={<Layers3 size={16}/>} onClick={() => void buildLayers()} loading={building} disabled={!buildSelection.length}>Build selected layers</Button> : null}</>}
     />
     <nav className="result-mode-tabs" aria-label="AI result modes">
       {MODES.map((item) => {
@@ -54,6 +83,7 @@ export function MissionResultsMapPage() {
       })}
     </nav>
     {error ? <section className="enterprise-error"><div><strong>No AI results are available</strong><p>{error}. Confirm that an approved flight completed processing.</p></div></section> : null}
+    {notice ? <section className="success-message" aria-live="polite">{notice}</section> : null}
     <section className="result-map-grid" style={{ "--mode-color": current.color } as CSSProperties}>
       <div className="panel result-map-surface"><div className="result-map-surface__heading"><div><span className="section-kicker">Spatial evidence</span><h2>{current.label}</h2></div><span>{current.description}</span></div>{loading ? <LoadingState label="Loading mission spatial results" rows={5}/> : <SpatialWorkspaceMap layers={layer} height={590}/>}</div>
       <aside className="panel result-insight">
@@ -65,6 +95,6 @@ export function MissionResultsMapPage() {
       </aside>
     </section>
     <section className="panel table-panel"><div className="panel__header"><div><span className="section-kicker">Map configuration</span><h2>Configured geospatial outputs</h2></div><span>{configuredLayers.length} layers</span></div><div className="table-scroll"><table><thead><tr><th>Layer</th><th>Type</th><th>Default visibility</th><th>Style configuration</th></tr></thead><tbody>{configuredLayers.map((item) => <tr key={item.layer_id}><td><strong>{item.layer_name}</strong></td><td>{item.layer_type.replaceAll("_", " ")}</td><td>{item.is_visible_default ? "Visible" : "Hidden"}</td><td>{item.style_config ? JSON.stringify(item.style_config) : "Default"}</td></tr>)}{!configuredLayers.length ? <tr><td colSpan={4}><EmptyState compact description="Generated layers will appear here when the backend exposes them." title="No configured output layers"/></td></tr> : null}</tbody></table></div></section>
-    <section className="contextual-empty"><strong>Layer generation controls are not available yet</strong><p>This explorer reads existing layer metadata and canonical tree GeoJSON without sending unsupported build requests.</p></section>
+    {profile?.permissions.includes("processing_jobs.create") ? <section className="panel layer-build-panel"><div><h2>Refresh map outputs</h2><p>Choose only the mission layers that need rebuilding. The API queues this work and preserves the current map until replacements are ready.</p></div><div className="layer-build-options">{BUILDABLE_LAYERS.map((item) => <AppCheckbox checked={buildSelection.includes(item.id)} key={item.id} label={item.label} onChange={(event) => setBuildSelection((current) => event.target.checked ? [...current, item.id] : current.filter((value) => value !== item.id))}/>)}</div></section> : null}
   </div>;
 }
