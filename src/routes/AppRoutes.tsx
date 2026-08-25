@@ -38,6 +38,9 @@ const SiteGeometryManagement = lazy(() => import("../pages/workflow/ResearcherSu
 const ResearcherCapturedAssets = lazy(() => import("../pages/workflow/ResearcherCapturedAssetsPage").then((m) => ({default:m.ResearcherCapturedAssetsPage})));
 const RoleDashboard = lazy(() => import("../pages/workflow/RoleDashboardPage").then((m) => ({default:m.RoleDashboardPage})));
 const MissionAnalytics = lazy(() => import("../pages/workflow/MissionAnalyticsPage").then((m) => ({default:m.MissionAnalyticsPage})));
+const ValidationIndex = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationIndexPage})));
+const ValidationCreate = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationCreatePage})));
+const ValidationWorkspace = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationWorkspacePage})));
 
 function HomeRedirect() {
   const { profile } = useAuth();
@@ -166,8 +169,14 @@ export function AppRoutes() {
           <Route path="/research/captured-assets/:mediaId" element={<ResearcherCapturedAssets/>}/>
         </Route>
         <Route element={<PermissionRoute required={["validation.read"]}/>}>
-          <Route path="/research/validation/*" element={<EndpointUnavailablePage endpointIds="VAL-01..05, GT-01, MATCH-01, ACC-01" feature="Field validation and ground truth"/>}/>
-          <Route path="/environment/validation/*" element={<EndpointUnavailablePage endpointIds="VAL-01..05, GT-01, MATCH-01, ACC-01" feature="Field validation and ground truth"/>}/>
+          <Route path="/research/validation" element={<ValidationIndex/>}/>
+          <Route path="/research/validation/:validationSessionId" element={<ValidationWorkspace/>}/>
+          <Route path="/environment/validation" element={<ValidationIndex/>}/>
+          <Route path="/environment/validation/:validationSessionId" element={<ValidationWorkspace/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["validation.create"]}/>}>
+          <Route path="/research/validation/new" element={<ValidationCreate/>}/>
+          <Route path="/environment/validation/new" element={<ValidationCreate/>}/>
         </Route>
         <Route element={<PermissionRoute required={["reports.read"]}/>}>
           <Route path="/research/reports/*" element={<Reports/>}/><Route path="/research/exports" element={<Reports/>}/><Route path="/environment/reports/*" element={<Reports/>}/>
