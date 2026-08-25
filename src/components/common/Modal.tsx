@@ -24,24 +24,33 @@ export function Modal({
   children,
 }: ModalProps) {
   const dialogRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
   const titleId = useId();
   const descriptionId = useId();
 
   useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
     if (!open) return undefined;
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const focusableSelector = [
+    const focusableSelectors = [
       "a[href]",
       "button:not([disabled])",
       "textarea:not([disabled])",
       "input:not([disabled])",
       "select:not([disabled])",
       "[tabindex]:not([tabindex='-1'])",
-    ].join(",");
+    ];
+    const focusableSelector = focusableSelectors.join(",");
+    const contentFocusableSelector = focusableSelectors
+      .map((selector) => `.modal__content ${selector}`)
+      .join(",");
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
-        onClose();
+        onCloseRef.current();
         return;
       }
 
@@ -68,7 +77,8 @@ export function Modal({
     document.addEventListener("keydown", handleKeyDown);
     document.body.style.overflow = "hidden";
     window.setTimeout(() => {
-      const firstFocusable = dialogRef.current?.querySelector<HTMLElement>(focusableSelector);
+      const firstFocusable = dialogRef.current?.querySelector<HTMLElement>(contentFocusableSelector)
+        ?? dialogRef.current?.querySelector<HTMLElement>(focusableSelector);
       (firstFocusable ?? dialogRef.current)?.focus();
     }, 0);
 
@@ -77,7 +87,7 @@ export function Modal({
       document.body.style.overflow = "";
       previouslyFocused?.focus();
     };
-  }, [onClose, open]);
+  }, [open]);
 
   if (!open) return null;
 
