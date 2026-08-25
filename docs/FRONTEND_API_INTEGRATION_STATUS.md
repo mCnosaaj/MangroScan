@@ -74,3 +74,7 @@ The shared modal previously tied its focus-initialization effect to the `onClose
 ## Long-form content compatibility
 
 The long-form field audit is recorded in `docs/LONG_FORM_EDITOR_AUDIT.md`. Current request contracts define plain strings (and ANN-03 defines structured JSON) without an HTML, Markdown, or rich-document format. The frontend therefore retains compatible controlled textareas and escaped React rendering; it does not install a WYSIWYG framework, store undocumented markup, or render untrusted HTML. Rich-text adoption requires an explicit versioned storage and sanitation contract from Laravel first.
+
+## Authenticated browser QA environment
+
+The role browser suite now targets the canonical Administrator, Researcher, and Environmental Specialist dashboards, Dashboard-first navigation, Administrator role-management route, Specialist mission visibility/read-only controls, notifications, and responsive Specialist layouts. Its production build and type-check complete, but the configured Laravel environment rejects the documented local seed credentials at `POST /api/v1/auth/login` with HTTP 401 and “The provided credentials are invalid.” Authenticated screenshots and runtime route assertions remain externally blocked until matching Laravel test identities are provisioned or `UX_ADMIN_EMAIL`, `UX_RESEARCHER_EMAIL`, `UX_SPECIALIST_EMAIL`, and `UX_SEED_PASSWORD` are supplied for that environment.
