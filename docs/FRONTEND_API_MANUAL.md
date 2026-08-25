@@ -36,11 +36,11 @@ For a physical Expo device, `localhost` means the phone itself. Use a reachable 
 | 🚧 UNDER CONSTRUCTION | Planned or actively being built; do not use as a production dependency. |
 | ⛔ BLOCKED / UNDER CONSTRUCTION | Not implemented and waiting on a documented prerequisite or decision. |
 
-Current inventory: **141 endpoints**, **117 available**, **20 under construction**, **4 blocked**, and **0 testing**.
+Current inventory: **142 endpoints**, **118 available**, **20 under construction**, **4 blocked**, and **0 testing**.
 
 ## Currently available endpoints
 
-`SYS-01`, `SYS-02`, `AUTH-01`, `AUTH-02`, `AUTH-03`, `AUTH-05`, `AUTH-06`, `AUTH-07`, `AUTH-08`, `ORG-01`, `ORG-02`, `ORG-03`, `ORG-04`, `USR-01`, `USR-02`, `USR-03`, `USR-04`, `USR-05`, `RBAC-01`, `RBAC-02`, `RBAC-03`, `RBAC-04`, `SITE-01`, `SITE-02`, `SITE-03`, `SITE-04`, `BOUND-01`, `BOUND-02`, `BOUND-03`, `PLOT-01`, `PLOT-02`, `DRONE-01`, `DRONE-02`, `DRONE-03`, `SENSOR-01`, `MSN-01`, `MSN-02`, `MSN-03`, `MSN-04`, `TEAM-01`, `MSN-06`, `MSN-07`, `MSN-08`, `FLT-01`, `FLT-02`, `FLT-03`, `FLT-04`, `CHK-01`, `FLT-05`, `FLT-06`, `FLT-07`, `WPT-01`, `SYNC-01`, `SYNC-02`, `SYNC-03`, `MEDIA-01`, `MEDIA-02`, `MEDIA-03`, `MEDIA-04`, `MEDIA-06`, `SDS-01`, `SDS-02`, `AISVC-01`, `AISVC-02`, `AISVC-03`, `AISVC-04`, `MODEL-01`, `MODEL-02`, `JOB-01`, `JOB-02`, `JOB-03`, `JOB-04`, `TREE-01`, `TREE-02`, `TREE-03`, `COUNT-01`, `RESULT-01`, `RESULT-02`, `RESULT-03`, `LAYER-01`, `VAL-01`, `VAL-02`, `VAL-03`, `VAL-04`, `GT-01`, `MATCH-01`, `ACC-01`, `VAL-05`, `RPT-01`, `RPT-02`, `RPT-03`, `RPT-04`, `RPT-05`, `RPT-06`, `EXP-01`, `EXP-02`, `EXP-03`, `DASH-01`, `DASH-02`, `NOTIF-01`, `NOTIF-02`, `NOTIF-03`, `AUD-01`, `AISVC-05`, `MODEL-03`, `JOB-05`, `LAYER-02`, `CONF-01`, `CONF-02`, `AUD-02`, `DATASET-01`, `DATASET-02`, `DATASET-03`, `ANN-01`, `ANN-02`, `ANN-03`, `ANN-04`.
+`SYS-01`, `SYS-02`, `AUTH-01`, `AUTH-02`, `AUTH-03`, `AUTH-05`, `AUTH-06`, `AUTH-07`, `AUTH-08`, `ORG-01`, `ORG-02`, `ORG-03`, `ORG-04`, `USR-01`, `USR-02`, `USR-03`, `USR-04`, `USR-05`, `RBAC-01`, `RBAC-02`, `RBAC-03`, `RBAC-04`, `RBAC-05`, `SITE-01`, `SITE-02`, `SITE-03`, `SITE-04`, `BOUND-01`, `BOUND-02`, `BOUND-03`, `PLOT-01`, `PLOT-02`, `DRONE-01`, `DRONE-02`, `DRONE-03`, `SENSOR-01`, `MSN-01`, `MSN-02`, `MSN-03`, `MSN-04`, `TEAM-01`, `MSN-06`, `MSN-07`, `MSN-08`, `FLT-01`, `FLT-02`, `FLT-03`, `FLT-04`, `CHK-01`, `FLT-05`, `FLT-06`, `FLT-07`, `WPT-01`, `SYNC-01`, `SYNC-02`, `SYNC-03`, `MEDIA-01`, `MEDIA-02`, `MEDIA-03`, `MEDIA-04`, `MEDIA-06`, `SDS-01`, `SDS-02`, `AISVC-01`, `AISVC-02`, `AISVC-03`, `AISVC-04`, `MODEL-01`, `MODEL-02`, `JOB-01`, `JOB-02`, `JOB-03`, `JOB-04`, `TREE-01`, `TREE-02`, `TREE-03`, `COUNT-01`, `RESULT-01`, `RESULT-02`, `RESULT-03`, `LAYER-01`, `VAL-01`, `VAL-02`, `VAL-03`, `VAL-04`, `GT-01`, `MATCH-01`, `ACC-01`, `VAL-05`, `RPT-01`, `RPT-02`, `RPT-03`, `RPT-04`, `RPT-05`, `RPT-06`, `EXP-01`, `EXP-02`, `EXP-03`, `DASH-01`, `DASH-02`, `NOTIF-01`, `NOTIF-02`, `NOTIF-03`, `AUD-01`, `AISVC-05`, `MODEL-03`, `JOB-05`, `LAYER-02`, `CONF-01`, `CONF-02`, `AUD-02`, `DATASET-01`, `DATASET-02`, `DATASET-03`, `ANN-01`, `ANN-02`, `ANN-03`, `ANN-04`.
 
 ## Unavailable, testing, and blocked endpoints
 
@@ -75,6 +75,7 @@ Do not integrate the unavailable endpoints above yet. Jessamae Sumanoy's `BAT-01
 | `RBAC-02` | GET | `/api/v1/permissions` | P0 | Done | ✅ AVAILABLE |
 | `RBAC-03` | PUT | `/api/v1/users/{id}/roles` | P0 | Done | ✅ AVAILABLE |
 | `RBAC-04` | PUT | `/api/v1/roles/{id}/permissions` | P1 | Done | ✅ AVAILABLE |
+| `RBAC-05` | GET | `/api/v1/roles/{id}/permissions` | P0 | Done | ✅ AVAILABLE |
 | `SITE-01` | GET | `/api/v1/sites` | P0 | Done | ✅ AVAILABLE |
 | `SITE-02` | POST | `/api/v1/sites` | P0 | Done | ✅ AVAILABLE |
 | `SITE-03` | GET | `/api/v1/sites/{id}` | P0 | Done | ✅ AVAILABLE |
@@ -2062,6 +2063,48 @@ Representative response using only implemented keys (full resource fields are li
 
 **Workflow / UI integration note:** Dependency recorded by the approved contract: RBAC-01 + RBAC-02.
  After a successful mutation, invalidate or refresh the affected detail and list queries.
+
+### RBAC-05 — Read current role permission assignments.
+
+> **Status: ✅ AVAILABLE**
+> Implemented and intended for frontend integration.
+
+| Property | Value |
+| --- | --- |
+| Priority | P0 |
+| Method | `GET` |
+| Path | `/api/v1/roles/{id}/permissions` |
+| Authentication | Required — Bearer token |
+| Permission | `roles.manage` + `permissions.manage` |
+| Typical seeded roles | System Administrator |
+| Dependencies | RBAC-01 + RBAC-02 |
+| Success | 200 — `{data:{role_id,permissions},meta:{request_id}}` |
+| Relevant errors | 401, 403, 404, 429, 500 |
+
+The `id` path parameter is a tenant-scoped role UUID. The response's permission array is the role's complete current assignment set and is sorted by `permission_code`, then UUID. A role with no assignments returns `permissions: []`.
+
+```json
+{
+  "data": {
+    "role_id": "<uuid>",
+    "permissions": [
+      {
+        "permission_id": "<uuid>",
+        "permission_code": "missions.read",
+        "permission_name": "Read survey missions",
+        "description": null
+      }
+    ]
+  },
+  "meta": {
+    "request_id": "<request-id>"
+  }
+}
+```
+
+Current-organization roles are readable; foreign-organization, missing, malformed, and unelevated global role IDs return the standard `404`. Callers with `organizations.manage` may read global roles. This read creates no audit event.
+
+Use this response to initialize the role editor. After a successful RBAC-04 replacement, read RBAC-05 again rather than inferring assignments from the global RBAC-02 catalog.
 
 ## Survey Sites, Boundaries, Plots & Permits
 

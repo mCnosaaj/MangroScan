@@ -1,13 +1,16 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
+import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright-core";
 
 const host = "127.0.0.1";
 const port = "5191";
 const baseUrl = `http://${host}:${port}`;
 const buildOutput = process.env.ROLE_UI_BUILD_DIR ?? "dist";
+const captureDir = process.env.ROLE_UI_CAPTURE_DIR;
 const chromePath = process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe";
 const failures = [];
+if (captureDir) await mkdir(captureDir, { recursive: true });
 
 const identities = {
   "browser.admin@example.test": {
@@ -46,13 +49,23 @@ const missions = [{
   coverage_target_hectares: 12.5,
 }];
 
-const roles = [{
-  role_id: "role-admin",
-  role_name: "System Administrator",
-  role_code: "system_administrator",
-  description: "System administration",
-  is_system_role: true,
-}];
+const roles = [
+  {
+    role_id: "role-admin",
+    role_name: "System Administrator",
+    role_code: "system_administrator",
+    description: "System administration",
+    is_system_role: true,
+  },
+  {
+    role_id: "role-specialist",
+    organization_id: "organization-1",
+    role_name: "Environmental Review Team",
+    role_code: "environmental_review_team",
+    description: "Organization-scoped ecological review access",
+    is_system_role: false,
+  },
+];
 
 const permissions = [
   { permission_id: "permission-roles", permission_code: "roles.manage", permission_name: "Manage roles" },
@@ -161,6 +174,7 @@ async function createRolePage(browser, label) {
   const requests = [];
   const datasets = structuredClone(initialDatasets);
   const projects = structuredClone(initialProjects);
+  let rolePermissionIds = new Set(["permission-roles"]);
   let expectedToken = "";
 
   page.on("pageerror", (error) => failures.push(`${label} runtime: ${error.message}`));
@@ -205,6 +219,21 @@ async function createRolePage(browser, label) {
     if (request.method() === "GET" && path === "/dashboard/overview") return json(route, { data: overview });
     if (request.method() === "GET" && path === "/roles") return json(route, { data: roles });
     if (request.method() === "GET" && path === "/permissions") return json(route, { data: permissions });
+    if (request.method() === "GET" && path === "/roles/role-specialist/permissions") {
+      return json(route, { data: {
+        role_id: "role-specialist",
+        permissions: permissions.filter((permission) => rolePermissionIds.has(permission.permission_id)),
+      } });
+    }
+    if (request.method() === "PUT" && path === "/roles/role-specialist/permissions") {
+      const body = request.postDataJSON();
+      assert.deepEqual([...body.permission_ids].sort(), [...new Set(body.permission_ids)].sort(), "administrator: RBAC-04 submitted duplicate permission IDs");
+      rolePermissionIds = new Set(body.permission_ids);
+      return json(route, { data: {
+        role_id: "role-specialist",
+        permissions: permissions.filter((permission) => rolePermissionIds.has(permission.permission_id)),
+      } });
+    }
     if (request.method() === "GET" && path === "/missions") return json(route, { data: missions });
     if (request.method() === "GET" && path === "/training-datasets") return json(route, { data: datasets });
     if (request.method() === "POST" && path === "/training-datasets") {
@@ -266,12 +295,42 @@ try {
       await page.getByRole("region", { name: "Authorized administration modules" }).waitFor();
       await page.getByRole("link", { name: /Access control/i }).click();
       await page.getByRole("heading", { name: "Roles and access profiles" }).waitFor();
-      await page.getByRole("button", { name: "Review" }).click();
-      await page.getByText("Current assignments are unavailable", { exact: true }).waitFor();
-      assert.equal(await page.getByRole("button", { name: /save permissions/i }).count(), 0);
+      await page.getByRole("button", { name: "Review Environmental Review Team" }).click();
+      const rolePermissionRegion = page.getByLabel("Permissions for Environmental Review Team");
+      await rolePermissionRegion.waitFor();
+      const rolesPermission = rolePermissionRegion.getByRole("checkbox", { name: "roles.manage" });
+      const catalogPermission = rolePermissionRegion.getByRole("checkbox", { name: "permissions.manage" });
+      assert.equal(await rolesPermission.isChecked(), true, "administrator: RBAC-05 assignment was not pre-checked");
+      assert.equal(await catalogPermission.isChecked(), false, "administrator: an unassigned catalog permission was incorrectly checked");
+      assert.equal(await rolesPermission.isDisabled(), true, "administrator: view mode must be read-only");
+      if (captureDir) await page.screenshot({ path: `${captureDir}/role-permissions-view.png`, fullPage: true });
+
+      await page.getByRole("button", { name: "Edit permissions" }).click();
+      await catalogPermission.check();
+      await page.getByRole("button", { name: "Review changes" }).click();
+      const confirmation = page.getByRole("dialog", { name: "Update permissions for Environmental Review Team?" });
+      await confirmation.waitFor();
+      await confirmation.getByText("Manage permissions", { exact: true }).waitFor();
+      if (captureDir) await page.screenshot({ path: `${captureDir}/role-permissions-confirmation.png`, fullPage: true });
+      await confirmation.getByRole("button", { name: "Confirm changes" }).click();
+      await page.getByText("Permissions for Environmental Review Team were updated and verified.").waitFor();
+      assert.equal(await catalogPermission.isChecked(), true, "administrator: server-confirmed assignment was not retained after save");
+
+      await page.getByRole("button", { name: "Edit permissions" }).click();
+      await rolesPermission.uncheck();
+      await page.getByRole("button", { name: "Cancel" }).click();
+      assert.equal(await rolesPermission.isChecked(), true, "administrator: Cancel did not restore the server-confirmed assignment set");
+      assert.equal(await catalogPermission.isChecked(), true, "administrator: Cancel changed an unchanged assignment");
+
       assertRequest(requests, "GET", "/admin/ai-services", "administrator: AISVC-01 was not requested");
       assertRequest(requests, "GET", "/roles", "administrator: RBAC-01 was not requested");
       assertRequest(requests, "GET", "/permissions", "administrator: RBAC-02 was not requested");
+      assertRequest(requests, "PUT", "/roles/role-specialist/permissions", "administrator: RBAC-04 replacement was not requested");
+      assert.equal(
+        requests.filter((request) => request.method === "GET" && request.path === "/roles/role-specialist/permissions").length,
+        2,
+        "administrator: RBAC-05 must load initially and read back after replacement",
+      );
 
       await page.getByRole("button", { name: "AI & Analysis" }).click();
       await page.getByRole("link", { name: "Training Datasets" }).click();
@@ -379,7 +438,7 @@ console.log(JSON.stringify({
   checks: [
     "contract-shaped login and role-specific default routes",
     "Dashboard-first navigation for Administrator, Researcher, and Environmental Specialist",
-    "Administrator AISVC-01 dashboard and safe RBAC read-contract blocker",
+    "Administrator AISVC-01 dashboard and RBAC-05 preload/edit/diff/RBAC-04/read-back journey",
     "Administrator DATASET-01..03 and ANN-01..04 browser lifecycle without exposing private storage keys",
     "Researcher and Environmental Specialist DASH-01 evidence",
     "Environmental Specialist MSN-01 directory without SITE-01 or mission-creation controls",
