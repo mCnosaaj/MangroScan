@@ -705,7 +705,7 @@ export function ConfidenceReviewPage() {
           >
             <span className="sr-only">
               Loading confidence evidence from
-              Supabase
+              the MangroScan API
             </span>
 
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">

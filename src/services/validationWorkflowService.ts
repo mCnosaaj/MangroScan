@@ -65,12 +65,59 @@ function mapWorkspace(raw: ValidationWorkspaceResource): ValidationWorkspace {
   return { context: { validation_session_id: session.validation_session_id, session_name: `${raw.context.mission.mission_code} validation`, status: session.status, validation_method: session.method, validation_date: session.validation_date, assigned_to: session.validated_by, assigned_name: raw.context.validator.display_name, notes: session.notes, site_id: raw.context.site.site_id, site_code: raw.context.site.site_code, site_name: raw.context.site.site_name, mission_id: raw.context.mission.mission_id, mission_code: raw.context.mission.mission_code, mission_title: raw.context.mission.mission_title, flight_session_id: null, flight_code: null, plot_id: raw.context.plot?.plot_id ?? null, plot_code: raw.context.plot?.plot_code ?? null }, observations, ground_truth_records: grounds, matches, metrics: raw.metrics.map(mapMetric), layers: { site_boundary: collection(), plot: collection(), ai_observations: collection(observationFeatures), ground_truth: collection(groundFeatures), match_lines: collection(matchLines), false_positives: collection(observationFeatures.filter((item) => matches.some((match) => match.decision === "false_positive" && match.tree_observation_id === item.properties?.tree_observation_id))), false_negatives: collection(groundFeatures.filter((item) => matches.some((match) => match.decision === "false_negative" && match.ground_truth_id === item.properties?.ground_truth_id))), corrections: collection(corrected) } };
 }
 
-function unavailableTesting<T>(): Promise<T> { return Promise.reject(new Error("Testing: confidence review endpoints are not available to frontend clients.")); }
-
 export const validationWorkflowService = {
   async scopes(): Promise<ValidationScopes> { const [raw, sessions] = await Promise.all([validationApi.scopes(), validationApi.listSessions({ page: 1 })]); return mapScopes(raw, sessions); },
-  confidenceQueue: (_filters: { missionId: string; flightId?: string; resultType?: string; status?: string; severity?: string; page?: number; pageSize?: number }): Promise<ConfidenceQueue> => unavailableTesting(),
-  saveConfidenceFlag: (_payload: Record<string, unknown>): Promise<Record<string, unknown>> => unavailableTesting(),
+  async confidenceQueue(filters: { missionId: string; flightId?: string; resultType?: string; status?: string; severity?: string; page?: number; pageSize?: number }): Promise<ConfidenceQueue> {
+    const raw = await validationApi.listConfidenceReview<ConfidenceReviewRecord>({
+      mission_id: filters.missionId,
+      ...(filters.flightId ? { flight_id: filters.flightId } : {}),
+      ...(filters.resultType ? { result_type: filters.resultType } : {}),
+      ...(filters.status ? { status: filters.status } : {}),
+      ...(filters.severity ? { severity: filters.severity } : {}),
+      page: filters.page ?? 1,
+      per_page: filters.pageSize ?? 25,
+    });
+    const records = raw.data ?? [];
+    const first = records[0];
+    const summary = raw.summary ?? {};
+    const meta = raw.meta ?? {};
+    return {
+      context: {
+        mission_id: first?.mission_id ?? filters.missionId,
+        mission_code: first?.mission_code ?? String(meta.mission_code ?? filters.missionId),
+        mission_title: first?.mission_title ?? String(meta.mission_title ?? "Mission confidence review"),
+        site_id: first?.site_id ?? String(meta.site_id ?? ""),
+        site_name: first?.site_name ?? String(meta.site_name ?? ""),
+        flight_session_id: first?.flight_session_id ?? filters.flightId ?? null,
+        flight_code: first?.flight_code ?? null,
+      },
+      summary: {
+        total: Number(summary.total ?? meta.total ?? records.length),
+        critical: Number(summary.critical ?? 0),
+        high: Number(summary.high ?? 0),
+        moderate: Number(summary.moderate ?? 0),
+        awaiting_field_validation: Number(summary.awaiting_field_validation ?? 0),
+        resolved: Number(summary.resolved ?? 0),
+      },
+      groups: (raw.groups ?? []) as ConfidenceQueue["groups"],
+      records,
+      map: raw.map ?? collection(),
+      page: Number(meta.current_page ?? meta.page ?? filters.page ?? 1),
+      page_size: Number(meta.per_page ?? meta.page_size ?? filters.pageSize ?? 25),
+      total_count: Number(meta.total ?? summary.total ?? records.length),
+    };
+  },
+  async saveConfidenceFlag(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const resultId = String(payload.source_result_id ?? "");
+    if (!resultId) throw new Error("A confidence result is required before saving a review action.");
+    return validationApi.updateConfidenceReview<Record<string, unknown>>(resultId, {
+      status: String(payload.status),
+      ...(payload.review_note ? { review_note: String(payload.review_note) } : {}),
+      ...(Object.prototype.hasOwnProperty.call(payload, "assigned_to") ? { assigned_to: payload.assigned_to ? String(payload.assigned_to) : null } : {}),
+      ...(payload.reason ? { reason: String(payload.reason) } : {}),
+      ...(payload.resolution_notes ? { resolution_notes: String(payload.resolution_notes) } : {}),
+    });
+  },
   async createSession(payload: Record<string, unknown>) { return validationApi.createSession({ mission_id: String(payload.mission_id), site_id: String(payload.site_id), plot_id: payload.plot_id ? String(payload.plot_id) : null, validated_by: String(payload.validated_by), validation_date: String(payload.validation_date), method: payload.method as ValidationSessionResource["method"], notes: payload.notes ? String(payload.notes) : null }); },
   async workspace(sessionId: string) { return mapWorkspace(await validationApi.workspace(sessionId)); },
   async createGroundTruth(payload: Record<string, unknown>) { const sessionId = String(payload.validation_session_id); const notes = [payload.notes, payload.age_notes].filter(Boolean).map(String).join("\n"); return mapGround(await validationApi.createGroundTruth(sessionId, { field_code: payload.field_code ? String(payload.field_code) : null, species_id: payload.species_id ? String(payload.species_id) : null, location: { type: "Point", coordinates: [Number(payload.longitude), Number(payload.latitude)] } as Point, height_m: numberOrNull(payload.height_m as string), age_years: numberOrNull(payload.estimated_age_years as string), diameter_cm: numberOrNull(payload.diameter_cm as string), crown_diameter_m: numberOrNull(payload.crown_diameter_m as string), health_status: String(payload.health_status), is_tree: Boolean(payload.is_tree), photo_path: payload.photo_path ? String(payload.photo_path) : null, notes: notes || null })); },

@@ -31,6 +31,7 @@ await api.listNotifications({ unread_only: true, per_page: 100 });
 assert.equal(await api.getUnreadNotificationCount(), 3);
 await api.markNotificationRead("notification-1");
 await api.listAuditLogs({ action: "updated", per_page: 100 });
+await api.getAuditLog("audit-1");
 
 assert.deepEqual(calls.map(({ path, options }) => [options.method ?? "GET", path]), [
   ["GET", "/reports"],
@@ -46,6 +47,7 @@ assert.deepEqual(calls.map(({ path, options }) => [options.method ?? "GET", path
   ["GET", "/notifications/unread-count"],
   ["POST", "/notifications/notification-1/read"],
   ["GET", "/audit-logs"],
+  ["GET", "/audit-logs/audit-1"],
 ]);
 assert.deepEqual(calls[0].options.query, { status: "generated", per_page: 100 });
 assert.deepEqual(calls[4].options.idempotencyKey, "report-report-1-pdf-v1");
