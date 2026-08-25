@@ -27,6 +27,28 @@ EXPO_PUBLIC_API_BASE_URL=http://<development-host>:8000/api/v1
 
 For a physical Expo device, `localhost` means the phone itself. Use a reachable development host or tunnel. No production API domain is defined in this repository.
 
+### Live browser-QA identities
+
+The Laravel repository owns the non-production seed identities and their password.
+Configure an uncommitted `MANGROSCAN_SEED_USER_PASSWORD` in the Laravel `.env`,
+then run `php artisan db:seed` and
+`php artisan mangroscan:qa-users:verify` there. The verifier is read-only and does
+not print the password.
+
+The web runner defaults to `admin@mangroscan.test`,
+`researcher@mangroscan.test`, and `specialist@mangroscan.test`. Pass the same
+uncommitted password only to the runner process:
+
+```powershell
+$env:UX_SEED_PASSWORD = "<same local seed password>"
+npm run test:ux-browser
+```
+
+`UX_ADMIN_EMAIL`, `UX_RESEARCHER_EMAIL`, and `UX_SPECIALIST_EMAIL` are optional
+runner overrides for a noncanonical environment. They do not belong in Laravel's
+`.env`, and the `UX_*` values are not loaded from the web `.env.local`. Never
+commit the password or place it in `VITE_*` browser configuration.
+
 ## Availability legend
 
 | Marker | Meaning |
