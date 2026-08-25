@@ -1,14 +1,7 @@
-export interface RoleDashboardSummary {
-  role: string | null;
-  sites: number;
-  missions: number;
-  flights: { planned: number; pending_review: number; recapture: number; approved: number };
-  results: { trees: number; low_confidence: number; validated: number };
-  validation: { sessions: number; matches: number };
-  hardware: { drones: number; sensors: number; batteries: number };
-  reports: number;
-}
+import { dashboardApi, type DashboardOverviewResource } from "../api/dashboard";
+
+export type RoleDashboardSummary = DashboardOverviewResource;
 
 export async function getRoleDashboardSummary(): Promise<RoleDashboardSummary> {
-  throw new Error("Under Construction: DASH-01 is unavailable.");
+  return dashboardApi.overview();
 }

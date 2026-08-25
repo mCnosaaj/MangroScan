@@ -51,6 +51,6 @@ export const aiServiceRepository = {
     await aiApi.synchronizeService(serviceId);
     return this.test(serviceId);
   },
-  async rotateCredential(): Promise<never> { throw new Error("AISVC-05 is under construction in the Laravel API."); },
+  async rotateCredential(): Promise<never> { throw new Error("AISVC-05 is in backend testing and is not available to frontend clients."); },
   async setEnabled(): Promise<never> { throw new Error("AI service toggling is not exposed by the Laravel API."); },
 };

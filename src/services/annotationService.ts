@@ -14,7 +14,7 @@ export interface AnnotationWorkspaceData {
 }
 
 function unavailable(): Error {
-  return new Error("DATASET-01..03 and ANN-01..04 are under construction in the Laravel API.");
+  return new Error("DATASET-01..03 and ANN-01..04 are in backend testing and are not available to frontend clients.");
 }
 
 export const annotationService = {

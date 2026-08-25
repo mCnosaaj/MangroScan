@@ -66,7 +66,7 @@ export function ProcessingJobsPage() {
         <div className="collection-card__footer"><Button loading={busy === job.processing_job_id} size="sm" variant="outline" onClick={() => void open(job.processing_job_id)}>Inspect</Button></div>
       </article>)}
     </section> : <EmptyState description="Clear the status filter to inspect the complete queue." title="No processing jobs match this view"/>}
-    <section className="contextual-empty"><strong>Job cancellation is Under Construction</strong><p>JOB-05 is unavailable. Queued or running work can be monitored but not cancelled from this frontend.</p></section>
+    <section className="contextual-empty"><strong>Job cancellation is in backend testing</strong><p>JOB-05 is not available to frontend clients yet. Queued or running work can be monitored but not cancelled here.</p></section>
     <Modal open={Boolean(detail)} onClose={() => setDetail(undefined)} title={detail ? `Job ${detail.job.processing_job_id}` : "Job detail"} footer={detail?.job.job_status === "failed" && profile?.permissions.includes("processing_jobs.create") ? <Button icon={<RotateCcw size={16} />} loading={busy === "retry"} onClick={() => void retry()}>Retry failed job</Button> : undefined}>
       {detail ? <><dl className="resource-summary-list"><div><dt>Status</dt><dd><StatusBadge status={detail.job.job_status} /></dd></div><div><dt>Type</dt><dd>{detail.job.job_type}</dd></div><div><dt>Mission</dt><dd>{missionCodes.get(detail.job.mission_id) ?? detail.job.mission_id}</dd></div><div><dt>Model runs</dt><dd>{detail.model_runs.length}</dd></div><div><dt>Error</dt><dd>{detail.job.error_message ?? "—"}</dd></div></dl><pre className="code-block">{JSON.stringify(detail.output_summary ?? {}, null, 2)}</pre></> : null}
     </Modal>

@@ -8,6 +8,6 @@ export interface AdminDashboardSnapshot {
 
 export const adminDashboardService = {
   async load(): Promise<AdminDashboardSnapshot> {
-    throw new Error("Under Construction: DASH-02 is unavailable.");
+    throw new Error("The administration health aggregate is not part of DASH-02; use mission-scoped analytics for canonical result evidence.");
   },
 };

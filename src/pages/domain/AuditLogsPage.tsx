@@ -24,7 +24,7 @@ export function AuditLogsPage() {
   return (
     <div className="page">
       <PageHeader
-        description="Search the immutable audit trail returned by the MangroScan API. Audit event detail is Under Construction (AUD-02)."
+        description="Search the immutable audit trail returned by the MangroScan API. AUD-02 detail remains in backend testing and is not available to frontend clients."
         eyebrow="AUD-01 · Laravel API"
         title="Audit Logs & System Activity"
       />
