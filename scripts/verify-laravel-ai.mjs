@@ -14,14 +14,16 @@ await api.listJobs({ mission_id: "mission-1", status: "queued", per_page: 100 })
 await api.createJob({ mission_id: "mission-1", flight_session_id: "flight-1", job_type: "full_pipeline", media_ids: ["media-1"], parameters: {} }, "queue-key");
 await api.getJob("job-1");
 await api.retryJob("job-1", "Upstream recovered", "retry-key");
+await api.cancelJob("job-2", "No longer required");
 
 assert.deepEqual(calls.map(({ path, options }) => [options.method ?? "GET", path]), [
   ["GET", "/admin/ai-services"], ["POST", "/admin/ai-services"], ["POST", "/admin/ai-services/service-1/test"], ["POST", "/admin/ai-services/service-1/synchronize"],
-  ["GET", "/ai-models"], ["GET", "/ai-models/model-1"], ["GET", "/processing-jobs"], ["POST", "/processing-jobs"], ["GET", "/processing-jobs/job-1"], ["POST", "/processing-jobs/job-1/retry"],
+  ["GET", "/ai-models"], ["GET", "/ai-models/model-1"], ["GET", "/processing-jobs"], ["POST", "/processing-jobs"], ["GET", "/processing-jobs/job-1"], ["POST", "/processing-jobs/job-1/retry"], ["POST", "/processing-jobs/job-2/cancel"],
 ]);
 assert.equal(calls[1].options.body.api_key, "secret");
 assert.equal(calls[7].options.idempotencyKey, "queue-key");
 assert.deepEqual(calls[7].options.body.media_ids, ["media-1"]);
 assert.equal(calls[9].options.idempotencyKey, "retry-key");
 assert.deepEqual(calls[9].options.body, { reason: "Upstream recovered" });
+assert.deepEqual(calls[10].options.body, { reason: "No longer required" });
 console.log("Laravel AI service, model, and processing-job adapter verification passed.");

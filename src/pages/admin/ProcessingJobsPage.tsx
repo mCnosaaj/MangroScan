@@ -1,7 +1,8 @@
-import { RefreshCw, RotateCcw } from "lucide-react";
+import { RefreshCw, RotateCcw, XCircle } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { aiApi, type ProcessingJobDetail, type ProcessingJobResource } from "../../api/ai";
 import { operationsApi } from "../../api/operations";
+import { AppFormField, AppTextarea } from "../../components/common/AppForm";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { LoadingState } from "../../components/common/LoadingState";
@@ -20,6 +21,7 @@ export function ProcessingJobsPage() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [detail, setDetail] = useState<ProcessingJobDetail>();
+  const [cancelReason, setCancelReason] = useState("");
   const [loading, setLoading] = useState(true);
   const [view, setView] = useCollectionView("processing-jobs");
   const load = useCallback(async () => {
@@ -42,7 +44,7 @@ export function ProcessingJobsPage() {
 
   const open = async (id: string) => {
     setBusy(id);
-    try { setDetail(await aiApi.getJob(id)); } catch (failure) { setError(failure instanceof Error ? failure.message : "Job detail could not be loaded."); } finally { setBusy(""); }
+    try { setDetail(await aiApi.getJob(id)); setCancelReason(""); } catch (failure) { setError(failure instanceof Error ? failure.message : "Job detail could not be loaded."); } finally { setBusy(""); }
   };
   const retry = async () => {
     if (!detail) return;
@@ -53,6 +55,20 @@ export function ProcessingJobsPage() {
       await load();
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Job retry failed."); } finally { setBusy(""); }
   };
+  const cancel = async () => {
+    if (!detail) return;
+    setBusy("cancel");
+    setError("");
+    try {
+      await aiApi.cancelJob(detail.job.processing_job_id, cancelReason);
+      setDetail(undefined);
+      setCancelReason("");
+      await load();
+    } catch (failure) { setError(failure instanceof Error ? failure.message : "Job cancellation failed."); } finally { setBusy(""); }
+  };
+
+  const canCancel = Boolean(detail && ["pending", "queued", "running"].includes(detail.job.job_status) && profile?.permissions.includes("processing_jobs.manage"));
+  const canRetry = Boolean(detail?.job.job_status === "failed" && profile?.permissions.includes("processing_jobs.create"));
 
   return <div className="page">
     <PageHeader eyebrow="AI operations" title="Processing jobs" description="Monitor queued Laravel processing, inspect model-run provenance, and retry recoverable failures." actions={<Button icon={<RefreshCw size={16} />} variant="outline" onClick={() => void load()}>Refresh</Button>} />
@@ -66,9 +82,8 @@ export function ProcessingJobsPage() {
         <div className="collection-card__footer"><Button loading={busy === job.processing_job_id} size="sm" variant="outline" onClick={() => void open(job.processing_job_id)}>Inspect</Button></div>
       </article>)}
     </section> : <EmptyState description="Clear the status filter to inspect the complete queue." title="No processing jobs match this view"/>}
-    <section className="contextual-empty"><strong>Job cancellation is in backend testing</strong><p>JOB-05 is not available to frontend clients yet. Queued or running work can be monitored but not cancelled here.</p></section>
-    <Modal open={Boolean(detail)} onClose={() => setDetail(undefined)} title={detail ? `Job ${detail.job.processing_job_id}` : "Job detail"} footer={detail?.job.job_status === "failed" && profile?.permissions.includes("processing_jobs.create") ? <Button icon={<RotateCcw size={16} />} loading={busy === "retry"} onClick={() => void retry()}>Retry failed job</Button> : undefined}>
-      {detail ? <><dl className="resource-summary-list"><div><dt>Status</dt><dd><StatusBadge status={detail.job.job_status} /></dd></div><div><dt>Type</dt><dd>{detail.job.job_type}</dd></div><div><dt>Mission</dt><dd>{missionCodes.get(detail.job.mission_id) ?? detail.job.mission_id}</dd></div><div><dt>Model runs</dt><dd>{detail.model_runs.length}</dd></div><div><dt>Error</dt><dd>{detail.job.error_message ?? "—"}</dd></div></dl><pre className="code-block">{JSON.stringify(detail.output_summary ?? {}, null, 2)}</pre></> : null}
+    <Modal open={Boolean(detail)} onClose={() => { if (!busy) { setDetail(undefined); setCancelReason(""); } }} title={detail ? `Job ${detail.job.processing_job_id}` : "Job detail"} footer={canCancel || canRetry ? <>{canCancel ? <Button icon={<XCircle size={16} />} loading={busy === "cancel"} onClick={() => void cancel()} variant="danger">Cancel active job</Button> : null}{canRetry ? <Button icon={<RotateCcw size={16} />} loading={busy === "retry"} onClick={() => void retry()}>Retry failed job</Button> : null}</> : undefined}>
+      {detail ? <><dl className="resource-summary-list"><div><dt>Status</dt><dd><StatusBadge status={detail.job.job_status} /></dd></div><div><dt>Type</dt><dd>{detail.job.job_type}</dd></div><div><dt>Mission</dt><dd>{missionCodes.get(detail.job.mission_id) ?? detail.job.mission_id}</dd></div><div><dt>Model runs</dt><dd>{detail.model_runs.length}</dd></div><div><dt>Error</dt><dd>{detail.job.error_message ?? "—"}</dd></div></dl>{canCancel ? <AppFormField htmlFor="job-cancel-reason" label="Cancellation reason" optional helperText="Recorded with the cancellation when supplied."><AppTextarea id="job-cancel-reason" maxLength={500} onChange={(event) => setCancelReason(event.target.value)} placeholder="Why is this job no longer needed?" rows={3} value={cancelReason}/></AppFormField> : null}<pre className="code-block">{JSON.stringify(detail.output_summary ?? {}, null, 2)}</pre></> : null}
     </Modal>
   </div>;
 }
