@@ -27,7 +27,7 @@ export const PERMISSION_CODES = [
   "results.export", "maps.read", "validation.read", "validation.create",
   "validation.record_ground_truth", "validation.decide", "validation.complete",
   "accuracy.recompute", "reports.read", "reports.create", "reports.generate",
-  "exports.download", "share_links.manage", "species.manage",
+  "reports.approve", "exports.download", "share_links.manage", "species.manage",
 ] as const;
 
 export type PermissionCode = string;
