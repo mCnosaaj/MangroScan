@@ -52,6 +52,6 @@ export const treeObservationsService = {
     throw new Error("Result correction is under construction in the Laravel API.");
   },
   async updateValidationStatus(_id?: string, _status?: string, _actor?: Actor): Promise<void> {
-    throw new Error("Validation mutation endpoints are under construction in the Laravel API.");
+    throw new Error("Record tree validation through a mission-scoped MATCH-01 decision so original predictions remain preserved.");
   },
 };

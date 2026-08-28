@@ -69,10 +69,10 @@ export function AppRoutes() {
         <Route path="/change-password" element={<ChangePasswordPage/>}/>
         <Route index element={<HomeRedirect/>}/>
         <Route element={<PermissionRoute required={["ai_models.read"]}/>}>
-          <Route path="/admin/dashboard" element={<EndpointUnavailablePage endpointIds="DASH-02" feature="Administrator aggregate dashboard"/>}/>
-          <Route path="/admin/training-datasets" element={<EndpointUnavailablePage endpointIds="DATASET-01..03, ANN-01..04" feature="Training datasets and annotations"/>}/>
-          <Route path="/admin/training-datasets/:datasetId" element={<EndpointUnavailablePage endpointIds="DATASET-01..03, ANN-01..04" feature="Training datasets and annotations"/>}/>
-          <Route path="/admin/training-datasets/:datasetId/items" element={<EndpointUnavailablePage endpointIds="DATASET-01..03, ANN-01..04" feature="Training datasets and annotations"/>}/>
+          <Route path="/admin/dashboard" element={<Navigate replace to="/admin/ai-models"/>}/>
+          <Route path="/admin/training-datasets" element={<EndpointUnavailablePage endpointIds="DATASET-01..03, ANN-01..04" feature="Training datasets and annotations" status="Testing"/>}/>
+          <Route path="/admin/training-datasets/:datasetId" element={<EndpointUnavailablePage endpointIds="DATASET-01..03, ANN-01..04" feature="Training datasets and annotations" status="Testing"/>}/>
+          <Route path="/admin/training-datasets/:datasetId/items" element={<EndpointUnavailablePage endpointIds="DATASET-01..03, ANN-01..04" feature="Training datasets and annotations" status="Testing"/>}/>
         </Route>
 
         <Route element={<PermissionRoute required={["drones.read"]}/>}>
@@ -160,8 +160,8 @@ export function AppRoutes() {
           <Route path="/research/missions/:missionId/flights/*" element={<Flights/>}/>
         </Route>
         <Route element={<PermissionRoute required={["results.read"]}/>}>
-          <Route path="/research/confidence-review" element={<EndpointUnavailablePage endpointIds="CONF-01..02" feature="Confidence review"/>}/>
-          <Route path="/research/confidence/*" element={<EndpointUnavailablePage endpointIds="CONF-01..02" feature="Confidence review"/>}/><Route path="/environment/confidence/*" element={<EndpointUnavailablePage endpointIds="CONF-01..02" feature="Confidence review"/>}/>
+          <Route path="/research/confidence-review" element={<EndpointUnavailablePage endpointIds="CONF-01..02" feature="Confidence review" status="Testing"/>}/>
+          <Route path="/research/confidence/*" element={<EndpointUnavailablePage endpointIds="CONF-01..02" feature="Confidence review" status="Testing"/>}/><Route path="/environment/confidence/*" element={<EndpointUnavailablePage endpointIds="CONF-01..02" feature="Confidence review" status="Testing"/>}/>
           <Route path="/results/trees/:treeObservationId" element={<TreeResultDetail/>}/>
         </Route>
         <Route element={<PermissionRoute required={["media.read"]}/>}>

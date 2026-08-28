@@ -17,7 +17,6 @@ export interface NavigationItem {
 
 export const navigation: NavigationItem[] = [
   { id: "research-dashboard", label: "Dashboard", href: "/research/dashboard", icon: Gauge, allowedRoles: [APP_ROLE.researcher], requiredPermissions: ["results.read"] },
-  { id: "admin-dashboard", label: "Dashboard", href: "/admin/dashboard", icon: Gauge, allowedRoles: [APP_ROLE.systemAdministrator], requiredPermissions: ["ai_models.read"] },
   { id:"admin-survey-management",label:"Survey Management",icon:Map,children:[
     {id:"admin-survey-sites",label:"Survey Sites",href:"/admin/survey-sites",requiredPermissions:["sites.read"]},
     {id:"admin-site-boundaries",label:"Site Boundaries",href:"/admin/survey-sites/boundaries",requiredPermissions:["sites.read"]},
