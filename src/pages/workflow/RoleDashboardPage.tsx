@@ -1,10 +1,11 @@
-import { AlertTriangle, ArrowRight, BatteryCharging, ClipboardCheck, FileOutput, Map, Plane, Trees } from "lucide-react";
-import { useEffect, useState, type CSSProperties } from "react";
-import { Link } from "react-router-dom";
+import { AlertTriangle, ClipboardCheck, RefreshCw, Trees } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { dashboardApi, type DashboardOverviewResource } from "../../api/dashboard";
+import { Button } from "../../components/common/Button";
+import { LoadingState } from "../../components/common/LoadingState";
 import { PageHeader } from "../../components/common/PageHeader";
 import { useAuth } from "../../context/AuthContext";
 import { APP_ROLE } from "../../lib/authz";
-import { getRoleDashboardSummary, type RoleDashboardSummary } from "../../services/dashboardSummaryService";
 
 function Metric({ label, value, detail }: { label: string; value: number | string; detail: string }) {
   return <article className="enterprise-metric-card"><span>{label}</span><strong>{value}</strong><p>{detail}</p></article>;
@@ -12,58 +13,43 @@ function Metric({ label, value, detail }: { label: string; value: number | strin
 
 export function RoleDashboardPage() {
   const { profile } = useAuth();
-  const [data, setData] = useState<RoleDashboardSummary | null>(null);
+  const [data, setData] = useState<DashboardOverviewResource | null>(null);
   const [error, setError] = useState("");
-  useEffect(() => { void getRoleDashboardSummary().then(setData).catch((failure: unknown) => setError(failure instanceof Error ? failure.message : "Dashboard unavailable")); }, []);
+  const [loading, setLoading] = useState(true);
+  const load = useCallback(async () => {
+    setLoading(true); setError("");
+    try { setData(await dashboardApi.overview()); }
+    catch (failure) { setError(failure instanceof Error ? failure.message : "Dashboard data is unavailable."); }
+    finally { setLoading(false); }
+  }, []);
+  useEffect(() => { void load(); }, [load]);
 
   const operator = profile?.role === APP_ROLE.droneOperator;
-  const title = operator ? "Flight Operations Dashboard" : "Research Intelligence Dashboard";
-  const description = operator
-    ? "A mobile-first view of assigned missions, flight readiness, recapture work, equipment, uploads, and submissions."
-    : "Survey sites, mission progress, spatial AI results, validation evidence, reports, and sharing in one operational view.";
-  const reviewed = (data?.flights.approved ?? 0) + (data?.flights.recapture ?? 0);
-  const validationRate = data?.results.trees ? Math.round(data.results.validated / data.results.trees * 100) : 0;
+  const validationRate = data?.trees.total ? Math.round(data.trees.validated / data.trees.total * 100) : 0;
+  const activeJobs = (data?.processing.queued ?? 0) + (data?.processing.running ?? 0);
 
   return <div className={`page role-dashboard ${operator ? "role-dashboard--operator" : ""}`}>
-    <PageHeader eyebrow={operator ? "Drone operator" : "Researcher"} title={title} description={description}/>
-    {error && <section className="enterprise-error"><div><strong>Dashboard data could not be loaded</strong><p>{error}</p></div></section>}
-    <section className="enterprise-metric-grid">
-      <Metric label={operator ? "Assigned mission scope" : "Active survey sites"} value={data?.sites ?? "—"} detail={operator ? "Sites linked to visible assignments" : "PostGIS-enabled survey workspaces"}/>
-      <Metric label={operator ? "Upcoming flights" : "Survey missions"} value={data?.flights.planned ?? "—"} detail={`${data?.missions ?? 0} visible missions`}/>
-      <Metric label="Pending review" value={data?.flights.pending_review ?? "—"} detail={`${reviewed} reviewed flight sessions`}/>
-      <Metric label="Needs recapture" value={data?.flights.recapture ?? "—"} detail="Actionable quality decisions"/>
-    </section>
-
-    <section className="dashboard-preview-grid">
-      <article className="panel dashboard-map-preview">
-        <header><span className="section-kicker">{operator ? "Mission snapshot" : "Survey snapshot"}</span><Map size={19}/></header>
-        <img className="dashboard-hero-image" src="/images/hero-research.svg" alt="Survey preview"/>
-        <h2>{data?.sites ?? 0} spatial workspaces</h2>
-        <p>{operator ? "Open an assigned mission to view its boundary, sortie routes, waypoints, and recapture areas." : "Open a survey site for live boundaries, monitoring plots, flights, tree results, and validation points."}</p>
-        <Link to={operator ? "/operator/missions" : "/research/sites"}>Open spatial workspaces <ArrowRight size={15}/></Link>
-      </article>
-
-      <article className="panel dashboard-pipeline-preview">
-        <header><span className="section-kicker">Flight progress</span><Plane size={19}/></header>
-        <h2>Sortie readiness & review</h2>
-        <div className="dashboard-pipeline-bars">
-          {[["Planned", data?.flights.planned ?? 0], ["Pending review", data?.flights.pending_review ?? 0], ["Approved", data?.flights.approved ?? 0], ["Recapture", data?.flights.recapture ?? 0]].map(([label, count]) =>
-            <div key={String(label)}><span>{label}</span><i><b style={{ width: `${Math.min(100, Number(count) * 16)}%` }}/></i><strong>{count}</strong></div>)}
-        </div>
-        <Link to={operator ? "/operator/flights" : "/research/missions"}>View flight workflow <ArrowRight size={15}/></Link>
-      </article>
-    </section>
-
-    {!operator && <section className="dashboard-preview-grid dashboard-preview-grid--three">
-      <article className="panel dashboard-result-preview"><header><span className="section-kicker">AI results</span><Trees size={19}/></header><h2>{data?.results.trees ?? 0} detections</h2><p>detected tree observations</p><div className="confidence-stack"><i style={{ width: `${100 - Math.min(100, (data?.results.low_confidence ?? 0) * 4)}%` }}/><i className="low" style={{ width: `${Math.min(100, (data?.results.low_confidence ?? 0) * 4)}%` }}/></div><small>{data?.results.low_confidence ?? 0} low-confidence records</small></article>
-      <article className="panel dashboard-result-preview"><header><span className="section-kicker">Validation progress</span><ClipboardCheck size={19}/></header><h2>{validationRate}% validated</h2><p>tree observations validated</p><div className="mini-donut" style={{ "--donut": `${validationRate}%` } as CSSProperties}><strong>{data?.validation.matches ?? 0}</strong><span>matches</span></div></article>
-      <article className="panel dashboard-result-preview"><header><span className="section-kicker">Reports and sharing</span><FileOutput size={19}/></header><h2>{data?.reports ?? 0} reports</h2><p>generated reports available</p><Link to="/research/reports">Open reports <ArrowRight size={15}/></Link><Link to="/research/share-links">Manage share links <ArrowRight size={15}/></Link></article>
-    </section>}
-
-    {operator && <section className="operator-action-grid">
-      <Link className="panel" to="/operator/missions"><Plane/><strong>Assigned missions</strong><span>Open mission plans and flight routes</span></Link>
-      <Link className="panel" to="/operator/recapture"><AlertTriangle/><strong>Recapture requests</strong><span>{data?.flights.recapture ?? 0} flights need attention</span></Link>
-      <Link className="panel" to="/operator/flights"><BatteryCharging/><strong>Equipment and checklists</strong><span>{data?.hardware.drones ?? 0} drones · {data?.hardware.batteries ?? 0} batteries visible</span></Link>
-    </section>}
+    <PageHeader
+      eyebrow={operator ? "Assigned result scope" : "Environmental intelligence"}
+      title={operator ? "Mission results overview" : "MangroScan evidence overview"}
+      description={operator ? "A server-scoped view of result evidence for missions assigned to or piloted by you." : "Mission progress, canonical tree results, validation evidence, and processing health across your organization."}
+      actions={<Button disabled={loading} icon={<RefreshCw size={16}/>} onClick={() => void load()} variant="outline">Refresh</Button>}
+    />
+    {error ? <section className="enterprise-error" role="alert"><div><strong>Dashboard data could not be loaded</strong><p>{error} Check the selected scope or try refreshing the dashboard.</p></div></section> : null}
+    {loading && !data ? <LoadingState label="Loading dashboard evidence" rows={5}/> : null}
+    {data ? <>
+      <section aria-label="Evidence overview" className="enterprise-metric-grid">
+        <Metric label="Visible missions" value={data.missions.total} detail={`${data.missions.by_status.in_progress} in progress · ${data.missions.by_status.completed} completed`}/>
+        <Metric label="Canonical trees" value={data.trees.total.toLocaleString()} detail={`${data.trees.validated.toLocaleString()} validated · ${data.trees.rejected.toLocaleString()} rejected`}/>
+        <Metric label="Species observed" value={data.species.distinct} detail="Distinct final species in current scope"/>
+        <Metric label="Open validation" value={data.validation.open_sessions} detail={`${data.validation.ground_truth_records} ground-truth records`}/>
+        <Metric label="Processing active" value={activeJobs} detail={`${data.processing.completed} completed · ${data.processing.failed} failed`}/>
+      </section>
+      <section className="dashboard-preview-grid dashboard-preview-grid--three">
+        <article className="panel dashboard-result-preview"><header><span className="section-kicker">Mission state</span><Trees size={19}/></header><h2>{data.missions.by_status.in_progress} active missions</h2><p>{data.missions.by_status.planned} planned · {data.missions.by_status.cancelled} cancelled · {data.missions.by_status.failed} failed</p></article>
+        <article className="panel dashboard-result-preview"><header><span className="section-kicker">Validation progress</span><ClipboardCheck size={19}/></header><h2>{validationRate}% validated</h2><p>{data.trees.unvalidated.toLocaleString()} tree observations remain unvalidated</p><small>{data.validation.completed_sessions} completed sessions from {data.validation.sessions} total</small></article>
+        <article className="panel dashboard-result-preview"><header><span className="section-kicker">Processing health</span><AlertTriangle size={19}/></header><h2>{data.processing.jobs} jobs in scope</h2><p>{data.processing.queued} queued · {data.processing.running} running</p><small>{data.processing.cancelled} cancelled · {data.processing.failed} failed</small></article>
+      </section>
+    </> : null}
   </div>;
 }

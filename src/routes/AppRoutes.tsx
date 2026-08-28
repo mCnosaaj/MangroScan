@@ -36,6 +36,8 @@ const ResearcherMissionCreate = lazy(() => import("../pages/workflow/ResearcherM
 const SurveySiteCreate = lazy(() => import("../pages/workflow/ResearcherSurveyPlanningPages").then((m) => ({default:m.SurveySiteCreatePage})));
 const SiteGeometryManagement = lazy(() => import("../pages/workflow/ResearcherSurveyPlanningPages").then((m) => ({default:m.SiteGeometryManagementPage})));
 const ResearcherCapturedAssets = lazy(() => import("../pages/workflow/ResearcherCapturedAssetsPage").then((m) => ({default:m.ResearcherCapturedAssetsPage})));
+const RoleDashboard = lazy(() => import("../pages/workflow/RoleDashboardPage").then((m) => ({default:m.RoleDashboardPage})));
+const MissionAnalytics = lazy(() => import("../pages/workflow/MissionAnalyticsPage").then((m) => ({default:m.MissionAnalyticsPage})));
 
 function HomeRedirect() {
   const { profile } = useAuth();
@@ -127,7 +129,9 @@ export function AppRoutes() {
         </Route>
 
         <Route element={<PermissionRoute required={["results.read"]}/>}>
-          <Route path="/research/dashboard" element={<EndpointUnavailablePage endpointIds="DASH-01" feature="Researcher aggregate dashboard"/>}/><Route path="/environment/dashboard" element={<EndpointUnavailablePage endpointIds="DASH-01" feature="Environmental aggregate dashboard"/>}/>
+          <Route path="/research/dashboard" element={<RoleDashboard/>}/><Route path="/environment/dashboard" element={<RoleDashboard/>}/>
+          <Route path="/research/missions/:missionId/analytics" element={<MissionAnalytics/>}/>
+          <Route path="/environment/missions/:missionId/analytics" element={<MissionAnalytics/>}/>
           <Route path="/research/analysis/geospatial-results" element={<Navigate replace to="/research/dashboard"/>}/>
           <Route path="/research/analysis/:analysisKind" element={<Analysis/>}/>
           <Route path="/environment/analysis/:analysisKind" element={<Analysis/>}/>
@@ -174,8 +178,11 @@ export function AppRoutes() {
         <Route element={<PermissionRoute required={["species.manage"]}/>}>
           <Route path="/environment/species/*" element={<EndpointUnavailablePage endpointIds="SET-01..02" feature="Managed species and growth references"/>}/>
         </Route>
+        <Route element={<PermissionRoute required={["results.read"]}/>}>
+          <Route path="/operator/dashboard" element={<RoleDashboard/>}/>
+          <Route path="/operator/missions/:missionId/analytics" element={<MissionAnalytics/>}/>
+        </Route>
         <Route element={<PermissionRoute required={["missions.read"]}/>}>
-          <Route path="/operator/dashboard" element={<EndpointUnavailablePage endpointIds="DASH-01" feature="Operator aggregate dashboard"/>}/>
           <Route path="/operator/missions" element={<MissionIndex/>}/>
           <Route path="/operator/missions/:missionId" element={<MissionWorkspace/>}/>
           <Route path="/operator/recapture" element={<Flights/>}/>
