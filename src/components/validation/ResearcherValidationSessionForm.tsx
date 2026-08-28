@@ -16,8 +16,6 @@ interface Props {
 export function ResearcherValidationSessionForm({
   scopes,
   defaultMissionId = "",
-  defaultFlightId = "",
-  flagId,
   compact = false,
   onCreated,
   onCancel,
@@ -27,10 +25,8 @@ export function ResearcherValidationSessionForm({
   const basePath = location.pathname.startsWith("/environment") ? "/environment/validation" : "/research/validation";
 
   const [missionId, setMissionId] = useState(defaultMissionId);
-  const [flightId, setFlightId] = useState(defaultFlightId);
   const [plotId, setPlotId] = useState("");
-  const [sessionName, setSessionName] = useState("Mission ground-truth validation");
-  const [method, setMethod] = useState("targeted_low_confidence_review");
+  const [method, setMethod] = useState("ground_survey");
   const [assignee, setAssignee] = useState("");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [notes, setNotes] = useState("");
@@ -39,8 +35,7 @@ export function ResearcherValidationSessionForm({
 
   useEffect(() => {
     if (defaultMissionId) setMissionId(defaultMissionId);
-    if (defaultFlightId) setFlightId(defaultFlightId);
-  }, [defaultFlightId, defaultMissionId]);
+  }, [defaultMissionId]);
 
   const mission = useMemo(
     () => scopes.missions.find((item) => item.mission_id === missionId),
@@ -54,14 +49,12 @@ export function ResearcherValidationSessionForm({
     try {
       const created = await validationWorkflowService.createSession({
         mission_id: missionId,
-        flight_session_id: flightId || null,
+        site_id: mission?.site_id,
         plot_id: plotId || null,
-        session_name: sessionName,
-        validation_method: method,
-        assigned_to: assignee || null,
+        method,
+        validated_by: assignee,
         validation_date: date,
         notes,
-        flag_id: flagId || null,
       });
       const sessionId = String(created.validation_session_id);
       onCreated?.(sessionId);
@@ -122,7 +115,6 @@ export function ResearcherValidationSessionForm({
               value={missionId}
               onChange={(event) => {
                 setMissionId(event.target.value);
-                setFlightId("");
                 setPlotId("");
               }}
             >
@@ -133,28 +125,6 @@ export function ResearcherValidationSessionForm({
                 </option>
               ))}
             </select>
-          </div>
-
-          <div>
-            <label htmlFor="form-flight" className="block text-sm font-medium text-slate-700 mb-1">
-              Flight
-            </label>
-            <select
-              id="form-flight"
-              aria-label="Validation flight"
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:bg-slate-50 disabled:text-slate-400 disabled:cursor-not-allowed"
-              disabled={!mission}
-              value={flightId}
-              onChange={(event) => setFlightId(event.target.value)}
-            >
-              <option value="">All mission flights</option>
-              {mission?.flights.map((flight) => (
-                <option key={flight.flight_session_id} value={flight.flight_session_id}>
-                  {flight.flight_code} · {flight.review_status}
-                </option>
-              ))}
-            </select>
-            <p className="mt-1 text-xs text-slate-500">Optional flight-level focus</p>
           </div>
 
           <div>
@@ -187,19 +157,6 @@ export function ResearcherValidationSessionForm({
           2. Session Parameters
         </legend>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="sm:col-span-2">
-            <label htmlFor="form-session-name" className="block text-sm font-medium text-slate-700 mb-1">
-              Session Name <span className="text-red-500">*</span>
-            </label>
-            <input
-              id="form-session-name"
-              className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20"
-              required
-              value={sessionName}
-              onChange={(event) => setSessionName(event.target.value)}
-            />
-          </div>
-
           <div>
             <label htmlFor="form-method" className="block text-sm font-medium text-slate-700 mb-1">
               Validation Method <span className="text-red-500">*</span>
@@ -211,10 +168,9 @@ export function ResearcherValidationSessionForm({
               value={method}
               onChange={(event) => setMethod(event.target.value)}
             >
-              <option value="targeted_low_confidence_review">Targeted low-confidence review</option>
-              <option value="transect_gnss_matching">Transect and GNSS matching</option>
-              <option value="plot_census">Monitoring-plot census</option>
-              <option value="canopy_height_measurement">Canopy-height measurement</option>
+              <option value="ground_survey">Ground survey</option>
+              <option value="expert_review">Expert review</option>
+              <option value="sample_plot">Sample plot</option>
             </select>
           </div>
 

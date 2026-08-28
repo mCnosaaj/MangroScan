@@ -34,6 +34,7 @@ import {
   type SpatialLayer,
 } from "../../components/maps/SpatialWorkspaceMap";
 import { ResearcherValidationSessionForm } from "../../components/validation/ResearcherValidationSessionForm";
+import { useAuth } from "../../context/AuthContext";
 import type { Coordinate } from "../../services/researcherWorkflowService";
 import {
   validationWorkflowService,
@@ -75,6 +76,9 @@ const metricLabel: Record<string, string> = {
   detection_precision: "Detection precision",
   detection_recall: "Detection recall",
   detection_f1: "Detection F1",
+  count_precision: "Count precision",
+  count_recall: "Count recall",
+  count_f1: "Count F1",
   species_accuracy: "Species accuracy",
   height_rmse: "Height RMSE",
   height_mae: "Height MAE",
@@ -298,6 +302,7 @@ function useValidationScopes() {
 
 export function ResearcherValidationIndexPage() {
   const location = useLocation();
+  const { profile } = useAuth();
 
   const basePath = location.pathname.startsWith(
     "/environment",
@@ -316,7 +321,7 @@ export function ResearcherValidationIndexPage() {
     <div className="min-h-screen bg-slate-50/70">
       <div className="mx-auto max-w-7xl space-y-7 py-6 sm:px-6">
         <PageHeader
-          actions={
+          actions={profile?.permissions.includes("validation.create") ?
             <Link
               className={[
                 "inline-flex min-h-10 items-center justify-center gap-2",
@@ -334,7 +339,7 @@ export function ResearcherValidationIndexPage() {
                 />
 
                 <span className="text-white">Create validation session</span>
-            </Link>
+            </Link> : undefined
           }
           description="Create mission-scoped field campaigns, collect ground truth, match AI observations, preserve corrections, and recompute accuracy evidence."
           eyebrow="Researcher · Field validation"
@@ -351,8 +356,7 @@ export function ResearcherValidationIndexPage() {
 
         {loading ? (
           <LoadingState>
-            Loading validation sessions from
-            Supabase…
+            Loading validation sessions from Laravel…
           </LoadingState>
         ) : null}
 
@@ -404,7 +408,7 @@ export function ResearcherValidationIndexPage() {
                       </dt>
 
                       <dd className="mt-1 text-sm font-semibold text-slate-900">
-                        {session.ground_truth_count}
+                        {session.ground_truth_count ?? "—"}
                       </dd>
                     </div>
 
@@ -414,7 +418,7 @@ export function ResearcherValidationIndexPage() {
                       </dt>
 
                       <dd className="mt-1 text-sm font-semibold text-slate-900">
-                        {session.match_count}
+                        {session.match_count ?? "—"}
                       </dd>
                     </div>
 
@@ -553,6 +557,7 @@ export function ResearcherValidationCreatePage() {
 }
 
 export function ResearcherValidationWorkspacePage() {
+  const { profile } = useAuth();
   const { validationSessionId = "" } =
     useParams();
 
@@ -803,7 +808,7 @@ export function ResearcherValidationWorkspacePage() {
   ) => {
     event.preventDefault();
 
-    if (!point[0]) return;
+    if (!point[0] || !profile?.permissions.includes("validation.record_ground_truth")) return;
 
     setSaving(true);
     setError("");
@@ -856,6 +861,7 @@ export function ResearcherValidationWorkspacePage() {
   const saveDecision = async (
     decision: ValidationDecision,
   ) => {
+    if (!profile?.permissions.includes("validation.decide")) return;
     const treeId =
       decision === "false_negative"
         ? null
@@ -929,6 +935,7 @@ export function ResearcherValidationWorkspacePage() {
   };
 
   const recompute = async () => {
+    if (!profile?.permissions.includes("accuracy.recompute")) return;
     setSaving(true);
     setError("");
 
@@ -950,6 +957,7 @@ export function ResearcherValidationWorkspacePage() {
   };
 
   const completeValidation = async () => {
+    if (!profile?.permissions.includes("validation.complete")) return;
     const completionNotes =
       window.prompt(
         "Completion notes",
@@ -991,6 +999,7 @@ export function ResearcherValidationWorkspacePage() {
               <Button
                 disabled={
                   saving ||
+                  !profile?.permissions.includes("accuracy.recompute") ||
                   !workspace?.matches.length
                 }
                 icon={<Calculator size={16} />}
@@ -1002,10 +1011,12 @@ export function ResearcherValidationWorkspacePage() {
               <Button
                 disabled={
                   saving ||
+                  !profile?.permissions.includes("validation.complete") ||
                   (!workspace?.matches.length &&
                     !workspace
                       ?.ground_truth_records
                       .length) ||
+                  workspace?.metrics.length !== 6 ||
                   workspace?.context.status ===
                     "completed"
                 }
@@ -1621,7 +1632,7 @@ export function ResearcherValidationWorkspacePage() {
                 <div className="flex justify-end border-t border-slate-200 pt-5">
                   <Button
                     disabled={
-                      saving || !point.length
+                      saving || !point.length || !profile?.permissions.includes("validation.record_ground_truth")
                     }
                     icon={<Plus size={15} />}
                     type="submit"
@@ -1915,6 +1926,7 @@ export function ResearcherValidationWorkspacePage() {
                   <Button
                     disabled={
                       saving ||
+                      !profile?.permissions.includes("validation.decide") ||
                       !observation ||
                       !ground
                     }
@@ -1931,6 +1943,7 @@ export function ResearcherValidationWorkspacePage() {
                   <Button
                     disabled={
                       saving ||
+                      !profile?.permissions.includes("validation.decide") ||
                       !observation ||
                       !ground
                     }
@@ -1946,7 +1959,7 @@ export function ResearcherValidationWorkspacePage() {
 
                   <Button
                     disabled={
-                      saving || !observation
+                      saving || !profile?.permissions.includes("validation.decide") || !observation
                     }
                     onClick={() =>
                       void saveDecision(
@@ -1959,7 +1972,7 @@ export function ResearcherValidationWorkspacePage() {
                   </Button>
 
                   <Button
-                    disabled={saving || !ground}
+                    disabled={saving || !profile?.permissions.includes("validation.decide") || !ground}
                     onClick={() =>
                       void saveDecision(
                         "false_negative",
@@ -2090,11 +2103,8 @@ export function ResearcherValidationWorkspacePage() {
                             </td>
 
                             <td className="whitespace-nowrap px-5 py-4 text-xs text-slate-500">
-                              {Object.keys(
-                                match.original_prediction ??
-                                  {},
-                              ).length
-                                ? "Snapshot preserved"
+                              {match.tree_observation_id
+                                ? "Original evidence retained"
                                 : "No AI record"}
                             </td>
                           </tr>
@@ -2169,6 +2179,9 @@ export function ResearcherValidationWorkspacePage() {
                               "detection_precision",
                               "detection_recall",
                               "detection_f1",
+                              "count_precision",
+                              "count_recall",
+                              "count_f1",
                               "species_accuracy",
                             ].includes(
                               metric.metric_code,
