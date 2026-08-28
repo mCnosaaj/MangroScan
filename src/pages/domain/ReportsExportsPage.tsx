@@ -126,7 +126,7 @@ export function ReportsExportsPage() {
   };
 
   const report = detail?.report;
-  return <div className="page">
+  return <div className="page reports-workflow-page">
     <PageHeader eyebrow="Reports · Laravel API" title="Evidence reports" description="Author mission-scoped reports, verify their source evidence, generate private artifacts, and retrieve audited exports." actions={<div className="flex flex-wrap gap-2"><Button disabled={loading} icon={<RefreshCw size={16}/>} onClick={() => void refresh()} variant="outline">Refresh</Button>{canCreate ? <Button icon={<Plus size={16}/>} onClick={openCreate}>New draft</Button> : null}</div>}/>
     {error ? <section className="enterprise-error" role="alert"><div><strong>Report workflow needs attention</strong><p>{error}</p></div></section> : null}
     {notice ? <section className="enterprise-success" role="status">{notice}</section> : null}

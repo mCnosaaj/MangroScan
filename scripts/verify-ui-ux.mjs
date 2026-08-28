@@ -142,11 +142,13 @@ try {
   assert.match(missionWorkspace, /formatDateTime/);
   assert.match(missionWorkspace, /<StatusBadge status=\{value\(flight, "review_status"\)\}/);
   assert.match(missionWorkspace, /<Modal/);
-  assert.match(missionWorkspace, /Mission submitted for approval\./);
+  assert.doesNotMatch(missionWorkspace, /Mission submitted for approval\./);
+  assert.match(missionWorkspace, /View analytics/);
   assert.match(capturedAssets, /Retry failed job/);
   assert.match(capturedAssets, /<StatusBadge status=\{asset\.processingStatus\}/);
   assert.match(validationWorkspace, /Original prediction preserved:/);
-  assert.match(validationWorkspace, /original_prediction/);
+  assert.match(validationWorkspace, /Original evidence retained/);
+  assert.doesNotMatch(validationWorkspace, /original_prediction/);
   assert.doesNotMatch(globals, /z-index:\s*(45|50|55|60|100|120)\s*;/);
 
   console.log(JSON.stringify({
