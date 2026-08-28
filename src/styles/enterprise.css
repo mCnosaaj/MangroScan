@@ -1610,12 +1610,17 @@ td > .app-empty-state { margin: -1px; }
 .layer-build-panel p { color: var(--text-muted); font-size: 11px; line-height: 1.5; margin: 5px 0 0; max-width: 62ch; }
 .layer-build-options { display: grid; gap: 8px; grid-template-columns: repeat(2,minmax(0,1fr)); }
 .layer-build-options .app-choice { background: var(--surface-muted); border: 1px solid var(--border); border-radius: 10px; min-width: 0; padding: 10px 12px; }
+.audit-detail { display: grid; gap: 18px; }
+.audit-snapshot-grid { display: grid; gap: 14px; grid-template-columns: repeat(2,minmax(0,1fr)); }
+.audit-snapshot-grid section { min-width: 0; }
+.audit-snapshot-grid h3 { font-size: 12px; margin: 0 0 8px; }
 @media (max-width: 760px) {
   .result-mode-tabs { display: flex; }
   .result-mode-tabs button { flex: 0 0 150px; }
   .result-map-surface { padding: 10px; }
   .layer-build-panel { grid-template-columns: 1fr; }
   .layer-build-options { grid-template-columns: 1fr; }
+  .audit-snapshot-grid { grid-template-columns: 1fr; }
 }
 
 /* Administration surfaces */

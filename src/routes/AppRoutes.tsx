@@ -41,6 +41,7 @@ const MissionAnalytics = lazy(() => import("../pages/workflow/MissionAnalyticsPa
 const ValidationIndex = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationIndexPage})));
 const ValidationCreate = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationCreatePage})));
 const ValidationWorkspace = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationWorkspacePage})));
+const ConfidenceReview = lazy(() => import("../pages/workflow/ConfidenceReviewPage").then((m) => ({default:m.ConfidenceReviewPage})));
 
 function HomeRedirect() {
   const { profile } = useAuth();
@@ -160,8 +161,8 @@ export function AppRoutes() {
           <Route path="/research/missions/:missionId/flights/*" element={<Flights/>}/>
         </Route>
         <Route element={<PermissionRoute required={["results.read"]}/>}>
-          <Route path="/research/confidence-review" element={<EndpointUnavailablePage endpointIds="CONF-01..02" feature="Confidence review" status="Testing"/>}/>
-          <Route path="/research/confidence/*" element={<EndpointUnavailablePage endpointIds="CONF-01..02" feature="Confidence review" status="Testing"/>}/><Route path="/environment/confidence/*" element={<EndpointUnavailablePage endpointIds="CONF-01..02" feature="Confidence review" status="Testing"/>}/>
+          <Route path="/research/confidence-review" element={<ConfidenceReview/>}/>
+          <Route path="/research/confidence/*" element={<ConfidenceReview/>}/><Route path="/environment/confidence/*" element={<ConfidenceReview/>}/>
           <Route path="/results/trees/:treeObservationId" element={<TreeResultDetail/>}/>
         </Route>
         <Route element={<PermissionRoute required={["media.read"]}/>}>

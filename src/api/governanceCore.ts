@@ -89,5 +89,7 @@ export function createGovernanceApi(client: ApiClient) {
       unwrap(client.request<Envelope<NotificationResource>>(`/notifications/${id}/read`, { method: "POST" })),
     listAuditLogs: (query: ApiQuery = {}) =>
       unwrap(client.request<Envelope<AuditLogResource[]>>("/audit-logs", { query })),
+    getAuditLog: (id: string) =>
+      unwrap(client.request<Envelope<AuditLogResource>>(`/audit-logs/${id}`)),
   };
 }

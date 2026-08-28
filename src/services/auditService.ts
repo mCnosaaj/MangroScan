@@ -28,4 +28,7 @@ export const auditService = {
   async list(): Promise<AuditLog[]> {
     return (await governanceApi.listAuditLogs({ per_page: 100 })).map(toAuditLog);
   },
+  async detail(id: string): Promise<AuditLogResource> {
+    return governanceApi.getAuditLog(id);
+  },
 };

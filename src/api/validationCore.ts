@@ -1,8 +1,15 @@
-import type { Geometry, Point } from "geojson";
+import type { FeatureCollection, Geometry, Point } from "geojson";
 import type { ApiClient, ApiQuery } from "./client";
 import type { LayerResource, TreeObservationResource } from "./resultsCore";
 
 interface Envelope<T> { data: T; meta?: Record<string, unknown> }
+export interface ConfidenceReviewResponse<T> {
+  data: T[];
+  summary?: Record<string, number>;
+  groups?: Array<Record<string, unknown>>;
+  map?: FeatureCollection;
+  meta?: Record<string, unknown>;
+}
 
 export interface ValidationSessionResource {
   validation_session_id: string;
@@ -76,5 +83,8 @@ export function createValidationApi(client: ApiClient) {
     createDecision: (id: string, body: CreateValidationDecisionInput) => unwrap(client.request<Envelope<ValidationMatchResource>>(`/validation-sessions/${id}/decisions`, { method: "POST", body })),
     recomputeAccuracy: (id: string) => unwrap(client.request<Envelope<AccuracyMetricResource[]>>(`/validation-sessions/${id}/accuracy/recompute`, { method: "POST" })),
     complete: (id: string, notes: string) => unwrap(client.request<Envelope<ValidationSessionResource>>(`/validation-sessions/${id}/complete`, { method: "POST", body: { notes } })),
+    listConfidenceReview: <T,>(query: ApiQuery) => client.request<ConfidenceReviewResponse<T>>("/confidence-review", { query }),
+    updateConfidenceReview: <T,>(resultId: string, body: { status: string; review_note?: string; assigned_to?: string | null; reason?: string; resolution_notes?: string }) =>
+      unwrap(client.request<Envelope<T>>(`/confidence-review/${resultId}`, { method: "PUT", body })),
   };
 }
