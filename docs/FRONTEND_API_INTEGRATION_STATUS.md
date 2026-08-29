@@ -27,12 +27,10 @@ work is committed.
 | `SYNC-01..05` | Mixed | Not Applicable to Web | Mobile offline synchronization | Evaluated and intentionally excluded from React web integration. |
 | `MEDIA-01..04`, `MEDIA-06`, `SDS-01..02` | AVAILABLE | Integrated | Media metadata, upload, QC, sensor datasets | Initiation and finalization use idempotency keys; bytes go only to the issued private storage URL. Sensor payloads preserve `EPSG:4326`. |
 | `MEDIA-05`, `MEDIA-07` | Mixed unavailable | Under Construction | Private download and media deletion | Detail is metadata-only; no signed-URL, delete control, storage path exposure, or Supabase fallback. |
-| `AISVC-01..04`, `MODEL-01..02` | AVAILABLE | Integrated | AI administration and model registry | Registration, health testing, synchronization, model lists, and version detail communicate only with Laravel; secrets are never returned. |
-| `AISVC-05`, `MODEL-03` | TESTING — NOT AVAILABLE TO FRONTEND | Unavailable | Credential rotation and deployment | Testing is backend-only at this stage; controls remain unavailable and send no requests. |
-| `JOB-01..04` | AVAILABLE | Integrated | Processing jobs | Queue and retry use idempotency keys; `202` jobs are polled through detail instead of treated as immediate AI results. |
-| `JOB-05` | TESTING — NOT AVAILABLE TO FRONTEND | Unavailable | Job cancellation | Cancellation remains visible as unavailable and sends no request. |
+| `AISVC-01..05`, `MODEL-01..03` | AVAILABLE | Integrated | AI administration and model registry | Registration, health testing, synchronization, credential rotation, model/version detail, and deployment communicate only with Laravel; secrets are never returned. |
+| `JOB-01..05` | AVAILABLE | Integrated | Processing jobs | Queue and retry use idempotency keys; `202` jobs are polled through detail, and authorized queued/running jobs support cancellation with an optional reason. |
 | `TREE-01..03`, `COUNT-01`, `RESULT-01..03`, `LAYER-01` | AVAILABLE | Integrated | Result analysis, maps, provenance | Canonical observations, detail provenance, counts, result histories, and layer metadata use Laravel; `TREE-03` is parsed as a top-level GeoJSON FeatureCollection with longitude-first coordinates. |
-| `LAYER-02`, `CONF-01..02` | TESTING — NOT AVAILABLE TO FRONTEND | Unavailable | Layer build and confidence review | Testing is backend-only; explicit unavailable UI sends no request. |
+| `LAYER-02`, `CONF-01..02` | AVAILABLE | Integrated | Layer build and confidence review | Researchers can queue selected mission-layer refreshes and review mission-scoped confidence results without overwriting original model scores or predictions. |
 | `VAL-01..04` | AVAILABLE | Integrated | Validation scopes, sessions, and workspace | Mission/site/plot lineage comes from Laravel; workspace geometry uses EPSG:4326 and excludes private paths. |
 | `GT-01`, `MATCH-01`, `ACC-01`, `VAL-05` | AVAILABLE | Integrated | Ground truth, decisions, accuracy, completion | Decision-specific payloads preserve original predictions; all six fresh metrics are required before final completion. |
 | `RPT-01..06` | AVAILABLE | Integrated | Report registry and lifecycle | Draft, live source preview, edit/archive, idempotent PDF generation, and approval/rejection use Laravel. |
@@ -41,7 +39,6 @@ work is committed.
 | `VIEW-01..04` | UNDER CONSTRUCTION | Under Construction | Saved views and sharing | Saved-view and public-sharing routes show unavailable states and issue no requests. |
 | `NOTIF-01..03` | AVAILABLE | Integrated | Notifications | Durable list, unread count, and mark-one-read use Laravel API; no undocumented realtime subscription. |
 | `NOTIF-04` | UNDER CONSTRUCTION | Under Construction | Notification read-all | Explicitly unavailable and makes no backend call. |
-| `AUD-02` | TESTING — NOT AVAILABLE TO FRONTEND | Unavailable | Audit detail | Audit list remains integrated; detail testing is backend-only and is not called. |
 | `SET-01..02` | UNDER CONSTRUCTION | Under Construction | Managed settings and reference catalogs | Settings and unmanaged reference routes do not persist browser-local or Supabase-backed production state. |
-| `AUD-01` | AVAILABLE | Integrated | Audit log search/list | Administrator read-only Laravel API integration. |
-| `DATASET-01..03`, `ANN-01..04` | TESTING — NOT AVAILABLE TO FRONTEND | Unavailable | Training datasets and annotation | Routes explicitly report Testing; no frontend request, Supabase fallback, or mock data is used. |
+| `AUD-01..02` | AVAILABLE | Integrated | Audit log search and detail | Administrators can inspect immutable event context and before/after snapshots through read-only Laravel calls. |
+| `DATASET-01..03`, `ANN-01..04` | AVAILABLE | Integrated | Training datasets and annotation | The admin workspace lists and creates dataset/project metadata, attaches labeled samples, replaces complete item object sets transactionally, and creates private exports without exposing storage keys. |

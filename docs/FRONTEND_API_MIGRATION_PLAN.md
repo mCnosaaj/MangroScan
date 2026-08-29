@@ -94,7 +94,7 @@ Target flow:
 | Reports/exports | report services, exporters, export registry | Direct tables, Storage, browser-generated files | Integrate read-only `RPT-01`; disable draft/generate/approve/export/download actions pending `RPT-02..06` and `EXP-*`. |
 | Dashboard | dashboard RPC services and `AppContext` data | Aggregate RPCs/local aggregation | Show Under construction for backend KPI sections because `DASH-*` is blocked; do not synthesize production metrics. |
 | Notifications | `notificationService` | Direct table, RPC, Realtime | Replace list/count/mark-one with `NOTIF-01..03`; no read-all call or invented realtime. |
-| Audit/settings | audit and settings services | Direct tables | Use `AUD-01`; make `AUD-02` unavailable. Keep personal visual preferences locally, while backend-managed `SET-*` remains unavailable. |
+| Audit/settings | audit and settings services | Direct tables | Use `AUD-01..02` for immutable list/detail inspection. Keep personal visual preferences locally, while backend-managed `SET-*` remains unavailable. |
 | Dataset/annotation | annotation and mangrove dataset services/pages | Direct tables, Storage, mock fallback | Under construction; all `DATASET-*` and `ANN-*` endpoints are unavailable. |
 | Share links | share pages and public resolver | Direct tables/RPC | Under construction because the Laravel manual defines no share-link API. |
 | Telemetry | `droneTelemetryService`, header | Direct table and Realtime | Remove browser Supabase access; no web telemetry API is documented. |
@@ -117,18 +117,18 @@ dataset storage must not retain signed-URL fallbacks when their APIs are unavail
 | Flight workspaces | Flight/checklist tables and RPCs | `FLT-01..07`, `CHK-01`, `WPT-01`; `ENV-01`, `BAT-03` | Mixed | **MIGRATE** core flight lifecycle; environment/battery logging is **PLACEHOLDER**. |
 | Mobile sync | No dedicated web consumer | `SYNC-01..05` | Mixed | **NOT APPLICABLE TO WEB**; do not integrate mobile bootstrap/sync into React web. |
 | Captured assets/media QC | Direct tables/Storage/Edge Function | `MEDIA-01..04`, `MEDIA-06`, `SDS-01..02`; `MEDIA-05`, `MEDIA-07` | Mixed | **MIGRATE** metadata/upload/QC; private preview/download and deletion are **PLACEHOLDER**. |
-| AI services/models | Supabase Edge Function and direct media query | `AISVC-01..04`, `MODEL-01..02`; `AISVC-05`, `MODEL-03` | Mixed | **MIGRATE** available admin calls through Laravel; credential rotation/deploy are **PLACEHOLDER**. |
-| Processing jobs | Edge Function/direct tables | `JOB-01..04`; `JOB-05` | Mixed | **MIGRATE** queue/poll/retry; cancel is **PLACEHOLDER**. |
-| Result analysis/maps/detail | Aggregate RPCs and direct tables | `TREE-01..03`, `COUNT-01`, `RESULT-01..03`, `LAYER-01`; `LAYER-02` | Mixed | **MIGRATE** reads and compose mission-aware maps/charts; layer-build action is **PLACEHOLDER**. |
-| Confidence review | Supabase RPC/table | `CONF-01..02` | Blocked | **PLACEHOLDER** entire workflow; no network call. |
+| AI services/models | Supabase Edge Function and direct media query | `AISVC-01..05`, `MODEL-01..03` | Available | **MIGRATE** all registry, credential-rotation, and deployment calls through Laravel. |
+| Processing jobs | Edge Function/direct tables | `JOB-01..05` | Available | **MIGRATE** queue/poll/retry/cancel through Laravel. |
+| Result analysis/maps/detail | Aggregate RPCs and direct tables | `TREE-01..03`, `COUNT-01`, `RESULT-01..03`, `LAYER-01..02` | Available | **MIGRATE** reads and layer-build actions; compose mission-aware maps/charts. |
+| Confidence review | Supabase RPC/table | `CONF-01..02` | Available | **MIGRATE** mission-scoped queue and review mutations through Laravel. |
 | Validation/accuracy | Supabase RPC/tables | `VAL-01..05`, `GT-01`, `MATCH-01`, `ACC-01` | Blocked | **PLACEHOLDER** entire workflow; preserve route structure and original-result messaging. |
 | Reports and exports | Direct tables/Storage/browser exporters | `RPT-01`; `RPT-02..06`, `EXP-01..03` | List only available | **PARTIAL** report registry; all create/generate/approve/export/download actions are **PLACEHOLDER**. |
 | Research/environment dashboards | Aggregate RPCs/local data | `DASH-01..02` | Blocked | **PLACEHOLDER** backend KPI sections; no live-looking Supabase or mock metrics. |
 | Saved views | Direct/local behavior | `VIEW-01..04` | Under construction | **PLACEHOLDER** if exposed. |
 | Notifications | Table/RPC/Realtime | `NOTIF-01..03`; `NOTIF-04` | Mixed | **MIGRATE** list/count/mark-one; disable mark-all; no invented realtime. |
 | Settings/species references | Direct tables | `SET-01..02` (no species endpoint) | Under construction | **KEEP** only browser-local visual preferences; managed settings/species administration is **PLACEHOLDER**. |
-| Audit logs | Direct table | `AUD-01`; `AUD-02` | Mixed | **MIGRATE** list/search; detail is **PLACEHOLDER**. |
-| Training datasets/annotation | Direct tables/Storage/mock fallback | `DATASET-01..03`, `ANN-01..04` | Under construction | **PLACEHOLDER** pages and remove fallback data/network calls. |
+| Audit logs | Direct table | `AUD-01..02` | Available | **MIGRATE** read-only list/search/detail through Laravel. |
+| Training datasets/annotation | Direct tables/Storage/mock fallback | `DATASET-01..03`, `ANN-01..04` | Available | **MIGRATE** the bounded dataset and annotation lifecycle through Laravel; never expose private storage keys. |
 | Share links/public share | Direct table/RPC | No endpoint family in manual | Unavailable | **PLACEHOLDER**; no Supabase public resolver. |
 | Drone telemetry | Supabase Realtime | No web endpoint in manual | Unavailable | **REMOVE** direct subscription and show neutral unavailable/offline state where needed. |
 
@@ -225,4 +225,3 @@ before the next task. Existing staged groupmate files are excluded from these co
   `npm run typecheck`, `npm run test`, and `npm run build` before final completion.
 - Re-run repository searches for Supabase, direct FastAPI/Edge calls, credentials,
   production mock fallbacks, and significant routes before declaring completion.
-
