@@ -1715,6 +1715,22 @@ td > .app-empty-state { margin: -1px; }
   max-width: 52ch;
 }
 
+.permissions-contract-blocker {
+  align-items: flex-start;
+  background: var(--warning-soft);
+  border: 1px solid var(--warning-border);
+  border-radius: var(--radius-lg);
+  color: var(--warning-text);
+  display: flex;
+  gap: 12px;
+  padding: 18px;
+}
+
+.permissions-contract-blocker > svg { flex: 0 0 auto; margin-top: 1px; }
+.permissions-contract-blocker h3 { color: var(--text); font-size: 15px; margin: 0 0 7px; }
+.permissions-contract-blocker p { font-size: 12px; line-height: 1.55; margin: 0 0 7px; max-width: 76ch; }
+.permissions-contract-blocker span { align-items: center; display: flex; font-size: 11px; font-weight: 650; gap: 6px; margin-top: 12px; }
+
 /* Permissions Catalog — read-only display */
 .permissions-cards-grid {
   display: grid;
