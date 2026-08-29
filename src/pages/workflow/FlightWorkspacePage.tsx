@@ -19,9 +19,9 @@ export function FlightWorkspacePage() {
   const [state, setState] = useState<{ data?: FlightWorkspace; error?: string }>({});
   const [busy, setBusy] = useState("");
   const [checks, setChecks] = useState({ battery_ok: false, weather_ok: false, gps_ok: false, camera_ok: false, lidar_depth_ok: false, storage_ok: false });
-  const load = useCallback(() => workflowService.flight(flightSessionId)
+  const load = useCallback(() => workflowService.flight(flightSessionId, profile?.permissions ?? [])
     .then((data) => setState({ data }))
-    .catch((error: unknown) => setState({ error: error instanceof Error ? error.message : "Flight unavailable" })), [flightSessionId]);
+    .catch((error: unknown) => setState({ error: error instanceof Error ? error.message : "Flight unavailable" })), [flightSessionId, profile?.permissions]);
   useEffect(() => { void load(); }, [load]);
 
   const data = state.data;
@@ -66,7 +66,7 @@ export function FlightWorkspacePage() {
   };
 
   return <div className="page flight-workspace-page">
-    {missionId ? <Link className="captured-back-link" to={`/research/missions/${missionId}`}>Back to mission journey</Link> : null}
+    {missionId ? <Link className="captured-back-link" to={`/${profile?.role === "environmental_specialist" ? "environment" : profile?.role === "drone_operator" ? "operator" : "research"}/missions/${missionId}`}>Back to mission journey</Link> : null}
     <PageHeader
       eyebrow={data ? `${value(data.site, "name")} · ${value(data.mission, "code")}` : "Flight evidence"}
       title={data ? value(flight, "sortie_code") : "Flight workspace"}

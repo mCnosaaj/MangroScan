@@ -9,6 +9,7 @@ import { LoadingState } from "../../components/common/LoadingState";
 import { PageHeader } from "../../components/common/PageHeader";
 import { SpatialWorkspaceMap, type SpatialLayer } from "../../components/maps/SpatialWorkspaceMap";
 import { useAuth } from "../../context/AuthContext";
+import { APP_ROLE } from "../../lib/authz";
 import { mapVisualizationService } from "../../services/mapVisualizationService";
 
 type ResultMode = "tree" | "species" | "height" | "age" | "validation";
@@ -68,13 +69,14 @@ export function MissionResultsMapPage() {
   const lowConfidence = features.filter((feature) => Number(feature.properties?.detection_confidence ?? 1) < .65).length;
   const validated = features.filter((feature) => ["validated", "corrected"].includes(String(feature.properties?.validation_status))).length;
   const species = new Set(features.map((feature) => feature.properties?.species).filter(Boolean)).size;
+  const missionPrefix = profile?.role === APP_ROLE.environmentalSpecialist ? "environment" : "research";
 
   return <div className="page mission-results-page">
     <PageHeader
       eyebrow="Mission-aware analysis"
       title="AI results explorer"
       description="Interpret detection, species, canopy height, approximate age, and validation evidence without losing mission, flight, model, or source-file provenance."
-      actions={<><Link className="button button--outline" to={`/research/missions/${missionId}`}>Back to mission journey</Link>{profile?.permissions.includes("processing_jobs.create") ? <Button icon={<Layers3 size={16}/>} onClick={() => void buildLayers()} loading={building} disabled={!buildSelection.length}>Build selected layers</Button> : null}</>}
+      actions={<><Link className="button button--outline" to={`/${missionPrefix}/missions/${missionId}`}>Back to mission journey</Link>{profile?.permissions.includes("processing_jobs.create") ? <Button icon={<Layers3 size={16}/>} onClick={() => void buildLayers()} loading={building} disabled={!buildSelection.length}>Build selected layers</Button> : null}</>}
     />
     <nav className="result-mode-tabs" aria-label="AI result modes">
       {MODES.map((item) => {

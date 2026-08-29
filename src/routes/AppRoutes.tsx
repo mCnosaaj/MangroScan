@@ -140,6 +140,7 @@ export function AppRoutes() {
           <Route path="/research/dashboard" element={<RoleDashboard/>}/><Route path="/environment/dashboard" element={<RoleDashboard/>}/>
           <Route path="/research/missions/:missionId/analytics" element={<MissionAnalytics/>}/>
           <Route path="/environment/missions/:missionId/analytics" element={<MissionAnalytics/>}/>
+          <Route path="/environment/missions/:missionId/results" element={<MissionResultsMap/>}/>
           <Route path="/research/analysis/geospatial-results" element={<Navigate replace to="/research/dashboard"/>}/>
           <Route path="/research/analysis/:analysisKind" element={<Analysis/>}/>
           <Route path="/environment/analysis/:analysisKind" element={<Analysis/>}/>
@@ -163,6 +164,8 @@ export function AppRoutes() {
           <Route path="/research/missions/:missionId/team" element={<WorkspaceDataGate><Missions/></WorkspaceDataGate>}/>
           <Route path="/research/missions/:missionId/resources" element={<WorkspaceDataGate><Missions/></WorkspaceDataGate>}/>
           <Route path="/research/missions/:missionId/flights/*" element={<WorkspaceDataGate><Flights/></WorkspaceDataGate>}/>
+          <Route path="/environment/missions" element={<MissionIndex/>}/>
+          <Route path="/environment/missions/:missionId" element={<MissionWorkspace/>}/>
         </Route>
         <Route element={<PermissionRoute required={["results.read"]}/>}>
           <Route path="/research/confidence-review" element={<ConfidenceReview/>}/>

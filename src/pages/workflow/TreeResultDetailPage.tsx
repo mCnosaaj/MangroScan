@@ -5,6 +5,7 @@ import { PageHeader } from "../../components/common/PageHeader";
 import { LoadingState } from "../../components/common/LoadingState";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { SpatialWorkspaceMap, type SpatialLayer } from "../../components/maps/SpatialWorkspaceMap";
+import { useAuth } from "../../context/AuthContext";
 import { workflowService } from "../../services/workflowService";
 
 type DetailRecord = Record<string, unknown>;
@@ -40,6 +41,7 @@ function DataTable({ rows, columns, empty }: {
 }
 
 export function TreeResultDetailPage() {
+  const { profile } = useAuth();
   const { treeObservationId = "" } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = searchParams.get("tab") as DetailTab | null;
@@ -52,12 +54,12 @@ export function TreeResultDetailPage() {
     let current = true;
     setLoading(true);
     setError("");
-    void workflowService.tree(treeObservationId)
+    void workflowService.tree(treeObservationId, profile?.permissions ?? [])
       .then((result) => { if (current) setData(result); })
       .catch((failure: unknown) => { if (current) setError(failure instanceof Error ? failure.message : "Tree result unavailable"); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [treeObservationId]);
+  }, [profile?.permissions, treeObservationId]);
 
   const observation = (data?.observation ?? {}) as DetailRecord;
   const mission = (data?.mission ?? {}) as DetailRecord;

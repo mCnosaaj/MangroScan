@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Feature, Geometry } from "geojson";
+import { useAuth } from "../../context/AuthContext";
 import { mapVisualizationService } from "../../services/mapVisualizationService";
 import { features, SpatialWorkspaceMap, type SpatialLayer } from "./SpatialWorkspaceMap";
 
@@ -36,7 +37,11 @@ export function SurveySiteMap({ siteId }: { siteId: string }) {
 }
 
 export function MissionCoverageMap({ missionId }: { missionId: string }) {
-  const loader = useMemo(() => () => mapVisualizationService.mission(missionId), [missionId]);
+  const { profile } = useAuth();
+  const loader = useMemo(
+    () => () => mapVisualizationService.mission(missionId, profile?.permissions ?? []),
+    [missionId, profile?.permissions],
+  );
   const { data, error, loading } = useSpatial(loader);
   const site = (data.site ?? {}) as Record<string, unknown>;
   const flights = (data.flights ?? []) as Record<string, unknown>[];

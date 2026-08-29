@@ -89,6 +89,7 @@ export const navigation: NavigationItem[] = [
   { id: "research-shares", label: "Share Results", href: "/research/share-links", icon: Map, allowedRoles: [APP_ROLE.researcher], requiredPermissions: ["share_links.manage"] },
 
   { id: "environment-dashboard", label: "Dashboard", href: "/environment/dashboard", icon: Gauge, allowedRoles: [APP_ROLE.environmentalSpecialist], requiredPermissions: ["results.read"] },
+  { id: "environment-missions", label: "Missions", href: "/environment/missions", icon: Plane, allowedRoles: [APP_ROLE.environmentalSpecialist], requiredPermissions: ["missions.read"] },
   { id: "environment-approvals", label: "Mission Approvals", href: "/environment/validation-dashboard", icon: ClipboardCheck, allowedRoles: [APP_ROLE.environmentalSpecialist], requiredPermissions: ["validation.read"] },
   { id:"environment-analysis",label:"Analysis",icon:Bot,allowedRoles:[APP_ROLE.environmentalSpecialist],requiredPermissions:["results.read"],children:[
     {id:"environment-tree-detection",label:"Tree Detection & Counting",href:"/environment/analysis/tree-detection"},

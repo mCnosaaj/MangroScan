@@ -2,6 +2,7 @@ import { surveyPlanningApi } from "../api/surveyPlanning";
 import { operationsApi } from "../api/operations";
 import { resultsApi } from "../api/results";
 import { mediaApi } from "../api/media";
+import type { PermissionCode } from "../lib/authz";
 export const mapVisualizationService={
  site:async(id:string)=>{
   const [{site},boundaries,plots]=await Promise.all([
@@ -13,12 +14,17 @@ export const mapVisualizationService={
    plots:plots.map((plot)=>({type:"Feature",geometry:plot.plot_geom,properties:{name:plot.plot_name??plot.plot_code,plot_id:plot.plot_id,plot_code:plot.plot_code}})),
   } satisfies Record<string,unknown>;
  },
- mission:async(id:string)=>{
+ mission:async(id:string,permissions:readonly PermissionCode[])=>{
   const detail=await operationsApi.getMission(id);
   const[boundaries,plots,flights,trees]=await Promise.all([
-   surveyPlanningApi.listBoundaries(detail.mission.site_id),surveyPlanningApi.listPlots(detail.mission.site_id),operationsApi.listFlights(id,{per_page:100}),resultsApi.getTreeGeoJson(id),
+   permissions.includes("sites.read")?surveyPlanningApi.listBoundaries(detail.mission.site_id):Promise.resolve([]),
+   permissions.includes("sites.read")?surveyPlanningApi.listPlots(detail.mission.site_id):Promise.resolve([]),
+   permissions.includes("flights.read")?operationsApi.listFlights(id,{per_page:100}):Promise.resolve([]),
+   permissions.includes("results.read")?resultsApi.getTreeGeoJson(id):Promise.resolve({type:"FeatureCollection" as const,features:[]}),
   ]);
-  const media=(await Promise.all(flights.map((flight)=>mediaApi.listMedia(flight.flight_session_id,{per_page:100})))).flat();
+  const media=permissions.includes("media.read")
+   ?(await Promise.all(flights.map((flight)=>mediaApi.listMedia(flight.flight_session_id,{per_page:100})))).flat()
+   :[];
   return {
    site:{
     boundaries:boundaries.map((boundary)=>({type:"Feature",geometry:boundary.boundary_geom,properties:{name:boundary.boundary_name}})),
