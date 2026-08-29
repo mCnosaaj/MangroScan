@@ -135,6 +135,9 @@ try {
   assert.match(approvalDialog, /Approval history/);
   assert.doesNotMatch(approvalDialog, /Validation workspace/);
   assert.match(modal, /focusableSelector/);
+  assert.match(modal, /const onCloseRef = useRef\(onClose\)/);
+  assert.match(modal, /onCloseRef\.current\(\)/);
+  assert.doesNotMatch(modal, /\[onClose, open\]/);
   assert.match(modal, /previouslyFocused\?\.focus/);
   assert.match(modal, /event\.key === "Escape"/);
   assert.match(button, /forwardRef<HTMLButtonElement, ButtonProps>/);
