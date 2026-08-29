@@ -70,3 +70,7 @@ The `/admin/access/roles` screen now distinguishes catalog definitions from curr
 ## Shared modal form focus
 
 The shared modal previously tied its focus-initialization effect to the `onClose` callback identity. Inline close handlers are recreated when a controlled field updates, so each keystroke cleaned up and restarted that effect; the first focusable header control then received focus. The modal now keeps the latest close callback separately while opening, trapping, restoring, and initial content focus only follow the `open` lifecycle. A headless-browser regression types full values, edits with keyboard controls, tabs between fields, closes by button and Escape, and verifies opener focus restoration across separate site and mission modal forms.
+
+## Long-form content compatibility
+
+The long-form field audit is recorded in `docs/LONG_FORM_EDITOR_AUDIT.md`. Current request contracts define plain strings (and ANN-03 defines structured JSON) without an HTML, Markdown, or rich-document format. The frontend therefore retains compatible controlled textareas and escaped React rendering; it does not install a WYSIWYG framework, store undocumented markup, or render untrusted HTML. Rich-text adoption requires an explicit versioned storage and sanitation contract from Laravel first.
