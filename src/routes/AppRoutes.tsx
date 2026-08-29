@@ -42,6 +42,7 @@ const ValidationIndex = lazy(() => import("../pages/workflow/ResearcherValidatio
 const ValidationCreate = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationCreatePage})));
 const ValidationWorkspace = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationWorkspacePage})));
 const ConfidenceReview = lazy(() => import("../pages/workflow/ConfidenceReviewPage").then((m) => ({default:m.ConfidenceReviewPage})));
+const TrainingData = lazy(() => import("../pages/admin/TrainingDataPage").then((m) => ({default:m.TrainingDataPage})));
 
 function HomeRedirect() {
   const { profile } = useAuth();
@@ -71,9 +72,9 @@ export function AppRoutes() {
         <Route index element={<HomeRedirect/>}/>
         <Route element={<PermissionRoute required={["ai_models.read"]}/>}>
           <Route path="/admin/dashboard" element={<Navigate replace to="/admin/ai-models"/>}/>
-          <Route path="/admin/training-datasets" element={<EndpointUnavailablePage endpointIds="DATASET-01..03, ANN-01..04" feature="Training datasets and annotations" status="Testing"/>}/>
-          <Route path="/admin/training-datasets/:datasetId" element={<EndpointUnavailablePage endpointIds="DATASET-01..03, ANN-01..04" feature="Training datasets and annotations" status="Testing"/>}/>
-          <Route path="/admin/training-datasets/:datasetId/items" element={<EndpointUnavailablePage endpointIds="DATASET-01..03, ANN-01..04" feature="Training datasets and annotations" status="Testing"/>}/>
+          <Route path="/admin/training-datasets" element={<TrainingData/>}/>
+          <Route path="/admin/training-datasets/:datasetId" element={<TrainingData/>}/>
+          <Route path="/admin/training-datasets/:datasetId/items" element={<TrainingData/>}/>
         </Route>
 
         <Route element={<PermissionRoute required={["drones.read"]}/>}>

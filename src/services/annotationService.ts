@@ -14,7 +14,7 @@ export interface AnnotationWorkspaceData {
 }
 
 function unavailable(): Error {
-  return new Error("DATASET-01..03 and ANN-01..04 are in backend testing and are not available to frontend clients.");
+  return new Error("This legacy per-object action is not part of the Laravel item-replacement contract. Use the Training Data workspace to replace an item's complete annotation set.");
 }
 
 export const annotationService = {
