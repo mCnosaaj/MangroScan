@@ -5,6 +5,7 @@ import { PasswordField } from "../components/auth/PasswordField";
 import { Button } from "../components/common/Button";
 import { BrandLogo } from "../components/common/BrandLogo";
 import { useAuth } from "../context/AuthContext";
+import { resolveDefaultRoute } from "../lib/defaultRoute";
 
 export function AdminLoginPage() {
   const { signIn, signOut } = useAuth();
@@ -12,9 +13,9 @@ export function AdminLoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [verifiedAdmin, setVerifiedAdmin] = useState(false);
+  const [destination, setDestination] = useState<string | null>(null);
 
-  if (verifiedAdmin) return <Navigate replace to="/" />;
+  if (destination) return <Navigate replace to={destination} />;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -36,7 +37,7 @@ export function AdminLoginPage() {
     }
 
     setSubmitting(false);
-    setVerifiedAdmin(true);
+    setDestination(resolveDefaultRoute(profile.role, profile.permissions));
   };
 
   return (

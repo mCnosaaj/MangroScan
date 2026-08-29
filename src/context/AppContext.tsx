@@ -57,6 +57,8 @@ type NewGroundTruthRecord = Omit<GroundTruthRecord, "id" | "createdBy">;
 
 interface AppContextValue {
   dataLoading: boolean;
+  workspaceLoaded: boolean;
+  ensureWorkspaceData: () => Promise<void>;
   missions: Mission[]; drones: Drone[]; droneTelemetry: DroneTelemetry[]; notifications: Notification[]; settings: DashboardSettings;
   notificationsLoading: boolean; notificationsError: string; notificationsUnreadCount: number;
   processingJobs: ProcessingJob[]; treeObservations: TreeObservation[];
@@ -137,12 +139,22 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [groundTruthRecords, setGroundTruthRecords] = useState<GroundTruthRecord[]>([]);
   const [annotationExports, setAnnotationExports] = useState<AnnotationExportRecord[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
+  const [loadedWorkspaceKey, setLoadedWorkspaceKey] = useState<string | null>(null);
+  const workspaceRequest = useRef<{ key: string; promise: Promise<void> } | null>(null);
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const recentToast = useRef<{ at: number; message: string; type: ToastMessage["type"] } | null>(null);
   const [isMissionModalOpen, setMissionModalOpen] = useState(false);
 
   const actor: Actor = { id: user?.id, name: profile?.name || "Unknown user" };
+  const workspaceKey = user && profile
+    ? `${user.id}:${[...profile.permissions].sort().join(",")}`
+    : null;
+  const currentWorkspaceKey = useRef<string | null>(workspaceKey);
+
+  useEffect(() => {
+    currentWorkspaceKey.current = workspaceKey;
+  }, [workspaceKey]);
 
   const flash = useCallback((message: string, type: ToastMessage["type"] = "success") => {
     const now = Date.now();
@@ -155,7 +167,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     recentToast.current = { at: now, message, type };
     setToast({ id: now, message, type });
   }, []);
-  const applyWorkspaceData = (data: WorkspaceData) => {
+  const applyWorkspaceData = useCallback((data: WorkspaceData) => {
     setMissions(data.missions);
     setSurveySites(data.surveySites);
     setDrones(data.drones);
@@ -176,7 +188,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     setAnnotationExports(data.annotationExports);
     setProcessingJobs(data.processingJobs);
     setTreeObservations(data.treeObservations);
-  };
+  }, []);
 
   useEffect(() => { document.documentElement.dataset.theme = settings.theme; document.documentElement.dataset.compact = String(settings.compactMode); }, [settings]);
   useEffect(() => { if (!toast) return; const timeout = window.setTimeout(() => setToast(null), 3500); return () => window.clearTimeout(timeout); }, [toast]);
@@ -194,7 +206,7 @@ export function AppProvider({ children }: PropsWithChildren) {
   }, [user]);
 
   const refreshNotifications = useCallback(async () => {
-    if (!user) {
+    if (!user || !profile?.permissions.includes("notifications.read")) {
       setNotifications([]);
       setNotificationsUnreadCount(0);
       setNotificationsError("");
@@ -215,44 +227,62 @@ export function AppProvider({ children }: PropsWithChildren) {
     } finally {
       setNotificationsLoading(false);
     }
-  }, [user]);
+  }, [profile?.permissions, user]);
 
   useEffect(() => {
-    if (!user) {
+    if (!user || !profile?.permissions.includes("notifications.read")) {
       setNotifications([]);
       setNotificationsUnreadCount(0);
       setNotificationsError("");
       return undefined;
     }
-    void refreshNotifications();
+    notificationService
+      .unreadCount()
+      .then(setNotificationsUnreadCount)
+      .catch((failure) => setNotificationsError(
+        failure instanceof Error ? failure.message : "Could not load the unread notification count.",
+      ));
     return undefined;
-  }, [refreshNotifications, user]);
+  }, [profile?.permissions, user]);
 
   useEffect(() => {
-    if (!user) {
+    if (!workspaceKey) {
       applyWorkspaceData(emptyWorkspaceData());
       setDataLoading(false);
-      return;
+      setLoadedWorkspaceKey(null);
+      workspaceRequest.current = null;
     }
-    let cancelled = false;
+  }, [applyWorkspaceData, workspaceKey]);
+
+  const ensureWorkspaceData = useCallback((): Promise<void> => {
+    if (!workspaceKey || !profile) return Promise.resolve();
+    if (loadedWorkspaceKey === workspaceKey) return Promise.resolve();
+    if (workspaceRequest.current?.key === workspaceKey) return workspaceRequest.current.promise;
 
     setDataLoading(true);
-    loadWorkspaceData()
-      .then(({ data, errors }) => {
-        if (cancelled) return;
+    const requestedKey = workspaceKey;
+    const promise = loadWorkspaceData(profile.permissions)
+      .then(async ({ data, errors }) => {
+        if (currentWorkspaceKey.current !== requestedKey) return;
         applyWorkspaceData(data);
-        exportedFilesService.list().then(setExportedFiles).catch(() => undefined);
+        if (profile.permissions.includes("exports.download")) {
+          try { setExportedFiles(await exportedFilesService.list()); }
+          catch { errors.push("Could not load exported files."); }
+        } else {
+          setExportedFiles([]);
+        }
         errors.forEach((message) => flash(message, "error"));
       })
       .finally(() => {
-        if (!cancelled) setDataLoading(false);
+        if (currentWorkspaceKey.current === requestedKey) {
+          setLoadedWorkspaceKey(requestedKey);
+          setDataLoading(false);
+        }
+        if (workspaceRequest.current?.key === requestedKey) workspaceRequest.current = null;
       });
-
-    return () => {
-      cancelled = true;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user]);
+    workspaceRequest.current = { key: requestedKey, promise };
+    return promise;
+  }, [applyWorkspaceData, flash, loadedWorkspaceKey, profile, workspaceKey]);
 
   useEffect(() => {
     if (!user) {
@@ -303,7 +333,10 @@ export function AppProvider({ children }: PropsWithChildren) {
       .catch(() => flash("Could not refresh annotation workspace.", "error"));
 
   const value = useMemo<AppContextValue>(() => ({
-    dataLoading, missions, drones, droneTelemetry, notifications, settings, processingJobs, treeObservations, toast, isMissionModalOpen,
+    dataLoading,
+    workspaceLoaded: Boolean(workspaceKey && loadedWorkspaceKey === workspaceKey),
+    ensureWorkspaceData,
+    missions, drones, droneTelemetry, notifications, settings, processingJobs, treeObservations, toast, isMissionModalOpen,
     notificationsLoading, notificationsError,
     surveySites, sensors, batteryPacks, flightSessions, checklists, validationSessions, reports, exportedFiles,
     speciesReferences, growthModels, capturedAssets,
@@ -590,7 +623,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     showToast: flash, closeToast: () => setToast(null), openMissionModal: () => setMissionModalOpen(true), closeMissionModal: () => setMissionModalOpen(false),
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [
-    dataLoading, drones, droneTelemetry, isMissionModalOpen, missions, notifications, notificationsError, notificationsLoading, notificationsUnreadCount, processingJobs, profile, refreshNotifications, settings, toast, treeObservations, user,
+    dataLoading, drones, droneTelemetry, ensureWorkspaceData, isMissionModalOpen, loadedWorkspaceKey, missions, notifications, notificationsError, notificationsLoading, notificationsUnreadCount, processingJobs, profile, refreshNotifications, settings, toast, treeObservations, user, workspaceKey,
     surveySites, sensors, batteryPacks, flightSessions, checklists, validationSessions, reports, exportedFiles, speciesReferences, growthModels, capturedAssets,
     annotationProjects, annotationItems, annotationObjects, annotationReviews, groundTruthRecords, annotationExports,
   ]);

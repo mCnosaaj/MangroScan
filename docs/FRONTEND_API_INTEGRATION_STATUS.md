@@ -12,7 +12,7 @@ work is committed.
 | Shared API client | N/A | Integrated | All API-backed web features | Environment base URL, bearer injection, request IDs, idempotency, timeout, 204/JSON/GeoJSON parsing, Laravel error normalization, and expiring session-token storage. |
 | Browser Supabase runtime | N/A | Removed | Frontend dependency and bundle | No client, environment variables, package dependency, direct database calls, realtime subscription, or production bundle chunk remains. Legacy repository references are not runtime code. |
 | `SYS-01..02` | AVAILABLE | Integrated | API readiness and capabilities | Public startup check exposes degraded API state with retry; capabilities are retained in platform context. |
-| `AUTH-01..03`, `AUTH-05..08` | AVAILABLE | Integrated | Login, session, logout, password, permissions | Laravel is authoritative for the bearer session and effective access. Password reset/change enforce the documented payloads. |
+| `AUTH-01..03`, `AUTH-05..08` | AVAILABLE | Integrated | Login, session, logout, password, permissions | Laravel is authoritative for the bearer session and effective access. Login reuses the returned role/permission payload; AUTH-02 is coalesced and used only for token-backed session restoration. Default web-role routing is centralized. |
 | `AUTH-04` | BLOCKED / UNDER CONSTRUCTION | Under Construction | Token refresh | No request is sent. Expired or rejected sessions are cleared and the user must sign in again. |
 | `ORG-01..04`, `USR-01..05`, `RBAC-01..04` | AVAILABLE | Integrated | Administration and access control | Organization, managed-user lifecycle, role assignment, and role-permission replacement use Laravel. Unsupported role/permission creation controls were removed. |
 | `SITE-01..04`, `BOUND-01..03`, `PLOT-01..02` | AVAILABLE | Integrated | Survey planning and site workspaces | GeoJSON remains SRID 4326 with `[longitude, latitude]` ordering; list/detail/create/update and spatial editors use Laravel. |
@@ -35,10 +35,25 @@ work is committed.
 | `GT-01`, `MATCH-01`, `ACC-01`, `VAL-05` | AVAILABLE | Integrated | Ground truth, decisions, accuracy, completion | Decision-specific payloads preserve original predictions; all six fresh metrics are required before final completion. |
 | `RPT-01..06` | AVAILABLE | Integrated | Report registry and lifecycle | Draft, live source preview, edit/archive, idempotent PDF generation, and approval/rejection use Laravel. |
 | `EXP-01..03` | AVAILABLE | Integrated | Canonical result exports | Queueing, safe registry metadata, and audited temporary downloads expose no permanent storage path. |
-| `DASH-01..02` | AVAILABLE | Integrated | Role overview and mission analytics | The five overview groups and six mission-detail groups render only server-returned evidence; operator scope remains server-derived. |
+| `DASH-01..02` | AVAILABLE | Integrated | Researcher/Specialist overview and mission analytics | Researcher and Environmental Specialist land on their DASH-01 overview when `results.read` is effective. The five overview groups and six mission-detail groups render only server-returned evidence. System Administrator does not probe DASH-01 because the seeded role intentionally lacks `results.read`; its dashboard uses the canonical AISVC-01 administration overview. |
 | `VIEW-01..04` | UNDER CONSTRUCTION | Under Construction | Saved views and sharing | Saved-view and public-sharing routes show unavailable states and issue no requests. |
-| `NOTIF-01..03` | AVAILABLE | Integrated | Notifications | Durable list, unread count, and mark-one-read use Laravel API; no undocumented realtime subscription. |
+| `NOTIF-01..03` | AVAILABLE | Integrated | Notifications | The coalesced unread count loads for identities with `notifications.read`; the durable list loads when the notification panel opens, and mark-one-read uses Laravel. No undocumented realtime subscription is used. |
 | `NOTIF-04` | UNDER CONSTRUCTION | Under Construction | Notification read-all | Explicitly unavailable and makes no backend call. |
 | `SET-01..02` | UNDER CONSTRUCTION | Under Construction | Managed settings and reference catalogs | Settings and unmanaged reference routes do not persist browser-local or Supabase-backed production state. |
 | `AUD-01..02` | AVAILABLE | Integrated | Audit log search and detail | Administrators can inspect immutable event context and before/after snapshots through read-only Laravel calls. |
 | `DATASET-01..03`, `ANN-01..04` | AVAILABLE | Integrated | Training datasets and annotation | The admin workspace lists and creates dataset/project metadata, attaches labeled samples, replaces complete item object sets transactionally, and creates private exports without exposing storage keys. |
+
+## Role landing and authenticated request sequence
+
+The canonical default route resolver uses the authenticated role and effective permission array returned by Laravel. It does not infer a role by trying protected endpoints.
+
+| Role | Default route | Initial role data request |
+| --- | --- | --- |
+| System Administrator | `/admin/dashboard` | `GET /api/v1/admin/ai-services` (`AISVC-01`) only when `ai_services.manage` is effective |
+| Researcher | `/research/dashboard` | `GET /api/v1/dashboard/overview` (`DASH-01`) |
+| Environmental Specialist | `/environment/dashboard` | `GET /api/v1/dashboard/overview` (`DASH-01`) |
+| Drone Operator | `/operator/missions` | Existing field/mobile-oriented mission policy; no dashboard probing |
+
+Expected fresh-login sequence is `POST /api/v1/auth/login`, one direct navigation to the authorized default route, the route-specific overview request, and a coalesced unread-notification count when `notifications.read` is present. The login response already supplies roles and permissions, so it does not trigger AUTH-02. AUTH-02 is reserved for restoring an existing bearer session.
+
+The former request fan-out came from `AppProvider`, which loaded missions, sites, hardware, flights, checklists, validation, reports, species, media, annotation state, jobs, tree observations, exports, telemetry, and notifications for every authenticated route while blocking the outlet. Legacy context-backed screens now opt into a deferred workspace gate, and that loader skips resource families whose documented permission is absent. Dashboard routes therefore do not trigger the legacy bulk workspace loader.

@@ -1,5 +1,4 @@
 import { batteryPacksService } from "../services/batteryPacksService";
-import { annotationService } from "../services/annotationService";
 import { capturedAssetsService } from "../services/capturedAssetsService";
 import { dronesService } from "../services/dronesService";
 import { flightSessionsService } from "../services/flightSessionsService";
@@ -11,6 +10,7 @@ import { growthModelsService, speciesReferencesService } from "../services/speci
 import { surveySitesService } from "../services/surveySitesService";
 import { treeObservationsService } from "../services/treeObservationsService";
 import { validationSessionsService } from "../services/validationSessionsService";
+import type { PermissionCode } from "../lib/authz";
 import type {
   BatteryPack,
   AnnotationExportRecord,
@@ -82,16 +82,59 @@ export function emptyWorkspaceData(): WorkspaceData {
   };
 }
 
-export async function loadWorkspaceData(): Promise<{ data: WorkspaceData; errors: string[] }> {
+interface WorkspaceLoaders {
+  missions: () => Promise<Mission[]>;
+  surveySites: () => Promise<SurveySite[]>;
+  drones: () => Promise<Drone[]>;
+  sensors: () => Promise<Sensor[]>;
+  batteryPacks: () => Promise<BatteryPack[]>;
+  flightSessions: () => Promise<FlightSession[]>;
+  checklists: () => Promise<Checklist[]>;
+  validationSessions: () => Promise<ValidationSession[]>;
+  reports: () => Promise<Report[]>;
+  speciesReferences: () => Promise<SpeciesReference[]>;
+  growthModels: () => Promise<GrowthModel[]>;
+  capturedAssets: () => Promise<CapturedAsset[]>;
+  processingJobs: () => Promise<ProcessingJob[]>;
+  treeObservations: () => Promise<TreeObservation[]>;
+}
+
+const workspaceLoaders: WorkspaceLoaders = {
+  missions: () => missionsService.list(),
+  surveySites: () => surveySitesService.list(),
+  drones: () => dronesService.list(),
+  sensors: () => sensorsService.list(),
+  batteryPacks: () => batteryPacksService.list(),
+  flightSessions: () => flightSessionsService.list(),
+  checklists: () => flightSessionsService.listChecklists(),
+  validationSessions: () => validationSessionsService.list(),
+  reports: () => reportsService.list(),
+  speciesReferences: () => speciesReferencesService.list(),
+  growthModels: () => growthModelsService.list(),
+  capturedAssets: () => capturedAssetsService.list(),
+  processingJobs: () => processingJobsService.list(),
+  treeObservations: () => treeObservationsService.list(),
+};
+
+export async function loadWorkspaceData(
+  permissions: readonly PermissionCode[],
+  loaders: WorkspaceLoaders = workspaceLoaders,
+): Promise<{ data: WorkspaceData; errors: string[] }> {
   const errors: string[] = [];
-  const load = async <T,>(request: Promise<T>, fallback: T, message: string): Promise<T> => {
+  const load = async <T,>(request: () => Promise<T>, fallback: T, message: string): Promise<T> => {
     try {
-      return await request;
+      return await request();
     } catch {
       errors.push(message);
       return fallback;
     }
   };
+  const allowed = <T,>(
+    permission: PermissionCode,
+    request: () => Promise<T>,
+    fallback: T,
+    message: string,
+  ) => permissions.includes(permission) ? load(request, fallback, message) : Promise.resolve(fallback);
 
   const [
     missions,
@@ -106,32 +149,23 @@ export async function loadWorkspaceData(): Promise<{ data: WorkspaceData; errors
     speciesReferences,
     growthModels,
     capturedAssets,
-    annotationWorkspace,
     processingJobs,
     treeObservations,
   ] = await Promise.all([
-    load(missionsService.list(), [] as Mission[], "Could not load missions."),
-    load(surveySitesService.list(), [] as SurveySite[], "Could not load survey sites."),
-    load(dronesService.list(), [] as Drone[], "Could not load drones."),
-    load(sensorsService.list(), [] as Sensor[], "Could not load sensors."),
-    load(batteryPacksService.list(), [] as BatteryPack[], "Could not load battery packs."),
-    load(flightSessionsService.list(), [] as FlightSession[], "Could not load flight sessions."),
-    load(flightSessionsService.listChecklists(), [] as Checklist[], "Could not load checklists."),
-    load(validationSessionsService.list(), [] as ValidationSession[], "Could not load validation sessions."),
-    load(reportsService.list(), [] as Report[], "Could not load reports."),
-    load(speciesReferencesService.list(), [] as SpeciesReference[], "Could not load species references."),
-    load(growthModelsService.list(), [] as GrowthModel[], "Could not load growth models."),
-    load(capturedAssetsService.list(), [] as CapturedAsset[], "Could not load captured assets."),
-    load(annotationService.listAll(), {
-      annotationProjects: [],
-      annotationItems: [],
-      annotationObjects: [],
-      annotationReviews: [],
-      groundTruthRecords: [],
-      annotationExports: [],
-    }, "Could not load annotation workspace."),
-    load(processingJobsService.list(), [] as ProcessingJob[], "Could not load processing jobs."),
-    load(treeObservationsService.list(), [] as TreeObservation[], "Could not load tree observations."),
+    allowed("missions.read", loaders.missions, [] as Mission[], "Could not load missions."),
+    allowed("sites.read", loaders.surveySites, [] as SurveySite[], "Could not load survey sites."),
+    allowed("drones.read", loaders.drones, [] as Drone[], "Could not load drones."),
+    allowed("sensors.manage", loaders.sensors, [] as Sensor[], "Could not load sensors."),
+    allowed("batteries.read", loaders.batteryPacks, [] as BatteryPack[], "Could not load battery packs."),
+    allowed("flights.read", loaders.flightSessions, [] as FlightSession[], "Could not load flight sessions."),
+    allowed("flights.read", loaders.checklists, [] as Checklist[], "Could not load checklists."),
+    allowed("validation.read", loaders.validationSessions, [] as ValidationSession[], "Could not load validation sessions."),
+    allowed("reports.read", loaders.reports, [] as Report[], "Could not load reports."),
+    allowed("species.manage", loaders.speciesReferences, [] as SpeciesReference[], "Could not load species references."),
+    allowed("species.manage", loaders.growthModels, [] as GrowthModel[], "Could not load growth models."),
+    allowed("media.read", loaders.capturedAssets, [] as CapturedAsset[], "Could not load captured assets."),
+    allowed("processing_jobs.manage", loaders.processingJobs, [] as ProcessingJob[], "Could not load processing jobs."),
+    allowed("results.read", loaders.treeObservations, [] as TreeObservation[], "Could not load tree observations."),
   ]);
 
   return {
@@ -148,7 +182,12 @@ export async function loadWorkspaceData(): Promise<{ data: WorkspaceData; errors
       speciesReferences,
       growthModels,
       capturedAssets,
-      ...annotationWorkspace,
+      annotationProjects: [],
+      annotationItems: [],
+      annotationObjects: [],
+      annotationReviews: [],
+      groundTruthRecords: [],
+      annotationExports: [],
       processingJobs,
       treeObservations,
     },

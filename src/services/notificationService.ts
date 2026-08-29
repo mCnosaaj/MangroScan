@@ -1,6 +1,8 @@
 import { governanceApi, type NotificationResource } from "../api/governance";
 import type { Notification } from "../types";
 
+let unreadCountRequest: Promise<number> | null = null;
+
 function tone(type: string): Notification["type"] {
   if (/failed|rejected|cancelled|error/i.test(type)) return "error";
   if (/approved|completed|ready|validated/i.test(type)) return "success";
@@ -25,7 +27,13 @@ export const notificationService = {
   async list(): Promise<Notification[]> {
     return (await governanceApi.listNotifications({ per_page: 100 })).map(map);
   },
-  unreadCount: () => governanceApi.getUnreadNotificationCount(),
+  unreadCount: () => {
+    if (!unreadCountRequest) {
+      unreadCountRequest = governanceApi.getUnreadNotificationCount()
+        .finally(() => { unreadCountRequest = null; });
+    }
+    return unreadCountRequest;
+  },
   async markRead(id: string): Promise<void> {
     await governanceApi.markNotificationRead(id);
   },

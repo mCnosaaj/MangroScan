@@ -35,6 +35,14 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 const AUTH_CONNECTION_ERROR =
   "Could not connect to the MangroScan API. Check VITE_API_BASE_URL and your network connection.";
+let restoreIdentityRequest: Promise<CurrentIdentityResponse> | null = null;
+
+function restoreIdentityOnce() {
+  if (!restoreIdentityRequest) {
+    restoreIdentityRequest = authApi.me().finally(() => { restoreIdentityRequest = null; });
+  }
+  return restoreIdentityRequest;
+}
 
 export const isPublicSignupEnabled = false;
 
@@ -99,7 +107,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         return;
       }
       try {
-        const identity = await authApi.me();
+        const identity = await restoreIdentityOnce();
         if (!active) return;
         setUser(toAuthenticatedUser(identity.user));
         setProfile(toProfile(identity));
