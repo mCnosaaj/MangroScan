@@ -77,7 +77,7 @@ The long-form field audit is recorded in `docs/LONG_FORM_EDITOR_AUDIT.md`. Curre
 
 ## Authenticated browser QA environment
 
-The production-build role harness (`npm run test:role-ui-browser`) exercises the actual login UI, route guards, role dashboards, navigation, safe RBAC blocker, Specialist mission directory, and mobile layout against contract-shaped API responses isolated inside Playwright. It rejects unexpected API traffic and specifically proves that a Specialist with `missions.read` but no `sites.read` requests MSN-01 without probing SITE-01. These fixtures exist only at the browser-test network boundary; no production mock data or alternate runtime backend was added.
+The production-build role harness (`npm run test:role-ui-browser`) exercises the actual login UI, route guards, role dashboards, navigation, safe RBAC blocker, Specialist mission directory, validation session/workspace, the complete available DATASET-01..03 and ANN-01..04 browser lifecycle, and mobile layout against contract-shaped API responses isolated inside Playwright. It rejects unexpected API traffic, verifies authenticated resource requests use the signed-in role token, proves that a Specialist with `missions.read` but no `sites.read` requests MSN-01 without probing SITE-01, checks mutation controls stay disabled without Specialist validation mutation permissions, and confirms ANN-04 private storage keys never render. These fixtures exist only at the browser-test network boundary; no production mock data or alternate runtime backend was added.
 
 This isolated browser pass supplements but does not replace the live-Laravel suite or its authenticated integration evidence.
 

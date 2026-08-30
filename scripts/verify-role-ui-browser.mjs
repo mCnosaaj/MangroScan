@@ -13,7 +13,7 @@ const identities = {
   "browser.admin@example.test": {
     user: { user_id: "user-admin", first_name: "Amina", last_name: "Administrator", email: "browser.admin@example.test", is_active: true },
     roles: ["System Administrator"],
-    permissions: ["ai_services.manage", "roles.manage", "permissions.manage"],
+    permissions: ["ai_services.manage", "ai_models.read", "ai_models.manage", "roles.manage", "permissions.manage"],
   },
   "browser.researcher@example.test": {
     user: { user_id: "user-researcher", first_name: "Rina", last_name: "Researcher", email: "browser.researcher@example.test", is_active: true },
@@ -23,7 +23,7 @@ const identities = {
   "browser.specialist@example.test": {
     user: { user_id: "user-specialist", first_name: "Elena", last_name: "Specialist", email: "browser.specialist@example.test", is_active: true },
     roles: ["Environmental Specialist"],
-    permissions: ["results.read", "missions.read"],
+    permissions: ["results.read", "missions.read", "validation.read"],
   },
 };
 
@@ -59,6 +59,73 @@ const permissions = [
   { permission_id: "permission-permissions", permission_code: "permissions.manage", permission_name: "Manage permissions" },
 ];
 
+const initialDatasets = [{
+  training_dataset_id: "dataset-1",
+  dataset_name: "Coastal crown labels",
+  dataset_type: "species_classification",
+  source: "mission_media",
+  description: "Mission-linked crown labels for model evaluation.",
+  version_label: "v1",
+  item_count: 4,
+  created_at: "2026-08-20T02:00:00Z",
+}];
+
+const initialProjects = [{
+  annotation_project_id: "project-1",
+  name: "Estuary annotation review",
+  dataset_type: "species_classification",
+  mission_id: "mission-1",
+  status: "active",
+  item_count: 4,
+  object_count: 18,
+  created_at: "2026-08-21T02:00:00Z",
+}];
+
+const validationSession = {
+  validation_session_id: "validation-1",
+  mission_id: "mission-1",
+  site_id: "site-1",
+  plot_id: null,
+  validated_by: "user-specialist",
+  validation_date: "2026-08-25",
+  method: "expert_review",
+  status: "open",
+  notes: "Review canonical mission evidence.",
+  completed_at: null,
+  completed_by: null,
+  created_at: "2026-08-25T02:00:00Z",
+  updated_at: "2026-08-25T02:00:00Z",
+};
+
+const validationScopes = {
+  missions: [{
+    mission_id: "mission-1",
+    mission_code: "MSN-BROWSER-001",
+    mission_title: "Estuary health survey",
+    status: "in_progress",
+    site: { site_id: "site-1", site_code: "SITE-001", site_name: "Estuary monitoring site" },
+    plots: [],
+  }],
+  species: [],
+  assignees: [{ user_id: "user-specialist", display_name: "Elena Specialist", position_title: "Environmental Specialist" }],
+  sessions: [validationSession],
+};
+
+const validationWorkspace = {
+  context: {
+    session: validationSession,
+    mission: { mission_id: "mission-1", mission_code: "MSN-BROWSER-001", mission_title: "Estuary health survey", status: "in_progress" },
+    site: { site_id: "site-1", site_code: "SITE-001", site_name: "Estuary monitoring site" },
+    plot: null,
+    validator: { user_id: "user-specialist", display_name: "Elena Specialist", position_title: "Environmental Specialist" },
+  },
+  observations: [],
+  ground_truth_records: [],
+  matches: [],
+  metrics: [],
+  layers: [],
+};
+
 const server = spawn(process.execPath, [
   "node_modules/vite/bin/vite.js",
   "preview",
@@ -92,6 +159,9 @@ async function createRolePage(browser, label) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
   const requests = [];
+  const datasets = structuredClone(initialDatasets);
+  const projects = structuredClone(initialProjects);
+  let expectedToken = "";
 
   page.on("pageerror", (error) => failures.push(`${label} runtime: ${error.message}`));
   await page.route("**/api/v1/**", async (route) => {
@@ -99,6 +169,13 @@ async function createRolePage(browser, label) {
     const url = new URL(request.url());
     const path = url.pathname.replace(/^.*\/api\/v1/, "");
     requests.push({ method: request.method(), path });
+
+    if (!["/health", "/meta/capabilities", "/auth/login"].includes(path)) {
+      const authorization = await request.headerValue("authorization");
+      if (!expectedToken || authorization !== `Bearer ${expectedToken}`) {
+        failures.push(`${label}: ${request.method()} ${path} did not use the authenticated role token`);
+      }
+    }
 
     if (request.method() === "GET" && path === "/health") {
       return json(route, { data: { status: "ok", db: "ok", storage: "ok", queue: "ok", time: "2026-08-25T02:00:00Z" } });
@@ -111,9 +188,10 @@ async function createRolePage(browser, label) {
       const identity = identities[body.email];
       assert.ok(identity, `${label}: unknown test identity ${body.email}`);
       assert.equal(body.device_name, "MangroScan Web");
+      expectedToken = `browser-token-${identity.user.user_id}`;
       return json(route, { data: {
         ...identity,
-        access_token: `browser-token-${identity.user.user_id}`,
+        access_token: expectedToken,
         expires_at: "2099-01-01T00:00:00Z",
       } });
     }
@@ -128,6 +206,32 @@ async function createRolePage(browser, label) {
     if (request.method() === "GET" && path === "/roles") return json(route, { data: roles });
     if (request.method() === "GET" && path === "/permissions") return json(route, { data: permissions });
     if (request.method() === "GET" && path === "/missions") return json(route, { data: missions });
+    if (request.method() === "GET" && path === "/training-datasets") return json(route, { data: datasets });
+    if (request.method() === "POST" && path === "/training-datasets") {
+      const body = request.postDataJSON();
+      const created = { training_dataset_id: "dataset-2", ...body, item_count: 0, created_at: "2026-08-25T03:00:00Z" };
+      datasets.push(created);
+      return json(route, { data: created }, 201);
+    }
+    if (request.method() === "POST" && path === "/training-datasets/dataset-1/items") {
+      return json(route, { data: { dataset_item_id: "item-1", training_dataset_id: "dataset-1", ...request.postDataJSON(), created_at: "2026-08-25T03:05:00Z" } }, 201);
+    }
+    if (request.method() === "GET" && path === "/annotation/projects") return json(route, { data: projects });
+    if (request.method() === "POST" && path === "/annotation/projects") {
+      const body = request.postDataJSON();
+      const created = { annotation_project_id: "project-2", ...body, item_count: 0, object_count: 0, created_at: "2026-08-25T03:10:00Z" };
+      projects.push(created);
+      return json(route, { data: created }, 201);
+    }
+    if (request.method() === "PUT" && path === "/annotation/items/item-1/objects") {
+      return json(route, { data: { count: request.postDataJSON().objects.length } });
+    }
+    if (request.method() === "POST" && path === "/annotation/projects/project-1/exports") {
+      return json(route, { data: { export_id: "export-1", file_name: "estuary-annotations.coco.json", storage_key: "private/never-render-this-key", status: "completed" } }, 201);
+    }
+    if (request.method() === "GET" && path === "/validation/scopes") return json(route, { data: validationScopes });
+    if (request.method() === "GET" && path === "/validation-sessions") return json(route, { data: [validationSession] });
+    if (request.method() === "GET" && path === "/validation-sessions/validation-1") return json(route, { data: validationWorkspace });
 
     failures.push(`${label}: unexpected ${request.method()} ${path}`);
     return json(route, { message: "Unexpected browser-test request." }, 404);
@@ -168,6 +272,50 @@ try {
       assertRequest(requests, "GET", "/admin/ai-services", "administrator: AISVC-01 was not requested");
       assertRequest(requests, "GET", "/roles", "administrator: RBAC-01 was not requested");
       assertRequest(requests, "GET", "/permissions", "administrator: RBAC-02 was not requested");
+
+      await page.getByRole("button", { name: "AI & Analysis" }).click();
+      await page.getByRole("link", { name: "Training Datasets" }).click();
+      await page.getByRole("heading", { name: "Training data and annotations" }).waitFor();
+      await page.locator("tbody strong").filter({ hasText: "Coastal crown labels" }).first().waitFor();
+      await page.locator("tbody strong").filter({ hasText: "Estuary annotation review" }).first().waitFor();
+
+      await page.getByRole("button", { name: "New dataset" }).click();
+      const datasetDialog = page.getByRole("dialog", { name: "Create training dataset" });
+      await datasetDialog.getByLabel("Dataset name").fill("Mangrove canopy benchmark");
+      await datasetDialog.getByLabel("Dataset type").fill("tree_detection");
+      await datasetDialog.getByLabel("Source").fill("validated_mission_media");
+      await datasetDialog.getByLabel("Description").fill("Validated mission-linked canopy observations.");
+      await datasetDialog.getByRole("button", { name: "Create dataset" }).click();
+      await page.getByText("Mangrove canopy benchmark was added to the dataset registry.").waitFor();
+
+      await page.getByRole("button", { name: "New project" }).click();
+      const projectDialog = page.getByRole("dialog", { name: "Create annotation project" });
+      await projectDialog.getByLabel("Project name").fill("Canopy benchmark annotations");
+      await projectDialog.getByLabel("Dataset type").fill("tree_detection");
+      await projectDialog.getByLabel("Status").fill("draft");
+      await projectDialog.getByRole("button", { name: "Create project" }).click();
+      await page.getByText("Canopy benchmark annotations was added to the annotation queue.").waitFor();
+
+      await page.getByLabel("Label file path").fill("labels/mission-1/crowns.geojson");
+      await page.getByLabel("Label format").fill("geojson");
+      await page.getByRole("button", { name: "Attach sample" }).click();
+      await page.getByText("Dataset item item-1 was attached and is ready for annotation.").waitFor();
+      await page.getByLabel("Objects JSON").fill('[{"class_id":"rhizophora","bbox":[10,20,40,50]}]');
+      await page.getByRole("button", { name: "Replace objects" }).click();
+      await page.getByText("1 annotation object saved transactionally for this item.").waitFor();
+      await page.getByRole("button", { name: "Create private export" }).click();
+      await page.getByText("estuary-annotations.coco.json was created as export export-1. The private storage path remains server-side.").waitFor();
+      assert.equal(await page.getByText("private/never-render-this-key", { exact: false }).count(), 0);
+
+      for (const [method, path, endpoint] of [
+        ["GET", "/training-datasets", "DATASET-01"],
+        ["POST", "/training-datasets", "DATASET-02"],
+        ["POST", "/training-datasets/dataset-1/items", "DATASET-03"],
+        ["GET", "/annotation/projects", "ANN-01"],
+        ["POST", "/annotation/projects", "ANN-02"],
+        ["PUT", "/annotation/items/item-1/objects", "ANN-03"],
+        ["POST", "/annotation/projects/project-1/exports", "ANN-04"],
+      ]) assertRequest(requests, method, path, `administrator: ${endpoint} was not requested`);
       await context.close();
     }
 
@@ -193,6 +341,20 @@ try {
       assertRequest(requests, "GET", "/missions", "specialist: MSN-01 was not requested");
       assert.equal(requests.some((request) => request.path === "/sites"), false, "specialist: SITE-01 must not be requested without sites.read");
 
+      await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Ground-Truth Validation" }).click();
+      await page.getByRole("heading", { name: "Validation Sessions" }).waitFor();
+      await page.getByText("MSN-BROWSER-001 validation", { exact: true }).waitFor();
+      assert.equal(await page.getByRole("link", { name: "Create validation session" }).count(), 0);
+      await page.getByRole("link", { name: "Open validation workspace" }).click();
+      await page.getByRole("heading", { name: "MSN-BROWSER-001 validation" }).waitFor();
+      await page.getByText("Estuary monitoring site · MSN-BROWSER-001", { exact: true }).waitFor();
+      assert.equal(await page.getByRole("button", { name: "Save ground-truth record" }).isDisabled(), true);
+      assert.equal(await page.getByRole("button", { name: "Save correction" }).isDisabled(), true);
+      assertRequest(requests, "GET", "/validation/scopes", "specialist: VAL-01 was not requested");
+      assertRequest(requests, "GET", "/validation-sessions", "specialist: VAL-02 was not requested");
+      assertRequest(requests, "GET", "/validation-sessions/validation-1", "specialist: VAL-03 was not requested");
+
+      await page.getByRole("button", { name: "All sessions" }).click();
       await page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link", { name: "Dashboard" }).click();
       await page.getByRole("heading", { name: "Environmental dashboard" }).waitFor();
       await page.setViewportSize({ width: 390, height: 844 });
@@ -218,8 +380,10 @@ console.log(JSON.stringify({
     "contract-shaped login and role-specific default routes",
     "Dashboard-first navigation for Administrator, Researcher, and Environmental Specialist",
     "Administrator AISVC-01 dashboard and safe RBAC read-contract blocker",
+    "Administrator DATASET-01..03 and ANN-01..04 browser lifecycle without exposing private storage keys",
     "Researcher and Environmental Specialist DASH-01 evidence",
     "Environmental Specialist MSN-01 directory without SITE-01 or mission-creation controls",
+    "Environmental Specialist VAL-01..03 session directory and read-only validation workspace",
     "Environmental Specialist mobile dashboard without horizontal overflow",
     "no unexpected API requests",
   ],
