@@ -44,6 +44,9 @@ export function createAdminAccessApi(client: ApiClient) {
       })),
     listRoles: () => unwrap(client.request<Envelope<RoleResource[]>>("/roles")),
     listPermissions: () => unwrap(client.request<Envelope<PermissionResource[]>>("/permissions")),
+    getRolePermissions: (id: string) => unwrap(client.request<Envelope<{ role_id: string; permissions: PermissionResource[] }>>(
+      `/roles/${id}/permissions`,
+    )),
     setUserRoles: (id: string, roleIds: string[]) => unwrap(client.request<Envelope<{ user_id: string; roles: RoleResource[] }>>(
       `/users/${id}/roles`, { method: "PUT", body: { role_ids: roleIds } },
     )),
