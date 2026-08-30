@@ -303,10 +303,9 @@ function useValidationScopes() {
 export function ResearcherValidationIndexPage() {
   const location = useLocation();
   const { profile } = useAuth();
+  const isEnvironmentalRoute = location.pathname.startsWith("/environment");
 
-  const basePath = location.pathname.startsWith(
-    "/environment",
-  )
+  const basePath = isEnvironmentalRoute
     ? "/environment/validation"
     : "/research/validation";
 
@@ -342,7 +341,7 @@ export function ResearcherValidationIndexPage() {
             </Link> : undefined
           }
           description="Create mission-scoped field campaigns, collect ground truth, match AI observations, preserve corrections, and recompute accuracy evidence."
-          eyebrow="Researcher · Field validation"
+          eyebrow={isEnvironmentalRoute ? "Environmental Specialist · Field validation" : "Researcher · Field validation"}
           title="Validation Sessions"
         />
 

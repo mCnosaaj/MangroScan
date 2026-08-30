@@ -88,4 +88,15 @@ The production-build role harness (`npm run test:role-ui-browser`) exercises the
 
 This isolated browser pass supplements but does not replace the live-Laravel suite or its authenticated integration evidence.
 
-The role browser suite now targets the canonical Administrator, Researcher, and Environmental Specialist dashboards, Dashboard-first navigation, Administrator role-management route, Specialist mission visibility/read-only controls, notifications, and responsive Specialist layouts. Its production build and type-check complete, but the configured Laravel environment rejects the documented local seed credentials at `POST /api/v1/auth/login` with HTTP 401 and “The provided credentials are invalid.” Authenticated screenshots and runtime route assertions remain externally blocked until matching Laravel test identities are provisioned or `UX_ADMIN_EMAIL`, `UX_RESEARCHER_EMAIL`, `UX_SPECIALIST_EMAIL`, and `UX_SEED_PASSWORD` are supplied for that environment.
+The live Laravel suite (`npm run test:ux-browser`) now passes with the backend's
+verified canonical identities. It covers all three dashboard landings,
+Dashboard-first navigation, a live RBAC-05 Specialist assignment read with
+prechecked protected permissions, Specialist missions and validation sessions,
+notifications, and desktop/laptop/tablet/mobile layouts. The recorded fresh-login
+flows each contain one POST `/auth/login`, no AUTH-02 role probing, and one
+role-appropriate overview request. Across the final run's 44 completed API
+responses there were no 4xx/5xx responses, browser console errors, or
+non-cancellation transport failures; eight settled-state screenshots were
+produced. Laravel owns `MANGROSCAN_SEED_USER_PASSWORD`; the frontend runner
+requires the same uncommitted value as process-only `UX_SEED_PASSWORD` and uses
+canonical emails unless optional `UX_*_EMAIL` overrides are supplied.
