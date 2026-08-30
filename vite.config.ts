@@ -9,7 +9,9 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;
-          if (id.includes("react") || id.includes("react-dom") || id.includes("react-router-dom")) return "vendor-react";
+          if (id.includes("@tiptap") || id.includes("prosemirror-") || id.includes("orderedmap")) return "vendor-editor";
+          if (id.includes("react-markdown") || id.includes("remark-") || id.includes("rehype-") || id.includes("micromark") || id.includes("mdast-") || id.includes("hast-") || id.includes("unified")) return "vendor-markdown";
+          if (/node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/.test(id)) return "vendor-react";
           if (id.includes("leaflet") || id.includes("react-leaflet")) return "vendor-map";
           if (id.includes("exceljs")) return "vendor-excel";
           if (id.includes("jspdf") || id.includes("html2canvas") || id.includes("dompurify")) return "vendor-pdf";

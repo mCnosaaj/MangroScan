@@ -5,6 +5,7 @@ import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { LoadingState } from "../../components/common/LoadingState";
 import { PageHeader } from "../../components/common/PageHeader";
+import { MarkdownContent, RichTextEditor } from "../../components/common/RichTextEditor";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { useApp } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
@@ -135,7 +136,7 @@ export function ReportsExportsPage() {
       <div className="form-group"><label htmlFor="report-type">Report type</label><select id="report-type" onChange={(event) => setType(event.target.value as ReportType)} value={type}><option value="monitoring_summary">Monitoring summary</option><option value="validation_report">Validation report</option><option value="species_report">Species report</option></select></div>
       <div className="form-group form-group--full"><label htmlFor="report-title">Title</label><input id="report-title" maxLength={200} onChange={(event) => setTitle(event.target.value)} required value={title}/></div>
       <div className="form-group"><label htmlFor="report-audience">Audience</label><input id="report-audience" maxLength={2000} onChange={(event) => setAudience(event.target.value)} value={audience}/></div>
-      <div className="form-group form-group--full"><label htmlFor="report-summary">Summary</label><textarea id="report-summary" maxLength={20000} onChange={(event) => setSummary(event.target.value)} rows={4} value={summary}/></div>
+      <div className="form-group form-group--full"><label htmlFor="report-summary">Summary</label><RichTextEditor ariaLabel="Report summary" id="report-summary" maxLength={20_000} onChange={setSummary} placeholder="Summarize the mission evidence and principal findings…" value={summary}/></div>
       <div className="modal-actions form-group--full"><Button onClick={closeCreate} type="button" variant="outline">Cancel</Button><Button loading={busy === "create"} type="submit">Create draft</Button></div>
     </form></section> : null}
     {loading && !reports.length ? <LoadingState label="Loading report records" rows={5}/> : null}
@@ -152,7 +153,18 @@ export function ReportsExportsPage() {
       <section className="panel"><div className="panel__header"><div><h2>{report.report_title}</h2><p>{report.report_type.replaceAll("_", " ")} · {detail.source_summary.site.site_name}</p></div><StatusBadge status={report.report_status}/></div>
         <div className="form-grid"><div className="form-group form-group--full"><label htmlFor="edit-title">Report title</label><input disabled={!canCreate || report.report_status !== "draft"} id="edit-title" maxLength={200} onChange={(event) => setTitle(event.target.value)} value={title}/></div>
           <div className="form-group"><label htmlFor="edit-type">Type</label><select disabled={!canCreate || report.report_status !== "draft"} id="edit-type" onChange={(event) => setType(event.target.value as ReportType)} value={type}><option value="monitoring_summary">Monitoring summary</option><option value="validation_report">Validation report</option><option value="species_report">Species report</option></select></div><div className="form-group"><label htmlFor="edit-audience">Audience</label><input disabled={!canCreate || report.report_status !== "draft"} id="edit-audience" onChange={(event) => setAudience(event.target.value)} value={audience}/></div>
-          {[['Summary',summary,setSummary],['Interpretation',interpretation,setInterpretation],['Limitations',limitations,setLimitations],['Recommendations',recommendations,setRecommendations]].map(([label, value, setter]) => <div className="form-group form-group--full" key={String(label)}><label htmlFor={`edit-${String(label).toLowerCase()}`}>{String(label)}</label><textarea disabled={!canCreate || report.report_status !== "draft"} id={`edit-${String(label).toLowerCase()}`} maxLength={20000} onChange={(event) => (setter as (next: string) => void)(event.target.value)} rows={3} value={String(value)}/></div>)}
+          {[
+            { label: "Summary", value: summary, setter: setSummary, placeholder: "Summarize the mission evidence and principal findings…" },
+            { label: "Interpretation", value: interpretation, setter: setInterpretation, placeholder: "Interpret the ecological meaning of the observed evidence…" },
+            { label: "Limitations", value: limitations, setter: setLimitations, placeholder: "Record sampling, model, or field limitations…" },
+            { label: "Recommendations", value: recommendations, setter: setRecommendations, placeholder: "Set out evidence-backed next actions…" },
+          ].map(({ label, value, setter, placeholder }) => {
+            const id = `edit-${label.toLowerCase()}`;
+            const editable = canCreate && report.report_status === "draft";
+            return <div className="form-group form-group--full" key={label}><label htmlFor={editable ? id : undefined}>{label}</label>{editable
+              ? <RichTextEditor ariaLabel={`Report ${label.toLowerCase()}`} id={id} maxLength={20_000} onChange={setter} placeholder={placeholder} value={value}/>
+              : <MarkdownContent emptyText={`No ${label.toLowerCase()} recorded.`} value={value}/>}</div>;
+          })}
         </div><div className="modal-actions">{canCreate && report.report_status === "draft" ? <><Button loading={busy === "update"} onClick={() => void updateDraft()}>Save draft</Button><Button loading={busy === "archive"} onClick={() => void archive()} variant="outline">Archive</Button></> : null}{canGenerate && report.report_status === "draft" ? <Button loading={busy === "generate"} onClick={() => void generatePdf()} variant="success">Generate PDF</Button> : null}{canApprove && report.report_status === "generated" ? <><Button loading={busy === "approved"} onClick={() => void decide("approved")} variant="success">Approve</Button><Button loading={busy === "rejected"} onClick={() => void decide("rejected")} variant="danger">Reject to draft</Button></> : null}</div>
       </section>
       <section className="panel table-panel"><div className="panel__header"><div><h2>Export registry</h2><p>Completed private artifacts with audited temporary retrieval.</p></div><FileOutput size={18}/></div>
