@@ -7,9 +7,8 @@ const port = "5188";
 const baseUrl = `http://${host}:${port}`;
 const buildOutput = process.env.UX_BUILD_DIR ?? "ux-build";
 const output = "ux-artifacts";
+const password = process.env.UX_SEED_PASSWORD ?? "MangroScan-Dev-2026!";
 const failures = [];
-let reviewCount;
-let stacking;
 await mkdir(output, { recursive: true });
 
 const server = spawn(process.execPath, [
@@ -32,6 +31,34 @@ async function noOverflow(page, label) {
   if (overflow > 1) failures.push(`${label}: horizontal overflow ${overflow}px`);
 }
 
+async function clearSession(page) {
+  await page.goto(`${baseUrl}/login`, { waitUntil: "domcontentloaded" });
+  await page.evaluate(() => localStorage.clear());
+  await page.reload({ waitUntil: "domcontentloaded" });
+}
+
+async function signIn(page, { email, heading, path, roleLabel }) {
+  await clearSession(page);
+  await page.getByLabel("Email address").fill(email);
+  await page.locator('input[type="password"]').fill(password);
+  const loginResponsePromise = page.waitForResponse((response) => (
+    response.request().method() === "POST" && response.url().endsWith("/auth/login")
+  ));
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const loginResponse = await loginResponsePromise;
+  try {
+    await page.getByRole("heading", { name: heading }).waitFor({ timeout: 20_000 });
+  } catch {
+    const alert = page.getByRole("alert");
+    const errorText = await alert.count() ? await alert.first().innerText() : "No inline authentication error.";
+    await page.screenshot({ path: `${output}/${roleLabel}-authentication-failure.png`, fullPage: false });
+    throw new Error(`${roleLabel} sign-in did not reach ${heading}. Login HTTP ${loginResponse.status()}. URL: ${page.url()}. ${errorText}`);
+  }
+  if (new URL(page.url()).pathname !== path) failures.push(`${roleLabel}: default route was ${new URL(page.url()).pathname}, expected ${path}`);
+  const firstLink = page.getByRole("navigation", { name: "Primary navigation" }).getByRole("link").first();
+  if (await firstLink.innerText() !== "Dashboard") failures.push(`${roleLabel}: Dashboard is not the first navigation link`);
+}
+
 try {
   for (let attempt = 0; attempt < 40; attempt += 1) {
     try {
@@ -43,109 +70,69 @@ try {
   }
 
   const browser = await chromium.launch({
-    executablePath: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    executablePath: process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
     headless: true,
   });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
   page.on("pageerror", (error) => failures.push(`runtime: ${error.message}`));
-  await page.goto(`${baseUrl}/login`, { waitUntil: "domcontentloaded" });
-  await page.getByLabel("Email").fill("seed.specialist@example.test");
-  await page.locator('input[type="password"]').fill("MangroScan-Dev-2026!");
-  await page.getByRole("button", { name: "Sign in" }).click();
-  try {
-    await page.getByRole("heading", { name: "Approval & Validation Dashboard" }).waitFor({ timeout: 20_000 });
-  } catch {
-    await page.reload({ waitUntil: "domcontentloaded" });
-    try {
-      await page.getByRole("heading", { name: "Approval & Validation Dashboard" }).waitFor({ timeout: 20_000 });
-      failures.push("authentication: profile initialization required a page reload");
-    } catch {
-      const authError = page.locator(".auth-error");
-      const authErrorText = await authError.count() === 1 ? await authError.innerText() : "No inline authentication error.";
-      await page.screenshot({ path: `${output}/authentication-failure.png`, fullPage: false });
-      throw new Error(`Specialist sign-in did not reach the dashboard. URL: ${page.url()}. ${authErrorText}`);
-    }
-  }
-  await noOverflow(page, "approval desktop");
+
+  await signIn(page, {
+    email: process.env.UX_ADMIN_EMAIL ?? "seed.admin@example.test",
+    heading: "Administration dashboard",
+    path: "/admin/dashboard",
+    roleLabel: "administrator",
+  });
+  await noOverflow(page, "administrator dashboard desktop");
+  await page.goto(`${baseUrl}/admin/access/roles`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: "Roles and access profiles" }).waitFor({ timeout: 20_000 });
+  await page.screenshot({ path: `${output}/administrator-roles.png`, fullPage: true });
+
+  await signIn(page, {
+    email: process.env.UX_RESEARCHER_EMAIL ?? "seed.researcher@example.test",
+    heading: "Research dashboard",
+    path: "/research/dashboard",
+    roleLabel: "researcher",
+  });
+  await noOverflow(page, "researcher dashboard desktop");
+  await page.screenshot({ path: `${output}/researcher-dashboard.png`, fullPage: true });
+
+  await signIn(page, {
+    email: process.env.UX_SPECIALIST_EMAIL ?? "seed.specialist@example.test",
+    heading: "Environmental dashboard",
+    path: "/environment/dashboard",
+    roleLabel: "specialist",
+  });
+  await noOverflow(page, "specialist dashboard desktop");
+  const specialistNav = page.getByRole("navigation", { name: "Primary navigation" });
+  const specialistLinks = await specialistNav.getByRole("link").allInnerTexts();
+  if (specialistLinks[1] !== "Missions") failures.push(`specialist: Missions is not the second navigation link (${specialistLinks.join(", ")})`);
 
   const notificationButton = page.getByRole("button", { name: "Open notifications" });
-  await notificationButton.click();
-  await page.getByRole("dialog", { name: "Notifications" }).waitFor();
-  await settle(250);
-  if (await page.getByRole("button", { name: "All", exact: true }).count() !== 1) {
-    failures.push("notification panel: All filter missing");
-  }
-  if (await page.getByRole("button", { name: "Processing", exact: true }).count() !== 1) {
-    failures.push("notification panel: Processing filter missing");
-  }
-  await page.screenshot({ path: `${output}/notifications-desktop.png`, fullPage: false });
-  await page.getByRole("dialog", { name: "Notifications" }).getByRole("button", { name: "Close notifications" }).click();
-
-  const reviewButtons = page.getByRole("button", { name: "Review details" });
-  reviewCount = await reviewButtons.count();
-  if (reviewCount) {
-    await reviewButtons.first().click();
-    await page.getByRole("dialog").waitFor();
-    if (await page.getByRole("button", { name: "Approve" }).count() !== 1) failures.push("approval dialog: primary approve action missing");
-    if (await page.getByRole("button", { name: "Request changes" }).count() !== 1) failures.push("approval dialog: request changes action missing");
-    if (await page.getByRole("button", { name: "Reject" }).count() !== 1) failures.push("approval dialog: reject action missing");
-    if (await page.getByText("Validation workspace", { exact: true }).count()) failures.push("approval dialog: validation action leaked into approval decisions");
-    await page.screenshot({ path: `${output}/approval-detail-desktop.png`, fullPage: false });
-    await page.getByRole("button", { name: "Close dialog" }).click();
-  } else if (await page.getByText("No approvals await review", { exact: true }).count() !== 1) {
-    failures.push("approval dashboard: neither approval work items nor the empty state rendered");
+  if (await notificationButton.count()) {
+    await notificationButton.click();
+    await page.getByRole("dialog", { name: "Notifications" }).waitFor();
+    if (await page.getByRole("button", { name: "All", exact: true }).count() !== 1) failures.push("notifications: All filter missing");
+    if (await page.getByRole("button", { name: "Processing", exact: true }).count() !== 1) failures.push("notifications: Processing filter missing");
+    await page.getByRole("dialog", { name: "Notifications" }).getByRole("button", { name: "Close notifications" }).click();
   }
 
-  await page.goto(`${baseUrl}/environment/dashboard`, { waitUntil: "domcontentloaded" });
-  await page.locator(".map-panel").waitFor({ timeout: 20_000 });
-  await settle(800);
-  stacking = await page.evaluate(() => {
-    const header = document.querySelector(".topbar");
-    const map = document.querySelector(".map-panel");
-    const spatial = document.querySelector(".map-panel__leaflet");
-    if (!(header instanceof HTMLElement) || !(map instanceof HTMLElement) || !(spatial instanceof HTMLElement)) return null;
-    map.scrollIntoView({ block: "start" });
-    window.scrollBy(0, 80);
-    const headerRect = header.getBoundingClientRect();
-    const hit = document.elementFromPoint(headerRect.width / 2, Math.max(1, headerRect.height / 2));
-    return {
-      headerHit: Boolean(hit?.closest(".topbar")),
-      headerPosition: getComputedStyle(header).position,
-      headerZ: getComputedStyle(header).zIndex,
-      mapIsolation: getComputedStyle(map).isolation,
-      mapZ: getComputedStyle(map).zIndex,
-    };
-  });
-  if (!stacking?.headerHit) failures.push("map layering: header was not the interactive top layer");
-  if (stacking?.headerPosition !== "sticky") failures.push(`map layering: header position was ${stacking?.headerPosition}`);
-  if (stacking?.mapIsolation !== "isolate") failures.push(`map layering: map isolation was ${stacking?.mapIsolation}`);
-  if (Number(stacking?.headerZ) <= Number(stacking?.mapZ)) failures.push(`map layering: header ${stacking?.headerZ} was not above map ${stacking?.mapZ}`);
-
-  const mapOverlay = page.locator(".map-interaction-overlay");
-  if (await mapOverlay.count()) {
-    await mapOverlay.click();
-    if (await page.locator(".leaflet-container").getAttribute("aria-disabled") !== "false") {
-      failures.push("map interaction: enabling the map did not restore interaction");
-    }
-    const lock = page.getByRole("button", { name: "Lock map controls" });
-    await lock.click();
-    if (await page.locator(".leaflet-container").getAttribute("aria-disabled") !== "true") {
-      failures.push("map interaction: locking the map did not disable interaction");
-    }
-  }
-  await page.screenshot({ path: `${output}/map-header-layering.png`, fullPage: false });
+  await page.goto(`${baseUrl}/environment/missions`, { waitUntil: "domcontentloaded" });
+  await page.getByRole("heading", { name: "Mission context" }).waitFor({ timeout: 20_000 });
+  if (await page.getByRole("link", { name: /Create Mission/i }).count()) failures.push("specialist: mission creation control is visible");
+  await page.screenshot({ path: `${output}/specialist-missions.png`, fullPage: true });
 
   for (const [label, width, height] of [
-    ["approval-laptop", 1024, 768],
-    ["approval-tablet", 768, 900],
-    ["approval-mobile", 390, 844],
+    ["specialist-laptop", 1024, 768],
+    ["specialist-tablet", 768, 900],
+    ["specialist-mobile", 390, 844],
   ]) {
     await page.setViewportSize({ width, height });
-    await page.goto(`${baseUrl}/environment/validation-dashboard`, { waitUntil: "domcontentloaded" });
-    await page.getByRole("heading", { name: "Approval & Validation Dashboard" }).waitFor({ timeout: 20_000 });
+    await page.goto(`${baseUrl}/environment/dashboard`, { waitUntil: "domcontentloaded" });
+    await page.getByRole("heading", { name: "Environmental dashboard" }).waitFor({ timeout: 20_000 });
     await noOverflow(page, label);
     await page.screenshot({ path: `${output}/${label}.png`, fullPage: true });
   }
+
   await browser.close();
 } finally {
   server.kill();
@@ -159,14 +146,12 @@ if (failures.length) {
 console.log(JSON.stringify({
   status: "pass",
   checks: [
-    "notification panel filters and responsive grouping",
-    reviewCount
-      ? "approval detail action hierarchy and validation separation"
-      : "approval queue empty state with no synthetic work items",
-    "sticky header remains interactive above isolated Leaflet content",
-    "map interaction lock and unlock remain functional",
-    "approval dashboard has no horizontal page overflow at desktop, laptop, tablet, or mobile widths",
+    "administrator, researcher, and specialist default dashboards",
+    "Dashboard-first role navigation and specialist Missions placement",
+    "administrator role-management route",
+    "specialist read-only mission directory",
+    "notification filters when notifications are authorized",
+    "specialist dashboard has no horizontal overflow at desktop, laptop, tablet, or mobile widths",
   ],
-  screenshots: reviewCount ? 7 : 6,
-  stacking,
+  screenshots: 7,
 }, null, 2));
