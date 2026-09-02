@@ -7,6 +7,7 @@ export interface Profile {
 }
 export interface ProfileDirectoryEntry { id: string; name: string; role: string }
 export interface RoleOption { id: string; code: string; displayName: string }
+export interface OrganizationOption { id: string; name: string }
 
 function fullName(user: UserResource) {
   return [user.first_name, user.middle_name, user.last_name].filter(Boolean).join(" ");
@@ -57,6 +58,15 @@ export const profilesService = {
       id: role.role_id, code: role.role_code, displayName: role.role_name,
     }));
   },
+  async listOrganizations(): Promise<OrganizationOption[]> {
+    return (await adminAccessApi.listOrganizations({ per_page: 100 }))
+      .filter((organization) => organization.status === "active")
+      .map((organization) => ({
+        id: organization.organization_id,
+        name: organization.organization_name,
+      }))
+      .sort((left, right) => left.name.localeCompare(right.name));
+  },
   async updateRole(id: string, roleCode: string): Promise<void> {
     const role = (await adminAccessApi.listRoles()).find((item) => item.role_code === roleCode);
     if (!role) throw new Error(`Role ${roleCode} is not available.`);
@@ -65,22 +75,15 @@ export const profilesService = {
   async updateStatus(id: string, status: string): Promise<void> {
     await adminAccessApi.setUserActivation(id, status === "active");
   },
-  async inviteUser(input: { email: string; name: string; organization: string; role: string }): Promise<{ warning?: string }> {
-    const [organizations, roles] = await Promise.all([
-      adminAccessApi.listOrganizations({ per_page: 100 }),
-      adminAccessApi.listRoles(),
-    ]);
-    const organization = organizations.find((item) =>
-      item.organization_id === input.organization
-      || item.organization_name.toLowerCase() === input.organization.trim().toLowerCase(),
-    );
+  async inviteUser(input: { email: string; name: string; organizationId: string; role: string }): Promise<{ warning?: string }> {
+    const roles = await adminAccessApi.listRoles();
     const role = roles.find((item) => item.role_id === input.role || item.role_code === input.role);
-    if (!organization) throw new Error("Select an organization by its exact name.");
+    if (!input.organizationId) throw new Error("Select an organization.");
     if (!role) throw new Error("Select an available Laravel role.");
     const parts = input.name.trim().split(/\s+/).filter(Boolean);
     if (parts.length < 2) throw new Error("Enter the user's first and last name.");
     await adminAccessApi.createUser({
-      organization_id: organization.organization_id,
+      organization_id: input.organizationId,
       first_name: parts[0],
       last_name: parts.slice(1).join(" "),
       email: input.email.trim(),

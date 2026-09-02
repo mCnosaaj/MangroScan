@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { createAdminAccessApi } from "../src/api/adminAccessCore.ts";
 
 const calls = [];
@@ -39,4 +40,14 @@ assert.deepEqual(calls[0].options.query, { search: "lab", per_page: 100 });
 assert.deepEqual(calls[8].options.body, { is_active: false, reason: "Departed" });
 assert.deepEqual(calls[12].options.body, { role_ids: ["role-1"] });
 assert.deepEqual(calls[13].options.body, { permission_ids: ["permission-1"] });
+
+const inviteModal = await readFile(new URL("../src/components/auth/InviteUserModal.tsx", import.meta.url), "utf8");
+const profilesService = await readFile(new URL("../src/services/profilesService.ts", import.meta.url), "utf8");
+assert.match(inviteModal, /profilesService\.listOrganizations\(\)/, "The create-user dialog must load organizations from Laravel.");
+assert.match(inviteModal, /<select[\s\S]*?value=\{form\.organizationId\}[\s\S]*?organizations\.map/, "Organization must be a populated select control.");
+assert.match(inviteModal, /<option disabled hidden value="">Select an organization<\/option>/, "The organization placeholder must be selected by default and hidden from the opened list.");
+assert.doesNotMatch(inviteModal, /options\.length === 1 \? options\[0\]\.id/, "A single organization must not be selected automatically.");
+assert.doesNotMatch(inviteModal, /set\("organization", e\.target\.value\)/, "Organization must not be entered as free text.");
+assert.match(profilesService, /organization_id: input\.organizationId/, "User creation must submit the selected organization ID directly.");
+assert.match(profilesService, /organization\.status === "active"/, "Only active organizations should be assignable.");
 console.log("Laravel administration and RBAC adapter verification passed.");

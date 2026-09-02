@@ -1,7 +1,7 @@
 import { Send } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useApp } from "../../context/AppContext";
-import { profilesService } from "../../services/profilesService";
+import { profilesService, type OrganizationOption } from "../../services/profilesService";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
 
@@ -12,18 +12,49 @@ interface InviteUserModalProps {
   assignableRoles: readonly string[];
 }
 
-const blank = { email: "", name: "", organization: "", role: "researcher" };
+const blank = { email: "", name: "", organizationId: "", role: "researcher" };
 
 export function InviteUserModal({ open, onClose, onInvited, assignableRoles }: InviteUserModalProps) {
   const { showToast } = useApp();
   const [form, setForm] = useState(blank);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [organizations, setOrganizations] = useState<OrganizationOption[]>([]);
+  const [organizationsLoading, setOrganizationsLoading] = useState(false);
+  const [organizationsError, setOrganizationsError] = useState<string | null>(null);
   const set = (key: keyof typeof form, value: string) => setForm({ ...form, [key]: value });
+
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setOrganizationsLoading(true);
+    setOrganizationsError(null);
+    void profilesService.listOrganizations()
+      .then((options) => {
+        if (cancelled) return;
+        setOrganizations(options);
+        setForm((current) => ({
+          ...current,
+          organizationId: options.some((option) => option.id === current.organizationId)
+            ? current.organizationId
+            : "",
+        }));
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setOrganizations([]);
+        setOrganizationsError("Organizations could not be loaded. Close and reopen this dialog to retry.");
+      })
+      .finally(() => {
+        if (!cancelled) setOrganizationsLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [open]);
 
   const close = () => {
     setForm(blank);
     setError(null);
+    setOrganizationsError(null);
     onClose();
   };
 
@@ -45,7 +76,7 @@ export function InviteUserModal({ open, onClose, onInvited, assignableRoles }: I
 
   return (
     <Modal
-      description="Create a managed Laravel account. Enter the exact organization name and an available role."
+      description="Create a managed Laravel account and assign its organization and role."
       onClose={close}
       open={open}
       title="Create user"
@@ -66,8 +97,33 @@ export function InviteUserModal({ open, onClose, onInvited, assignableRoles }: I
           <input required value={form.name} onChange={(e) => set("name", e.target.value)} />
         </label>
         <label className="field">
-          <span>Organization name <b>*</b></span>
-          <input required value={form.organization} onChange={(e) => set("organization", e.target.value)} />
+          <span>Organization <b>*</b></span>
+          <select
+            aria-describedby={organizationsError || (!organizationsLoading && organizations.length === 0)
+              ? "invite-organization-status"
+              : undefined}
+            disabled={organizationsLoading || Boolean(organizationsError) || organizations.length === 0}
+            required
+            value={form.organizationId}
+            onChange={(e) => set("organizationId", e.target.value)}
+          >
+            {organizationsLoading ? <option value="">Loading organizations...</option> : null}
+            {organizationsError ? <option value="">Organizations unavailable</option> : null}
+            {!organizationsLoading && !organizationsError && organizations.length === 0
+              ? <option value="">No active organizations</option>
+              : null}
+            {!organizationsLoading && !organizationsError && organizations.length > 0
+              ? <option disabled hidden value="">Select an organization</option>
+              : null}
+            {organizations.map((organization) => (
+              <option key={organization.id} value={organization.id}>{organization.name}</option>
+            ))}
+          </select>
+          {organizationsError ? (
+            <span className="field__helper" id="invite-organization-status" role="alert">{organizationsError}</span>
+          ) : !organizationsLoading && organizations.length === 0 ? (
+            <span className="field__helper" id="invite-organization-status">Create or activate an organization before adding a user.</span>
+          ) : null}
         </label>
         <label className="field field--wide">
           <span>Assigned role</span>
@@ -79,7 +135,11 @@ export function InviteUserModal({ open, onClose, onInvited, assignableRoles }: I
         </label>
         <div className="modal-actions field--wide">
           <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
-          <Button disabled={submitting} icon={<Send size={16} />} type="submit">
+          <Button
+            disabled={submitting || organizationsLoading || Boolean(organizationsError) || organizations.length === 0}
+            icon={<Send size={16} />}
+            type="submit"
+          >
             {submitting ? "Creating user..." : "Create user"}
           </Button>
         </div>
