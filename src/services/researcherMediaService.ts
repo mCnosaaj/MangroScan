@@ -2,6 +2,7 @@ import { mediaApi, type MediaResource } from "../api/media";
 import { operationsApi, type FlightResource, type MissionResource } from "../api/operations";
 import { surveyPlanningApi } from "../api/surveyPlanning";
 import type { AiCapability, AiInferenceResponse } from "./fastApiTypes";
+import { createInferenceRequestId, runAiInferenceForMedia } from "./aiInferenceService";
 import type { CapturedAsset, CapturedAssetDetail, MediaProcessingStatus } from "./researcherMediaTypes";
 
 interface MediaContext {
@@ -86,8 +87,10 @@ export const researcherMediaService = {
     await mediaApi.updateMediaQuality(mediaId, { quality_status: qualityStatus, notes });
   },
 
-  async process(_input: { mediaId: string; serviceId: string; capability: AiCapability; retryOfJobId?: string }): Promise<AiInferenceResponse> {
-    throw new Error("Processing-job integration is not part of the media metadata endpoint.");
+  async process(input: { mediaId: string; serviceId: string; capability: AiCapability; retryOfJobId?: string }): Promise<AiInferenceResponse> {
+    const context = (await contexts()).find((item) => item.media.media_asset_id === input.mediaId);
+    if (!context) throw new Error("The media metadata is not visible in its mission and flight context.");
+    return runAiInferenceForMedia({ serviceId: input.serviceId, missionId: context.mission.mission_id, flightSessionId: context.flight.flight_session_id, sourceMediaId: input.mediaId, capability: input.capability, mediaType: context.media.file_type }, createInferenceRequestId());
   },
 
   subscribe(_mediaId: string, _onChange: () => void): () => void {

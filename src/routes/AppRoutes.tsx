@@ -47,6 +47,7 @@ const ValidationWorkspace = lazy(() => import("../pages/workflow/ResearcherValid
 const ConfidenceReview = lazy(() => import("../pages/workflow/ConfidenceReviewPage").then((m) => ({default:m.ConfidenceReviewPage})));
 const TrainingData = lazy(() => import("../pages/admin/TrainingDataPage").then((m) => ({default:m.TrainingDataPage})));
 const AdminDashboard = lazy(() => import("../pages/admin/AdminDashboardPage").then((m) => ({default:m.AdminDashboardPage})));
+const SensorCalibrations = lazy(() => import("../pages/admin/SensorCalibrationsPage").then((m) => ({default:m.SensorCalibrationsPage})));
 
 function HomeRedirect() {
   const { profile } = useAuth();
@@ -90,8 +91,8 @@ export function AppRoutes() {
           <Route path="/admin/hardware/sensors/:sensorId" element={<WorkspaceDataGate><Hardware/></WorkspaceDataGate>}/>
         </Route>
         <Route element={<PermissionRoute required={["sensor_calibrations.manage"]}/>}>
-          <Route path="/admin/hardware/calibrations" element={<EndpointUnavailablePage endpointIds="CAL-01" feature="Sensor calibration records"/>}/>
-          <Route path="/admin/hardware/calibrations/:calibrationId" element={<EndpointUnavailablePage endpointIds="CAL-01" feature="Sensor calibration records"/>}/>
+          <Route path="/admin/hardware/calibrations" element={<WorkspaceDataGate><SensorCalibrations/></WorkspaceDataGate>}/>
+          <Route path="/admin/hardware/calibrations/:calibrationId" element={<WorkspaceDataGate><SensorCalibrations/></WorkspaceDataGate>}/>
         </Route>
         <Route element={<PermissionRoute required={["users.manage"]}/>}>
           <Route path="/admin/users" element={<UsersDirectory/>}/><Route path="/admin/users/:userId" element={<UsersDirectory/>}/>

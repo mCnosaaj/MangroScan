@@ -101,7 +101,9 @@ export type { ReactNode, Profile, AuditLog, CapturedAsset, Checklist, Mission, M
 export const ASSIGNABLE_ROLES = ["system_administrator", "researcher", "drone_operator", "environmental_specialist"];
 
 export const label = (value: string) => value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
-export const pct = (value: number) => `${value.toFixed(1)}%`;
+// Confidence fields from Laravel are decimals (0..1); aggregate ratios in
+// this legacy view are already percentages (0..100). Support both forms.
+export const pct = (value: number) => `${(value >= 0 && value <= 1 ? value * 100 : value).toFixed(1)}%`;
 export function Toolbar({ query, setQuery, placeholder, children }: { query: string; setQuery: (value: string) => void; placeholder: string; children?: ReactNode }) {
   return <AppToolbar onSearchChange={setQuery} searchPlaceholder={placeholder} searchValue={query}>{children}</AppToolbar>;
 }

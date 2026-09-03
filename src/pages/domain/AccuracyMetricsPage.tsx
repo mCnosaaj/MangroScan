@@ -1,4 +1,5 @@
 import { PageHeader, useApp, pct } from "./shared";
+import { confidencePercent } from "../../utils/confidence";
 
 export function AccuracyMetricsPage() {
   const { speciesReferences, treeObservations, validationSessions, annotationObjects, groundTruthRecords } = useApp();
@@ -28,8 +29,8 @@ export function AccuracyMetricsPage() {
     { id: "agreement", label: "Species agreement", value: reviewedTrees.length ? pct((matchedTrees / reviewedTrees.length) * 100) : "No samples", sampleSize: reviewedTrees.length, notes: "Matched observations divided by reviewed tree observations." },
     { id: "annotation-approval", label: "Approved annotation labels", value: annotationObjects.length ? pct(annotationApprovalRate) : "No labels", sampleSize: annotationObjects.length, notes: `${reviewQueue} labels remain in draft or review state.` },
     { id: "ground-truth", label: "Object-level ground truth", value: groundTruthRecords.length ? pct(groundTruthAgreement) : "No records", sampleSize: groundTruthRecords.length, notes: "Per-object field truth records linked to annotation objects." },
-    { id: "detection", label: "Mean detection confidence", value: pct(meanDetection), sampleSize: totalTrees, notes: "Average confidence from stored tree observations." },
-    { id: "classification", label: "Mean classification confidence", value: pct(meanClassification), sampleSize: totalTrees, notes: "Average species-classification confidence from stored results." },
+    { id: "detection", label: "Mean detection confidence", value: confidencePercent(meanDetection), sampleSize: totalTrees, notes: "Average confidence from stored tree observations." },
+    { id: "classification", label: "Mean classification confidence", value: confidencePercent(meanClassification), sampleSize: totalTrees, notes: "Average species-classification confidence from stored results." },
     { id: "precision", label: "Validation precision", value: precisionDenominator ? pct((validationTotals.matched / precisionDenominator) * 100) : "No samples", sampleSize: precisionDenominator, notes: "Ground-truth matched records over matched plus false positives." },
     { id: "recall", label: "Validation recall", value: recallDenominator ? pct((validationTotals.matched / recallDenominator) * 100) : "No samples", sampleSize: recallDenominator, notes: "Ground-truth matched records over matched plus false negatives." },
   ];

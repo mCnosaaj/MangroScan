@@ -118,13 +118,13 @@ export const capturedAssetsService = {
     }
 
     if (input.entity === "media_assets") {
-      const supportedMimeTypes = ["image/jpeg", "image/png", "image/tiff", "image/webp"];
+      const supportedMimeTypes = ["image/jpeg", "image/png", "image/tiff", "image/webp", "video/mp4", "video/quicktime"];
       if (!supportedMimeTypes.includes(input.file.type)) {
-        throw new Error("MEDIA-02 accepts JPEG, PNG, TIFF, or WebP files.");
+        throw new Error("MEDIA-02 accepts JPEG, PNG, TIFF, WebP, MP4, or QuickTime files.");
       }
       const session = await mediaApi.initiateMediaUpload(flight.flight_session_id, {
         file_name: input.file.name,
-        file_type: "image",
+        file_type: input.file.type.startsWith("video/") ? "video" : "image",
         mime_type: input.file.type,
         file_size_bytes: input.file.size,
         capture_location: pointFromLocation(input.location),

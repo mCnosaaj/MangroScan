@@ -22,6 +22,8 @@ assert.equal(existsSync("src/services/supabaseClient.ts"), false, "Legacy browse
 const directFetchFiles = sourceFiles.filter((path) => {
   if (path.endsWith(join("src", "api", "clientCore.ts"))) return false;
   if (path.endsWith(join("src", "services", "capturedAssetsService.ts"))) return false;
+  // AI inference media uses the same Laravel-issued, short-lived private upload URL.
+  if (path.endsWith(join("src", "services", "aiInferenceService.ts"))) return false;
   return /\bfetch\s*\(/.test(read(path));
 });
 assert.deepEqual(directFetchFiles, [], "Undocumented frontend fetch calls bypass the Laravel client");

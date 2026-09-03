@@ -12,25 +12,31 @@ export class FastApiIntegrationError extends Error {
   }
 }
 
-const disabled = (): never => {
-  throw new FastApiIntegrationError(
-    "Direct browser-to-FastAPI calls are disabled. Use the Laravel AI endpoints.",
-    { code: "direct_inference_disabled", status: 409 },
-  );
-};
+const serverPath = (action: string) => action.startsWith("/") ? action : `/${action}`;
 
 export async function callAiEdgeJson<T>(
-  _action: string,
-  _payload: Record<string, unknown> = {},
-  _requestId?: string,
+  action: string,
+  payload: Record<string, unknown> = {},
+  requestId?: string,
 ): Promise<T> {
-  return disabled();
+  try {
+    return await apiClient.request<T>(serverPath(action), { method: "POST", body: payload, requestId });
+  } catch (error) {
+    if (error instanceof ApiError) throw new FastApiIntegrationError(error.message, { code: error.code, requestId: error.requestId ?? requestId, status: error.status });
+    throw error;
+  }
 }
 
 export async function callAiEdgeForm<T>(
-  _action: string,
-  _body: FormData,
-  _requestId: string,
+  action: string,
+  body: FormData,
+  requestId: string,
 ): Promise<T> {
-  return disabled();
+  try {
+    return await apiClient.request<T>(serverPath(action), { method: "POST", rawBody: body, requestId });
+  } catch (error) {
+    if (error instanceof ApiError) throw new FastApiIntegrationError(error.message, { code: error.code, requestId: error.requestId ?? requestId, status: error.status });
+    throw error;
+  }
 }
+import { apiClient, ApiError } from "../api/client";

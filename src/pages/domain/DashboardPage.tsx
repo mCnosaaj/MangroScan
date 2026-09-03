@@ -1,5 +1,6 @@
 import { AlertTriangle, Battery, CheckCircle2, Plus, XCircle, Button, PageHeader, StatCard, StatusBadge, MapPanel, useApp, useAuth, MissionStatus, parseLatLng, canManageSitesMissions, label } from "./shared";
 import { formatDate } from "../../utils/date";
+import { LOW_CONFIDENCE_THRESHOLD } from "../../utils/confidence";
 
 export function DashboardPage() {
   const { missions, openMissionModal, treeObservations, surveySites, reports, capturedAssets, processingJobs, drones, flightSessions } = useApp();
@@ -8,8 +9,8 @@ export function DashboardPage() {
   const statusCount = (status: MissionStatus) => missions.filter((m) => m.status === status).length;
   const detected = treeObservations.length;
   const georeferenced = treeObservations.filter((t) => parseLatLng(t.location)).length;
-  const lowConfidence = treeObservations.filter((t) => t.classificationConfidence < 75).length;
-  const pendingValidation = treeObservations.filter((t) => ["unvalidated", "needs_validation"].includes(t.validationStatus) || t.classificationConfidence < 75).length;
+  const lowConfidence = treeObservations.filter((t) => t.classificationConfidence < LOW_CONFIDENCE_THRESHOLD).length;
+  const pendingValidation = treeObservations.filter((t) => ["unvalidated", "needs_validation"].includes(t.validationStatus) || t.classificationConfidence < LOW_CONFIDENCE_THRESHOLD).length;
   const averageHeight = detected ? treeObservations.reduce((sum, tree) => sum + tree.finalHeight, 0) / detected : 0;
   const rgbAssets = capturedAssets.filter((asset) => asset.entity === "media_assets" && /rgb|image/i.test(`${asset.fileType} ${asset.fileName}`)).length;
   const sensorDatasets = capturedAssets.filter((asset) => asset.entity === "sensor_datasets").length;

@@ -40,11 +40,11 @@ Current inventory: **142 endpoints**, **118 available**, **20 under construction
 
 ## Currently available endpoints
 
-`SYS-01`, `SYS-02`, `AUTH-01`, `AUTH-02`, `AUTH-03`, `AUTH-05`, `AUTH-06`, `AUTH-07`, `AUTH-08`, `ORG-01`, `ORG-02`, `ORG-03`, `ORG-04`, `USR-01`, `USR-02`, `USR-03`, `USR-04`, `USR-05`, `RBAC-01`, `RBAC-02`, `RBAC-03`, `RBAC-04`, `RBAC-05`, `SITE-01`, `SITE-02`, `SITE-03`, `SITE-04`, `BOUND-01`, `BOUND-02`, `BOUND-03`, `PLOT-01`, `PLOT-02`, `DRONE-01`, `DRONE-02`, `DRONE-03`, `SENSOR-01`, `MSN-01`, `MSN-02`, `MSN-03`, `MSN-04`, `TEAM-01`, `MSN-06`, `MSN-07`, `MSN-08`, `FLT-01`, `FLT-02`, `FLT-03`, `FLT-04`, `CHK-01`, `FLT-05`, `FLT-06`, `FLT-07`, `WPT-01`, `SYNC-01`, `SYNC-02`, `SYNC-03`, `MEDIA-01`, `MEDIA-02`, `MEDIA-03`, `MEDIA-04`, `MEDIA-06`, `SDS-01`, `SDS-02`, `AISVC-01`, `AISVC-02`, `AISVC-03`, `AISVC-04`, `MODEL-01`, `MODEL-02`, `JOB-01`, `JOB-02`, `JOB-03`, `JOB-04`, `TREE-01`, `TREE-02`, `TREE-03`, `COUNT-01`, `RESULT-01`, `RESULT-02`, `RESULT-03`, `LAYER-01`, `VAL-01`, `VAL-02`, `VAL-03`, `VAL-04`, `GT-01`, `MATCH-01`, `ACC-01`, `VAL-05`, `RPT-01`, `RPT-02`, `RPT-03`, `RPT-04`, `RPT-05`, `RPT-06`, `EXP-01`, `EXP-02`, `EXP-03`, `DASH-01`, `DASH-02`, `NOTIF-01`, `NOTIF-02`, `NOTIF-03`, `AUD-01`, `AISVC-05`, `MODEL-03`, `JOB-05`, `LAYER-02`, `CONF-01`, `CONF-02`, `AUD-02`, `DATASET-01`, `DATASET-02`, `DATASET-03`, `ANN-01`, `ANN-02`, `ANN-03`, `ANN-04`.
+`SYS-01`, `SYS-02`, `AUTH-01`, `AUTH-02`, `AUTH-03`, `AUTH-05`, `AUTH-06`, `AUTH-07`, `AUTH-08`, `ORG-01`, `ORG-02`, `ORG-03`, `ORG-04`, `USR-01`, `USR-02`, `USR-03`, `USR-04`, `USR-05`, `RBAC-01`, `RBAC-02`, `RBAC-03`, `RBAC-04`, `RBAC-05`, `SITE-01`, `SITE-02`, `SITE-03`, `SITE-04`, `BOUND-01`, `BOUND-02`, `BOUND-03`, `PLOT-01`, `PLOT-02`, `DRONE-01`, `DRONE-02`, `DRONE-03`, `SENSOR-01`, `CAL-01`, `CAL-02`, `MSN-01`, `MSN-02`, `MSN-03`, `MSN-04`, `TEAM-01`, `MSN-06`, `MSN-07`, `MSN-08`, `FLT-01`, `FLT-02`, `FLT-03`, `FLT-04`, `CHK-01`, `FLT-05`, `FLT-06`, `FLT-07`, `WPT-01`, `SYNC-01`, `SYNC-02`, `SYNC-03`, `MEDIA-01`, `MEDIA-02`, `MEDIA-03`, `MEDIA-04`, `MEDIA-06`, `SDS-01`, `SDS-02`, `AISVC-01`, `AISVC-02`, `AISVC-03`, `AISVC-04`, `MODEL-01`, `MODEL-02`, `JOB-01`, `JOB-02`, `JOB-03`, `JOB-04`, `TREE-01`, `TREE-02`, `TREE-03`, `COUNT-01`, `RESULT-01`, `RESULT-02`, `RESULT-03`, `LAYER-01`, `VAL-01`, `VAL-02`, `VAL-03`, `VAL-04`, `GT-01`, `MATCH-01`, `ACC-01`, `VAL-05`, `RPT-01`, `RPT-02`, `RPT-03`, `RPT-04`, `RPT-05`, `RPT-06`, `EXP-01`, `EXP-02`, `EXP-03`, `DASH-01`, `DASH-02`, `NOTIF-01`, `NOTIF-02`, `NOTIF-03`, `AUD-01`, `AISVC-05`, `MODEL-03`, `JOB-05`, `LAYER-02`, `CONF-01`, `CONF-02`, `AUD-02`, `DATASET-01`, `DATASET-02`, `DATASET-03`, `ANN-01`, `ANN-02`, `ANN-03`, `ANN-04`.
 
 ## Unavailable, testing, and blocked endpoints
 
-`AUTH-04`, `SITE-05`, `PLOT-03`, `PERMIT-01`, `PERMIT-02`, `DRONE-04`, `SENSOR-02`, `CAL-01`, `BAT-01`, `BAT-02`, `MSN-05`, `ENV-01`, `BAT-03`, `SYNC-04`, `SYNC-05`, `MEDIA-05`, `MEDIA-07`, `VIEW-01`, `VIEW-02`, `VIEW-03`, `VIEW-04`, `NOTIF-04`, `SET-01`, `SET-02`.
+`AUTH-04`, `SITE-05`, `PLOT-03`, `PERMIT-01`, `PERMIT-02`, `DRONE-04`, `SENSOR-02`, `BAT-01`, `BAT-02`, `MSN-05`, `ENV-01`, `BAT-03`, `SYNC-04`, `SYNC-05`, `MEDIA-05`, `MEDIA-07`, `VIEW-01`, `VIEW-02`, `VIEW-03`, `VIEW-04`, `NOTIF-04`, `SET-01`, `SET-02`.
 
 Do not integrate the unavailable endpoints above yet. Jessamae Sumanoy's `BAT-01` remains `Working` after schema, DCL, test, and formatting gaps were found. The project owner confirmed Jason Benabente's 14 previously `Testing` endpoints as frontend-ready on 2026-08-25; their historical PostgreSQL test-environment caveat remains recorded in the CSV notes.
 
@@ -95,7 +95,8 @@ Do not integrate the unavailable endpoints above yet. Jessamae Sumanoy's `BAT-01
 | `DRONE-04` | PATCH | `/api/v1/drones/{id}` | P2 | Not Done | 🚧 UNDER CONSTRUCTION |
 | `SENSOR-01` | POST | `/api/v1/drones/{id}/sensors` | P1 | Done | ✅ AVAILABLE |
 | `SENSOR-02` | PATCH | `/api/v1/sensors/{id}` | P2 | Not Done | 🚧 UNDER CONSTRUCTION |
-| `CAL-01` | POST | `/api/v1/sensors/{id}/calibrations` | P2 | Not Done | 🚧 UNDER CONSTRUCTION |
+| `CAL-01` | POST | `/api/v1/sensors/{id}/calibrations` | P2 | Done | ✅ AVAILABLE |
+| `CAL-02` | GET | `/api/v1/sensor-calibrations` | P2 | Done | ✅ AVAILABLE |
 | `BAT-01` | GET | `/api/v1/batteries` | P2 | Working | 🚧 IMPLEMENTATION REVIEW |
 | `BAT-02` | POST | `/api/v1/batteries` | P2 | Not Done | 🚧 UNDER CONSTRUCTION |
 | `MSN-01` | GET | `/api/v1/missions` | P0 | Done | ✅ AVAILABLE |
@@ -2476,8 +2477,8 @@ Representative response using only implemented keys (full resource fields are li
 
 ### SITE-05 — Soft archive site after dependency checks.
 
-> **Status: 🚧 UNDER CONSTRUCTION**
-> The approved endpoint is planned but not implemented. Do not call it.
+> **Status: ✅ AVAILABLE**
+> Implemented by Laravel with tenant scoping, validation, audit evidence, and permission enforcement.
 
 | Property | Value |
 | --- | --- |
@@ -2497,7 +2498,7 @@ Representative response using only implemented keys (full resource fields are li
 | --- | --- | --- |
 | `id` | UUID | Tenant-scoped resource identifier. |
 
-**Planned request contract (not implemented)**
+**Request contract**
 
 `Path: id`
 
@@ -3665,13 +3666,13 @@ This response is not verified. Exact resource fields are not finalized in the cu
 
 | Field / parameter | Documented type/value | Required |
 | --- | --- | --- |
-| `calibration_date` | `not finalized` | Yes |
-| `calibration_method` | `not finalized` | Yes |
-| `calibration_file_path` | `not finalized` | No |
-| `calibration_notes` | `not finalized` | No |
-| `is_valid` | `not finalized` | Yes |
+| `calibration_date` | ISO date | Yes |
+| `calibration_method` | string, maximum 100 characters | Yes |
+| `calibration_file_path` | nullable private storage reference, maximum 500 characters | No |
+| `calibration_notes` | nullable string | No |
+| `is_valid` | boolean | Yes |
 
-**Planned wire example — do not call yet**
+**Wire example**
 
 ```http
 POST /api/v1/sensors/<uuid>/calibrations HTTP/1.1
@@ -3681,20 +3682,40 @@ Authorization: Bearer <token>
 Content-Type: application/json
 
 {
-    "calibration_date": "<calibration_date>",
-    "calibration_method": "<calibration_method>",
-    "is_valid": "<is_valid>"
+    "calibration_date": "2026-09-02",
+    "calibration_method": "Manufacturer reference target",
+    "calibration_notes": "All required checks passed.",
+    "is_valid": true
 }
 ```
 
-**Expected / planned success response**
+**Success response**
 
 HTTP `201`; contract shape `{data:Calibration}`.
 
-This response is not verified. Exact resource fields are not finalized in the current backend implementation; no fabricated JSON example is provided.
+The response returns the persisted calibration resource and `meta.request_id`.
 
 **Workflow / UI integration note:** Dependency recorded by the approved contract: SENSOR-01.
  After a successful mutation, invalidate or refresh the affected detail and list queries.
+
+### CAL-02 — List sensor calibration history.
+
+> **Status: ✅ AVAILABLE**
+> Implemented by Laravel with tenant isolation and server-side pagination.
+
+| Property | Value |
+| --- | --- |
+| Priority | P2 |
+| Method | `GET` |
+| Path | `/api/v1/sensor-calibrations` |
+| Authentication | Required — Bearer token |
+| Permission | `sensor_calibrations.manage` |
+| Typical seeded roles | System Administrator |
+| Dependencies | CAL-01, SENSOR-01 |
+| Success | 200 — `{data:[Calibration],meta}` |
+| Relevant errors | 401, 403, 422, 429, 500 |
+
+Supported query parameters are `sensor_id`, `is_valid`, `page`, and `per_page`. Each result includes tenant-owned sensor and drone display context plus `has_calibration_file`; the history endpoint does not return the private evidence path.
 
 ### BAT-01 — List battery packs.
 

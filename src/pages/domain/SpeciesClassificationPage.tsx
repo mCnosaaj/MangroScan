@@ -1,5 +1,6 @@
-import { ClassifierDisclaimer, Empty, PageHeader, StatusBadge, useApp, pct } from "./shared";
+import { ClassifierDisclaimer, Empty, PageHeader, StatusBadge, useApp } from "./shared";
 import { TARGET_SPECIES } from "../../data/speciesTrainingData";
+import { confidencePercent, LOW_CONFIDENCE_THRESHOLD } from "../../utils/confidence";
 
 export function SpeciesClassificationPage() {
   const { treeObservations, speciesReferences, annotationObjects, groundTruthRecords } = useApp();
@@ -63,10 +64,10 @@ export function SpeciesClassificationPage() {
                 <td>{row.treeCode}</td>
                 <td><em>{row.finalSpecies}</em></td>
                 <td>{row.commonName}</td>
-                <td><span className={row.classificationConfidence < 75 ? "confidence-low" : ""}>{pct(row.classificationConfidence)}</span></td>
+                <td><span className={row.classificationConfidence < LOW_CONFIDENCE_THRESHOLD ? "confidence-low" : ""}>{confidencePercent(row.classificationConfidence)}</span></td>
                 <td>#1</td>
                 <td>{row.source}</td>
-                <td>{row.classificationConfidence < 75 || ["draft", "review", "needs_validation"].includes(row.validationStatus) ? <StatusBadge status="needs_validation" /> : <StatusBadge status="acceptable" />}</td>
+                <td>{row.classificationConfidence < LOW_CONFIDENCE_THRESHOLD || ["draft", "review", "needs_validation"].includes(row.validationStatus) ? <StatusBadge status="needs_validation" /> : <StatusBadge status="acceptable" />}</td>
               </tr>
             ))}</tbody>
           </table>

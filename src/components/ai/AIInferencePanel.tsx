@@ -8,6 +8,7 @@ import { FastApiIntegrationError } from "../../services/fastApiClient";
 import type { AiCapability, AiInferenceResponse, AiServiceConnection } from "../../services/fastApiTypes";
 import { AppFormField, AppFormGrid, AppInput, AppSelect } from "../common/AppForm";
 import { Button } from "../common/Button";
+import { confidencePercent } from "../../utils/confidence";
 
 interface FlightOption {
   id: string;
@@ -43,7 +44,7 @@ export function AIInferencePanel({
   const [sourceMediaId, setSourceMediaId] = useState("");
   const [capability, setCapability] = useState<AiCapability>(initialCapability);
   const [file, setFile] = useState<File | null>(null);
-  const [status, setStatus] = useState<"idle" | "uploading" | "running" | "completed" | "failed">("idle");
+  const [status, setStatus] = useState<"idle" | "uploading" | "queued" | "running" | "completed" | "failed">("idle");
   const [result, setResult] = useState<AiInferenceResponse | null>(null);
   const [requestId, setRequestId] = useState("");
   const [error, setError] = useState("");
@@ -111,7 +112,7 @@ export function AIInferencePanel({
         sourceMediaId: sourceMediaId || undefined,
         capability,
         file,
-      }, nextRequestId);
+      }, nextRequestId, (jobStatus) => setStatus(jobStatus));
       setResult(response);
       setRequestId(response.request_id);
       setStatus("completed");
@@ -172,8 +173,8 @@ export function AIInferencePanel({
         </AppFormField>
       </AppFormGrid>
       <div className="ai-inference-actions">
-        <Button disabled={!file || !flightId || !serviceId || !availableCapabilities.includes(capability)} icon={status === "completed" ? <CheckCircle2 size={16}/> : <Play size={16}/>} loading={status === "uploading" || status === "running"} type="submit">
-          {status === "uploading" ? "Uploading…" : status === "running" ? "Processing…" : "Run inference"}
+        <Button disabled={!file || !flightId || !serviceId || !availableCapabilities.includes(capability)} icon={status === "completed" ? <CheckCircle2 size={16}/> : <Play size={16}/>} loading={status === "uploading" || status === "queued" || status === "running"} type="submit">
+          {status === "uploading" ? "Uploading…" : status === "queued" ? "Queued…" : status === "running" ? "Processing…" : "Run inference"}
         </Button>
         {file && <span><Upload size={15}/> {file.name} · {(file.size / 1024 / 1024).toFixed(2)} MB</span>}
       </div>
@@ -207,9 +208,9 @@ export function AIInferencePanel({
           <tbody>{resultRows.slice(0, 50).map((row) => <tr key={row.key}>
             <td>{row.frameNumber == null ? "Image" : `Frame ${row.frameNumber}`}{row.detectionId == null ? "" : ` · #${row.detectionId}`}</td>
             <td>{row.boundingBox ? `${row.boundingBox.x1}, ${row.boundingBox.y1} → ${row.boundingBox.x2}, ${row.boundingBox.y2}` : "Whole input"}</td>
-            <td>{row.detectionConfidence == null ? "N/A" : <span className="confidence-value"><meter min="0" max="1" value={row.detectionConfidence}/>{(row.detectionConfidence * 100).toFixed(1)}%</span>}</td>
+            <td>{row.detectionConfidence == null ? "N/A" : <span className="confidence-value"><meter min="0" max="1" value={row.detectionConfidence}/>{confidencePercent(row.detectionConfidence)}</span>}</td>
             <td>{row.speciesName ?? "Not classified"}</td>
-            <td>{row.speciesConfidence == null ? "N/A" : <span className="confidence-value"><meter min="0" max="1" value={row.speciesConfidence}/>{(row.speciesConfidence * 100).toFixed(1)}%</span>}</td>
+            <td>{row.speciesConfidence == null ? "N/A" : <span className="confidence-value"><meter min="0" max="1" value={row.speciesConfidence}/>{confidencePercent(row.speciesConfidence)}</span>}</td>
           </tr>)}</tbody>
         </table></div>
       </article>}

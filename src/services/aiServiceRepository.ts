@@ -10,7 +10,13 @@ export interface RegisterAiServiceInput {
 }
 
 function connection(service: AiServiceResource): AiServiceConnection {
-  const rawCapabilities = Array.isArray(service.capabilities) ? service.capabilities : [];
+  const rawCapabilities = Array.isArray(service.capabilities)
+    ? service.capabilities.filter((code): code is string => typeof code === "string")
+    : service.capabilities && typeof service.capabilities === "object"
+      ? Object.entries(service.capabilities)
+        .filter(([, enabled]) => enabled === true)
+        .map(([code]) => code)
+      : [];
   return {
     id: service.ai_service_id,
     name: service.service_name,
