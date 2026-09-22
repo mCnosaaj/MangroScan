@@ -11,10 +11,12 @@ import {
   UserRound,
 } from "lucide-react";
 import { authApi } from "../../api/auth";
+import { adminAccessApi } from "../../api/adminAccess";
 import { ApiError } from "../../api/client";
 import { Button } from "../../components/common/Button";
 import { PageHeader } from "../../components/common/PageHeader";
 import { PasswordField } from "../../components/auth/PasswordField";
+import { ImageUploadField } from "../../components/common/ImageUploadField";
 import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../context/AppContext";
 import { ROLE_LABEL } from "../../lib/authz";
@@ -52,7 +54,27 @@ export function AccountSettingsPage() {
   const [prefDraft, setPrefDraft] = useState<DashboardSettings>(settings);
   const [isSavingPrefs, setIsSavingPrefs] = useState(false);
 
-  // Security draft
+  // Avatar state
+  const [userAvatar, setUserAvatar] = useState<string | null>(profile?.avatar ?? null);
+
+  const handleAvatarChange = async (newPath: string) => {
+    setUserAvatar(newPath);
+    if (!profile?.id) return;
+    try {
+      const parts = (profile.name || "User").split(" ");
+      const firstName = parts[0] || "User";
+      const lastName = parts.slice(1).join(" ") || "Member";
+      await adminAccessApi.updateUser(profile.id, {
+        first_name: firstName,
+        last_name: lastName,
+        email: profile.email,
+        avatar_path: newPath || null,
+      });
+      showToast("Profile photo updated successfully.", "success");
+    } catch {
+      showToast("Could not save profile photo.", "error");
+    }
+  };
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -157,6 +179,26 @@ export function AccountSettingsPage() {
                 <p>This information is tied to your authenticated MangroScan organizational account.</p>
               </div>
             </header>
+
+            <div style={{ display: "flex", alignItems: "center", gap: 20, padding: "16px 4px", borderBottom: "1px solid var(--border)", marginBottom: 8 }}>
+              <div style={{ flexShrink: 0 }}>
+                <ImageUploadField
+                  id="personal-avatar"
+                  uploadType="profile"
+                  value={userAvatar}
+                  onChange={handleAvatarChange}
+                  aspectRatio="square"
+                  maxSizeMb={5}
+                  helperText="Drag & drop avatar (PNG, JPG, or WebP up to 5MB)"
+                />
+              </div>
+              <div>
+                <strong style={{ display: "block", fontSize: 14 }}>Profile Photo</strong>
+                <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--text-muted)" }}>
+                  Upload a photo or avatar for team identification on missions and field reports.
+                </p>
+              </div>
+            </div>
 
             <dl className="account-profile-details">
               <div>

@@ -1,3 +1,5 @@
+export type { UserResource } from "../api/adminAccessCore";
+
 export type MissionStatus =
   | "planned"
   | "in_progress"

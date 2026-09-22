@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Feature, Geometry } from "geojson";
+import { Loader2 } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { mapVisualizationService } from "../../services/mapVisualizationService";
 import { features, SpatialWorkspaceMap, type SpatialLayer } from "./SpatialWorkspaceMap";
@@ -91,7 +92,12 @@ function MapWithLegend({ layers, error, loading }: { layers: SpatialLayer[]; err
   const visible = layers.map((layer) => ({ ...layer, enabled: enabled.has(layer.id) }));
   const count = layers.reduce((total, layer) => total + layer.features.length, 0);
   return <section className="map-workspace panel">
-    {loading && <div className="map-loading" role="status">Loading spatial layers from PostGIS…</div>}
+    {loading && (
+      <div className="map-loading" role="status" aria-live="polite">
+        <Loader2 className="spinner" size={16} />
+        <span>Loading spatial layers from PostGIS…</span>
+      </div>
+    )}
     {error && <div className="map-context-message"><strong>Map data is unavailable</strong><p>{error}. Retry after checking the site geometry and network connection.</p></div>}
     {!loading && !error && count === 0 && <div className="map-context-message"><strong>No geometry is available</strong><p>Draw or import a boundary, complete a flight, or process approved captured data to populate this map.</p></div>}
     <div className="map-layer-controls" aria-label="Map layer controls">

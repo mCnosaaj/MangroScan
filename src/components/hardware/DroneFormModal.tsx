@@ -4,6 +4,7 @@ import { useApp } from "../../context/AppContext";
 import type { Drone } from "../../types";
 import { Button } from "../common/Button";
 import { AppFormField, AppFormGrid, AppInput, AppSelect } from "../common/AppForm";
+import { ImageUploadField } from "../common/ImageUploadField";
 import { Modal } from "../common/Modal";
 
 interface DroneFormModalProps {
@@ -87,9 +88,16 @@ export function DroneFormModal({ open, onClose }: DroneFormModalProps) {
             <option value="retired">Retired</option>
           </AppSelect>
         </AppFormField>
-        <AppFormField className="field--wide" htmlFor="drone-image" label="Aircraft image path / URL" optional>
-          <AppInput id="drone-image" placeholder="https://… or /assets/drones/matrice-350.png" value={form.image_path} onChange={(e) => set("image_path", e.target.value)} />
-        </AppFormField>
+        <div className="field field--wide">
+          <ImageUploadField
+            id="drone-image"
+            label="Aircraft photo"
+            uploadType="drone"
+            value={form.image_path}
+            onChange={(path) => set("image_path", path)}
+            helperText="Drag & drop aircraft photo (PNG, JPG, or WebP up to 10MB)"
+          />
+        </div>
         {registeredSensors.length > 0 && (
           <div className="field field--wide">
             <span style={{ fontSize: 13, fontWeight: 600, display: "block", marginBottom: 6 }}>Attach available sensors</span>

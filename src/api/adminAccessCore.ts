@@ -25,7 +25,8 @@ export interface OrganizationRequestResource {
 }
 export interface UserResource {
   user_id: string; organization_id: string; first_name: string; middle_name?: string | null;
-  last_name: string; position_title?: string | null; email: string; is_active?: boolean;
+  last_name: string; position_title?: string | null; avatar_path?: string | null; avatar_url?: string | null;
+  email: string; is_active?: boolean;
   created_at?: string; updated_at?: string;
 }
 export interface RoleResource {
@@ -72,7 +73,7 @@ export function createAdminAccessApi(client: ApiClient) {
     }) => unwrap(client.request<Envelope<UserResource>>("/users", { method: "POST", body })),
     getUser: (id: string) => unwrap(client.request<Envelope<UserDetail>>(`/users/${id}`)),
     updateUser: (id: string, body: Pick<UserResource, "first_name" | "last_name" | "email"> & {
-      middle_name?: string | null; position_title?: string | null;
+      middle_name?: string | null; position_title?: string | null; avatar_path?: string | null;
     }) => unwrap(client.request<Envelope<UserResource>>(`/users/${id}`, { method: "PATCH", body })),
     setUserActivation: (id: string, isActive: boolean, reason?: string) =>
       unwrap(client.request<Envelope<UserResource>>(`/users/${id}/activation`, {

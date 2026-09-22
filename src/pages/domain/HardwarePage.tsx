@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "react-router-dom";
 import { Plus, useState, Button, PageHeader, StatusBadge, DroneFormModal, SensorFormModal, useApp, useAuth, label } from "./shared";
 import { Wrench } from "lucide-react";
+import { resolveStorageUrl } from "../../utils/storage";
 
 export function HardwarePage() {
   const navigate = useNavigate();
@@ -23,6 +24,11 @@ export function HardwarePage() {
       </>}
     />
     <section className="hardware-grid">{drones.map((drone) => <article className="panel hardware-card" key={drone.id}>
+      {drone.imagePath ? (
+        <div style={{ height: 110, overflow: "hidden", borderRadius: "var(--radius-sm, 6px)", marginBottom: 10, background: "var(--surface-muted)" }}>
+          <img src={resolveStorageUrl(drone.imagePath)} alt={drone.name} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+        </div>
+      ) : null}
       <div><span className="drone-icon">✦</span><StatusBadge status={drone.status}/></div>
       <h3>{drone.name}</h3><p>{drone.model || "Model not recorded"} · {drone.serialNumber || "No serial"}</p>
       <dl><div><dt>Availability</dt><dd>{drone.availability}</dd></div><div><dt>Attached sensors</dt><dd>{drone.sensors.length}</dd></div></dl>
