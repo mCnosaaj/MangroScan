@@ -480,11 +480,11 @@ export function ResearcherValidationCreatePage() {
       ) : null}
 
       {scopes && !loading ? (
-        <section className="panel" style={{ maxWidth: 860, margin: "0 auto", padding: "28px" }}>
+        <div className="validation-form-container" style={{ maxWidth: 880, margin: "0 auto" }}>
           <ResearcherValidationSessionForm
             scopes={scopes}
           />
-        </section>
+        </div>
       ) : null}
     </div>
   );

@@ -22,6 +22,7 @@ import { normalizeRole } from "../../lib/authz";
 import { TablePagination } from "../../components/common/TablePagination";
 import { LoadingState } from "../../components/common/LoadingState";
 import { AppToolbar } from "../../components/common/AppToolbar";
+import { ImageUploadField } from "../../components/common/ImageUploadField";
 
 const ACCOUNT_STATUSES = ["active", "inactive"] as const;
 
@@ -104,6 +105,7 @@ export function UsersRolesPage() {
         middle_name: editingUser.middle_name,
         last_name: editingUser.last_name,
         position_title: editingUser.position_title,
+        avatar_path: editingUser.avatar_path,
         email: editingUser.email,
       });
       setEditingUser(null);
@@ -219,6 +221,18 @@ export function UsersRolesPage() {
       />
       <Modal open={Boolean(editingUser)} onClose={() => setEditingUser(null)} title="Edit user" description="Update the Laravel-managed profile fields for this account.">
         {editingUser ? <form className="form-grid" onSubmit={saveUser}>
+          <div className="field field--wide" style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
+            <ImageUploadField
+              id="edit-user-avatar"
+              label="Profile picture"
+              uploadType="profile"
+              value={editingUser.avatar_path}
+              onChange={(path) => setEditingUser({ ...editingUser, avatar_path: path })}
+              aspectRatio="square"
+              maxSizeMb={5}
+              helperText="PNG, JPG, or WebP up to 5MB"
+            />
+          </div>
           <label className="field"><span>First name</span><input required value={editingUser.first_name} onChange={(event)=>setEditingUser({...editingUser,first_name:event.target.value})}/></label>
           <label className="field"><span>Middle name</span><input value={editingUser.middle_name??""} onChange={(event)=>setEditingUser({...editingUser,middle_name:event.target.value||null})}/></label>
           <label className="field"><span>Last name</span><input required value={editingUser.last_name} onChange={(event)=>setEditingUser({...editingUser,last_name:event.target.value})}/></label>

@@ -72,22 +72,12 @@ export function ResearcherValidationSessionForm({
       className={
         compact
           ? "space-y-5"
-          : "panel form-panel space-y-6"
+          : "panel form-panel validation-form-main"
       }
+      style={!compact ? { padding: "32px", display: "flex", flexDirection: "column", gap: "28px" } : undefined}
       data-testid="validation-session-form"
       onSubmit={submit}
     >
-      {!compact && (
-        <div className="panel__header" style={{ borderBottom: "1px solid var(--border)", paddingBottom: "16px", marginBottom: "20px" }}>
-          <div>
-            <h2 style={{ margin: 0, fontSize: "18px", fontWeight: 700, color: "var(--text)" }}>Create Validation Session</h2>
-            <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--text-muted)" }}>
-              Establish ground-truth parameters, scope, and assign operational targets.
-            </p>
-          </div>
-        </div>
-      )}
-
       {error && (
         <section className="enterprise-error" role="alert">
           <div>
@@ -99,13 +89,13 @@ export function ResearcherValidationSessionForm({
 
       {/* SECTION 1: SCOPE */}
       <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
-        <legend style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)", marginBottom: "12px" }}>
+        <legend style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)", marginBottom: "14px" }}>
           1. Scope & Target Selection
         </legend>
-        <div className="form-grid">
-          <div style={{ gridColumn: "1 / -1" }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "18px" }}>
+          <div>
             <label htmlFor="form-mission" style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "var(--text)", marginBottom: "6px" }}>
-              Mission <span style={{ color: "var(--red)" }}>*</span>
+              Survey Mission <span style={{ color: "var(--red)" }}>*</span>
             </label>
             <select
               id="form-mission"
@@ -129,7 +119,7 @@ export function ResearcherValidationSessionForm({
 
           <div>
             <label htmlFor="form-plot" style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "var(--text)", marginBottom: "6px" }}>
-              Monitoring Plot
+              Monitoring Plot (Optional)
             </label>
             <select
               id="form-plot"
@@ -139,24 +129,24 @@ export function ResearcherValidationSessionForm({
               value={plotId}
               onChange={(event) => setPlotId(event.target.value)}
             >
-              <option value="">Whole mission / no plot</option>
+              <option value="">Whole mission / all plots</option>
               {mission?.plots.map((plot) => (
                 <option key={plot.plot_id} value={plot.plot_id}>
                   {plot.plot_code} · {plot.name}
                 </option>
               ))}
             </select>
-            <p style={{ margin: "4px 0 0", fontSize: "11px", color: "var(--text-muted)" }}>Optional spatial boundary</p>
+            <p style={{ margin: "4px 0 0", fontSize: "11px", color: "var(--text-muted)" }}>Scoped spatial boundary</p>
           </div>
         </div>
       </fieldset>
 
       {/* SECTION 2: PARAMETERS */}
       <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
-        <legend style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)", marginBottom: "12px" }}>
+        <legend style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)", marginBottom: "14px" }}>
           2. Session Parameters
         </legend>
-        <div className="form-grid">
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "18px" }}>
           <div>
             <label htmlFor="form-method" style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "var(--text)", marginBottom: "6px" }}>
               Validation Method <span style={{ color: "var(--red)" }}>*</span>

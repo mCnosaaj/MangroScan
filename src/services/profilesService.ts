@@ -4,6 +4,7 @@ import { normalizeRole, type AppRole, type PermissionCode } from "../lib/authz";
 export interface Profile {
   id: string; name: string; email: string; role: AppRole | null; permissions: PermissionCode[];
   organization: string; status: string; lastLogin: string;
+  avatar?: string | null; avatarUrl?: string | null;
 }
 export interface ProfileDirectoryEntry { id: string; name: string; role: string }
 export interface RoleOption { id: string; code: string; displayName: string }
@@ -22,6 +23,8 @@ function toProfile(user: UserResource, organization?: OrganizationResource, role
     organization: organization?.organization_name ?? user.organization_id,
     status: user.is_active === false ? "inactive" : "active",
     lastLogin: "",
+    avatar: user.avatar_path,
+    avatarUrl: user.avatar_url,
   };
 }
 
