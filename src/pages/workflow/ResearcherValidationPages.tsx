@@ -314,7 +314,7 @@ export function ResearcherValidationIndexPage() {
 
       {loading ? (
         <LoadingState>
-          Loading validation sessions from Laravel…
+          Loading validation sessions…
         </LoadingState>
       ) : null}
 
