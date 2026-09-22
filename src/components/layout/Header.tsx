@@ -1,4 +1,4 @@
-import { Bell, ChevronDown, KeyRound, LogOut, Menu, UserRound } from "lucide-react";
+import { Bell, ChevronDown, KeyRound, LogOut, Menu, Sliders, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useApp } from "../../context/AppContext";
@@ -165,6 +165,10 @@ export function Header({ mobileNavigationOpen, navigationCollapsed, onNavigation
             <button onClick={() => { setAccountOpen(false); navigate("/account"); }} role="menuitem" type="button">
               <span className="account-menu__icon"><UserRound size={16} /></span>
               <span><strong>Account</strong><small>Identity and organization</small></span>
+            </button>
+            <button onClick={() => { setAccountOpen(false); navigate("/account/settings"); }} role="menuitem" type="button">
+              <span className="account-menu__icon"><Sliders size={16} /></span>
+              <span><strong>Preferences</strong><small>Display and theme</small></span>
             </button>
             <button onClick={() => { setAccountOpen(false); navigate("/change-password"); }} role="menuitem" type="button">
               <span className="account-menu__icon"><KeyRound size={16} /></span>

@@ -1,4 +1,4 @@
-import { ArrowRight, Database, Eye, MapPinned, RefreshCw } from "lucide-react";
+import { AlertTriangle, ArrowRight, Database, Eye, LoaderCircle, MapPinned, RefreshCw } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AnalysisCharts } from "../../components/analysis/AnalysisCharts";
@@ -10,6 +10,8 @@ import { RowActionsMenu } from "../../components/common/RowActionsMenu";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { TablePagination } from "../../components/common/TablePagination";
 import { SpatialWorkspaceMap, type SpatialLayer } from "../../components/maps/SpatialWorkspaceMap";
+import { hardwareApi } from "../../api/hardware";
+import { operationsApi } from "../../api/operations";
 import {
   getAnalysisPayload,
   getResearcherAnalysisScopes,
@@ -86,6 +88,48 @@ const asNumber = (value: string | null, fallback: number) => {
 const pct = (value: number | null) => value == null ? "—" : `${(value * 100).toFixed(1)}%`;
 const fixed = (value: number | null, unit = "") => value == null ? "N/A" : `${value.toFixed(2)}${unit}`;
 
+const ALL_KINDS: Array<{ id: AnalysisKind; label: string; requiresLidar?: boolean }> = [
+  { id: "tree-detection", label: "Tree Detection & Counting" },
+  { id: "species-classification", label: "Species Classification" },
+  { id: "canopy-height", label: "Canopy Height Estimation", requiresLidar: true },
+  { id: "age-approximation", label: "Age Approximation", requiresLidar: true },
+];
+
+function AnalysisLoadingSkeleton() {
+  return (
+    <div className="analysis-skeleton" aria-label="Loading analysis evidence">
+      <div className="analysis-skeleton__strip">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="analysis-skeleton__strip-card"><i /><b /><em /></div>
+        ))}
+      </div>
+      <div className="analysis-skeleton__metrics">
+        {Array.from({ length: 4 }).map((_, i) => (
+          <div key={i} className="analysis-skeleton__metric-card"><i /><b /><em /></div>
+        ))}
+      </div>
+      <div className="analysis-skeleton__map">
+        <div className="analysis-skeleton__map-shimmer" />
+        <div className="analysis-skeleton__map-badge">
+          <LoaderCircle className="button__spinner" size={16} />
+          <span>Rendering spatial analysis layer…</span>
+        </div>
+      </div>
+      <div className="analysis-skeleton__table">
+        {Array.from({ length: 5 }).map((_, i) => (
+          <div key={i} className="analysis-skeleton__table-row">
+            <span style={{ width: "65%" }} />
+            <span style={{ width: "80%" }} />
+            <span style={{ width: "45%" }} />
+            <span style={{ width: "90%" }} />
+            <span style={{ width: "50%" }} />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function MissionCard({
   mission,
   kind,
@@ -124,6 +168,7 @@ export function AIAnalysisPage() {
   const [payload, setPayload] = useState<AnalysisPayload | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [hasLidarSensor, setHasLidarSensor] = useState<boolean | null>(null);
 
   const siteId = searchParams.get("site") ?? "";
   const missionId = searchParams.get("mission") ?? "";
@@ -146,6 +191,31 @@ export function AIAnalysisPage() {
       .finally(() => setScopeLoading(false));
   };
   useEffect(loadScopes, []);
+
+  // Dynamically check attached hardware for LiDAR sensors
+  useEffect(() => {
+    if (!missionId) {
+      setHasLidarSensor(null);
+      return;
+    }
+    let current = true;
+    void (async () => {
+      try {
+        const flights = await operationsApi.listFlights(missionId, { per_page: 50 });
+        const droneIds = Array.from(new Set(flights.map((f) => f.drone_id).filter(Boolean)));
+        if (!droneIds.length) {
+          if (current) setHasLidarSensor(false);
+          return;
+        }
+        const droneDetails = await Promise.all(droneIds.map((id) => hardwareApi.getDrone(id).catch(() => null)));
+        const hasLidar = droneDetails.some((d) => d?.sensors.some((s) => s.sensor_type === "lidar" || s.sensor_type.toLowerCase().includes("lidar")));
+        if (current) setHasLidarSensor(hasLidar);
+      } catch {
+        if (current) setHasLidarSensor(false);
+      }
+    })();
+    return () => { current = false; };
+  }, [missionId]);
 
   const missions = useMemo(
     () => (scope?.missions ?? []).filter((mission) => !siteId || mission.site_id === siteId),
@@ -203,13 +273,52 @@ export function AIAnalysisPage() {
     { id: "validation", label: "Validation points", features: payload.layers.validation_points?.features ?? [] },
   ] : [], [copy.layerId, copy.resultLabel, payload]);
 
+  const isLidarRequiredKind = kind === "canopy-height" || kind === "age-approximation";
+  const isLidarBlocked = isLidarRequiredKind && hasLidarSensor === false;
+
   return <div className={`page researcher-analysis-page analysis-kind--${kind}`}>
     <PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description}/>
+
+    <div className="analysis-tabs" role="tablist">
+      {ALL_KINDS.map((item) => {
+        const itemBlocked = item.requiresLidar && hasLidarSensor === false;
+        const currentParams = searchParams.toString();
+        const targetUrl = `/research/analysis/${item.id}${currentParams ? `?${currentParams}` : ""}`;
+        return itemBlocked ? (
+          <button
+            key={item.id}
+            className="analysis-tab analysis-tab--disabled"
+            disabled
+            title="LiDAR sensor required on attached drone"
+            type="button"
+          >
+            <span>{item.label}</span>
+            <small className="badge--warning">No LiDAR</small>
+          </button>
+        ) : (
+          <Link
+            key={item.id}
+            className={`analysis-tab ${kind === item.id ? "analysis-tab--active" : ""}`}
+            to={targetUrl}
+          >
+            <span>{item.label}</span>
+          </Link>
+        );
+      })}
+    </div>
 
     {location.pathname.startsWith("/research/") && (kind === "tree-detection" || kind === "species-classification") && <section className="notice">
       <Database size={18}/>
       <div><strong>New processing starts from synchronized field media</strong><p>Open Captured Assets to select a private mobile upload, inspect its mission context, and create a durable processing job.</p></div>
       <Link className="button button--outline button--sm" to="/research/captured-assets">Open Captured Assets</Link>
+    </section>}
+
+    {isLidarBlocked && <section className="notice notice--warning" style={{ margin: "16px 0" }}>
+      <AlertTriangle size={20} />
+      <div>
+        <strong>LiDAR Sensor Required for {copy.title}</strong>
+        <p>No LiDAR sensor is attached to the drone associated with this mission. Canopy Height Estimation and Age Approximation are disabled without LiDAR depth point clouds.</p>
+      </div>
     </section>}
 
     {scopeError && <section className="enterprise-error"><div><strong>Mission options could not be loaded</strong><p>{scopeError}</p></div><Button icon={<RefreshCw size={16}/>} onClick={loadScopes} variant="outline">Retry</Button></section>}
@@ -236,9 +345,9 @@ export function AIAnalysisPage() {
     </section>}
 
     {missionId && <>
-      {loading && <LoadingState label="Loading mission analysis" rows={5}/>}
+      {(loading || (scopeLoading && missionId)) && <AnalysisLoadingSkeleton />}
       {error && <section className="enterprise-error"><div><strong>Mission analysis could not be loaded</strong><p>{error}</p></div></section>}
-      {payload && !loading && <>
+      {payload && !loading && !scopeLoading && !isLidarBlocked && <>
         {payload.missing_reasons.length > 0 && <section className="analysis-readiness-list" aria-label="Missing workflow steps">{payload.missing_reasons.map((reason) => <article key={reason}><Database size={17}/><span>{MISSING_COPY[reason] ?? reason.replaceAll("_", " ")}</span></article>)}</section>}
 
         <section className="analysis-context-strip">
@@ -271,14 +380,14 @@ export function AIAnalysisPage() {
         <section className="panel table-panel analysis-records">
           <div className="table-meta"><div><span className="section-kicker">Secondary archive</span><h2>Detailed result provenance</h2></div><span>{payload.total_count.toLocaleString()} filtered records</span></div>
           <div className="table-scroll"><table><thead><tr><th>Tree / result</th><th>Mission / flight</th><th>Confidence</th><th>Model provenance</th><th>Source data</th><th>Validation</th><th>Actions</th></tr></thead><tbody>
-            {payload.records.map((record) => <tr key={record.result_id}>
+            {payload.records.map((record) => <tr key={record.result_id} data-clickable="true" onClick={() => navigate(`/results/trees/${record.tree_observation_id}?tab=${resultTab[kind]}`)}>
               <td><strong>{record.tree_code}</strong><small className="table-subtext">{kind === "species-classification" ? <em className="scientific-name">{record.result_label}</em> : record.result_label}</small></td>
               <td>{record.mission_code}<small className="table-subtext">{record.flight_code ?? "Mission-level result"}</small></td>
               <td>{pct(record.confidence)}</td>
               <td>{record.model_name ?? "Model unavailable"}<small className="table-subtext">{record.version_label ?? "Version unavailable"} · {record.processing_job_id ?? "No job"}</small></td>
               <td>{record.source_file_name ?? record.source_dataset_id ?? "Source unavailable"}<small className="table-subtext">{record.model_run_id ?? "No model run"}</small></td>
               <td><StatusBadge status={record.validation_status}/></td>
-              <td><RowActionsMenu label={`Actions for ${record.tree_code}`} actions={[{ href: `/results/trees/${record.tree_observation_id}?tab=${resultTab[kind]}`, icon: Eye, label: "Inspect result" }]}/></td>
+              <td onClick={(e) => e.stopPropagation()}><RowActionsMenu label={`Actions for ${record.tree_code}`} actions={[{ href: `/results/trees/${record.tree_observation_id}?tab=${resultTab[kind]}`, icon: Eye, label: "Inspect result" }]}/></td>
             </tr>)}
             {!payload.records.length && <tr><td colSpan={7}><div className="table-empty"><strong>No records match these filters</strong><span>Broaden the flight, model, date, validation, or confidence selection.</span></div></td></tr>}
           </tbody></table></div>

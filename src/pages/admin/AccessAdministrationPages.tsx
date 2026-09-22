@@ -1,12 +1,14 @@
-import { Building2, Pencil, Search, ShieldCheck } from "lucide-react";
+import { Building2, Pencil, ShieldCheck } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { adminAccessApi, type OrganizationResource, type PermissionResource, type RoleResource } from "../../api/adminAccess";
+import { adminAccessApi, type OrganizationRequestResource, type OrganizationResource, type PermissionResource, type RoleResource } from "../../api/adminAccess";
 import { Button } from "../../components/common/Button";
 import { Modal } from "../../components/common/Modal";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { LoadingState } from "../../components/common/LoadingState";
 import { useApp } from "../../context/AppContext";
+import { AppToolbar } from "../../components/common/AppToolbar";
+import { TablePagination } from "../../components/common/TablePagination";
 
 function message(error: unknown) { return error instanceof Error ? error.message : "The request could not be completed."; }
 
@@ -21,20 +23,64 @@ const blankOrganization: OrganizationForm = {
 };
 
 export function OrganizationsDirectoryPage() {
+  const { showToast } = useApp();
+  const [activeTab, setActiveTab] = useState<"directory" | "requests">("directory");
   const [records, setRecords] = useState<OrganizationResource[]>([]);
+  const [requests, setRequests] = useState<OrganizationRequestResource[]>([]);
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<OrganizationResource | null | undefined>(undefined);
+  const [reviewingRequest, setReviewingRequest] = useState<OrganizationRequestResource | null>(null);
+  const [submittingNewRequest, setSubmittingNewRequest] = useState(false);
+  const [newRequestForm, setNewRequestForm] = useState({
+    organization_name: "",
+    organization_type: "research_group",
+    contact_name: "",
+    contact_email: "",
+    contact_phone: "",
+    address: "",
+    justification: "",
+  });
   const [form, setForm] = useState(blankOrganization);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadingRequests, setLoadingRequests] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [rejectReason, setRejectReason] = useState("");
+  const [isRejecting, setIsRejecting] = useState(false);
+
   const load = useCallback(async () => {
     setLoading(true);
-    try { setRecords(await adminAccessApi.listOrganizations({ search: query || undefined, per_page: 100 })); setError(""); }
-    catch (failure) { setError(message(failure)); }
-    finally { setLoading(false); }
+    try {
+      setRecords(await adminAccessApi.listOrganizations({ search: query || undefined, per_page: 100 }));
+      setError("");
+    } catch (failure) {
+      setError(message(failure));
+    } finally {
+      setLoading(false);
+    }
   }, [query]);
-  useEffect(() => { void load(); }, [load]);
+
+  const loadRequests = useCallback(async () => {
+    setLoadingRequests(true);
+    try {
+      setRequests(await adminAccessApi.listOrganizationRequests());
+    } catch {
+      // Ignored
+    } finally {
+      setLoadingRequests(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    void loadRequests();
+  }, [load, loadRequests]);
+
+  const pendingRequestsCount = useMemo(
+    () => requests.filter((r) => r.status === "pending").length,
+    [requests]
+  );
+
   const open = (record?: OrganizationResource) => {
     setEditing(record ?? null);
     setForm(record ? {
@@ -57,6 +103,7 @@ export function OrganizationsDirectoryPage() {
       });
     }).catch((failure) => setError(message(failure)));
   };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault(); setSaving(true); setError("");
     try {
@@ -70,16 +117,199 @@ export function OrganizationsDirectoryPage() {
       if (editing) await adminAccessApi.updateOrganization(editing.organization_id, { ...body, status: form.status });
       else await adminAccessApi.createOrganization(body);
       setEditing(undefined); await load();
+      showToast("Organization saved successfully.", "success");
     } catch (failure) { setError(message(failure)); }
     finally { setSaving(false); }
   };
+
+  const handleApproveRequest = async (requestId: string) => {
+    setSaving(true);
+    try {
+      await adminAccessApi.approveOrganizationRequest(requestId);
+      showToast("Organization request approved and tenant created.", "success");
+      setReviewingRequest(null);
+      await loadRequests();
+      await load();
+    } catch (failure) {
+      showToast(message(failure), "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleRejectRequest = async (requestId: string) => {
+    setSaving(true);
+    try {
+      await adminAccessApi.rejectOrganizationRequest(requestId, rejectReason || undefined);
+      showToast("Organization request rejected.", "info");
+      setReviewingRequest(null);
+      setIsRejecting(false);
+      setRejectReason("");
+      await loadRequests();
+    } catch (failure) {
+      showToast(message(failure), "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleSubmitNewRequest = async (e: FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await adminAccessApi.createOrganizationRequest(newRequestForm);
+      showToast("Organization registration request submitted.", "success");
+      setSubmittingNewRequest(false);
+      setNewRequestForm({
+        organization_name: "",
+        organization_type: "research_group",
+        contact_name: "",
+        contact_email: "",
+        contact_phone: "",
+        address: "",
+        justification: "",
+      });
+      await loadRequests();
+    } catch (failure) {
+      showToast(message(failure), "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return <div className="page">
-    <PageHeader eyebrow="organizations" title="Organizations" description="Manage tenant organizations through the Laravel API." actions={<Button icon={<Building2 size={16}/>} onClick={() => open()}>New organization</Button>} />
-    <section className="panel toolbar"><div className="toolbar__search"><Search size={17}/><input aria-label="Search organizations" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search organizations" /></div></section>
-    {error ? <p className="error-message">{error}</p> : null}
-    <section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Name</th><th>Type</th><th>Contact</th><th>Status</th><th>Action</th></tr></thead><tbody>
-      {loading ? <tr><td colSpan={5}>Loading…</td></tr> : records.map((record) => <tr key={record.organization_id}><td>{record.organization_name}</td><td>{record.organization_type.replaceAll("_", " ")}</td><td>{record.contact_email || "—"}</td><td><StatusBadge status={record.status}/></td><td><Button size="sm" variant="outline" onClick={() => open(record)}>Edit</Button></td></tr>)}
-    </tbody></table></div></section>
+    <PageHeader
+      eyebrow="tenants & onboarding"
+      title="Organizations & Requests"
+      description="Manage active tenant organizations and review institutional onboarding requests."
+    />
+
+    <div style={{ display: "flex", gap: "10px", alignItems: "center", marginBottom: "16px" }}>
+      <div className="view-toggle">
+        <button
+          type="button"
+          aria-pressed={activeTab === "directory"}
+          onClick={() => setActiveTab("directory")}
+        >
+          <Building2 size={15} />
+          Directory ({records.length})
+        </button>
+        <button
+          type="button"
+          aria-pressed={activeTab === "requests"}
+          onClick={() => setActiveTab("requests")}
+        >
+          <ShieldCheck size={15} />
+          Requests {pendingRequestsCount > 0 && <span style={{ background: "var(--accent, #d97706)", color: "#fff", borderRadius: "10px", padding: "1px 6px", fontSize: "10px", fontWeight: 700 }}>{pendingRequestsCount}</span>}
+        </button>
+      </div>
+    </div>
+
+    {activeTab === "directory" ? (
+      <>
+        <AppToolbar
+          onSearchChange={(value) => setQuery(value)}
+          searchPlaceholder="Search organizations"
+          searchValue={query}
+          actions={
+            <div style={{ display: "flex", gap: "8px" }}>
+              <Button variant="outline" onClick={() => setSubmittingNewRequest(true)}>Submit Request</Button>
+              <Button icon={<Building2 size={16}/>} onClick={() => open()}>New organization</Button>
+            </div>
+          }
+        />
+        {error ? <p className="error-message">{error}</p> : null}
+        <section className="panel table-panel">
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Type</th>
+                  <th>Contact</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr><td colSpan={5}>Loading…</td></tr>
+                ) : records.length === 0 ? (
+                  <tr><td colSpan={5} style={{ textAlign: "center", padding: "30px", color: "var(--text-muted)" }}>No organizations found.</td></tr>
+                ) : (
+                  records.map((record) => (
+                    <tr key={record.organization_id} data-clickable="true" onClick={() => open(record)}>
+                      <td><strong>{record.organization_name}</strong></td>
+                      <td>{record.organization_type.replaceAll("_", " ")}</td>
+                      <td>{record.contact_email || "—"}</td>
+                      <td><StatusBadge status={record.status}/></td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <Button size="sm" variant="outline" onClick={() => open(record)}>Edit</Button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </>
+    ) : (
+      <>
+        <AppToolbar
+          searchPlaceholder="Filter requests by organization or contact"
+          actions={
+            <Button icon={<Building2 size={16}/>} onClick={() => setSubmittingNewRequest(true)}>
+              Submit New Request
+            </Button>
+          }
+        />
+        <section className="panel table-panel">
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Organization Name</th>
+                  <th>Type</th>
+                  <th>Contact Person</th>
+                  <th>Contact Email</th>
+                  <th>Phone</th>
+                  <th>Submitted</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loadingRequests ? (
+                  <tr><td colSpan={8}>Loading requests…</td></tr>
+                ) : requests.length === 0 ? (
+                  <tr><td colSpan={8} style={{ textAlign: "center", padding: "30px", color: "var(--text-muted)" }}>No organization requests recorded.</td></tr>
+                ) : (
+                  requests.map((req) => (
+                    <tr key={req.request_id} data-clickable="true" onClick={() => setReviewingRequest(req)}>
+                      <td><strong>{req.organization_name}</strong></td>
+                      <td>{req.organization_type.replaceAll("_", " ")}</td>
+                      <td>{req.contact_name}</td>
+                      <td>{req.contact_email}</td>
+                      <td>{req.contact_phone || "—"}</td>
+                      <td>{req.created_at ? new Date(req.created_at).toLocaleDateString() : "—"}</td>
+                      <td><StatusBadge status={req.status}/></td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        <Button size="sm" variant="outline" onClick={() => setReviewingRequest(req)}>
+                          Review
+                        </Button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </>
+    )}
+
+    {/* Organization Edit / Create Modal */}
     <Modal open={editing !== undefined} onClose={() => setEditing(undefined)} title={`${editing ? "Edit" : "Create"} organization`} description="Organization records define tenant ownership and scope.">
       <form className="form-grid" onSubmit={submit}>
         <label className="field"><span>Name</span><input required value={form.organization_name} onChange={(event) => setForm({...form, organization_name:event.target.value})}/></label>
@@ -89,6 +319,103 @@ export function OrganizationsDirectoryPage() {
         <label className="field field--wide"><span>Address</span><textarea value={form.address} onChange={(event) => setForm({...form, address:event.target.value})}/></label>
         {editing ? <label className="field"><span>Status</span><select value={form.status} onChange={(event) => setForm({...form, status:event.target.value as "active"|"inactive"})}><option value="active">active</option><option value="inactive">inactive</option></select></label> : null}
         <div className="modal-actions field--wide"><Button type="button" variant="ghost" onClick={() => setEditing(undefined)}>Cancel</Button><Button disabled={saving} type="submit">{saving ? "Saving…" : "Save"}</Button></div>
+      </form>
+    </Modal>
+
+    {/* Request Review Modal */}
+    <Modal
+      open={reviewingRequest !== null}
+      onClose={() => { setReviewingRequest(null); setIsRejecting(false); }}
+      title={`Review Request: ${reviewingRequest?.organization_name ?? ""}`}
+      description="Inspect registration justification and approve or reject institutional onboarding."
+    >
+      {reviewingRequest && (
+        <div style={{ display: "grid", gap: "16px" }}>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", background: "var(--surface-muted)", padding: "14px", borderRadius: "8px" }}>
+            <div><small style={{ color: "var(--text-muted)" }}>Type</small><div><strong>{reviewingRequest.organization_type.replaceAll("_", " ")}</strong></div></div>
+            <div><small style={{ color: "var(--text-muted)" }}>Status</small><div><StatusBadge status={reviewingRequest.status} /></div></div>
+            <div><small style={{ color: "var(--text-muted)" }}>Contact Name</small><div><strong>{reviewingRequest.contact_name}</strong></div></div>
+            <div><small style={{ color: "var(--text-muted)" }}>Contact Email</small><div><strong>{reviewingRequest.contact_email}</strong></div></div>
+            <div><small style={{ color: "var(--text-muted)" }}>Phone</small><div>{reviewingRequest.contact_phone || "—"}</div></div>
+            <div><small style={{ color: "var(--text-muted)" }}>Address</small><div>{reviewingRequest.address || "—"}</div></div>
+          </div>
+
+          <div>
+            <label style={{ fontSize: "12px", fontWeight: 650, color: "var(--text)" }}>Justification & Mission Context</label>
+            <p style={{ margin: "4px 0 0", padding: "10px", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "6px", fontSize: "13px", lineHeight: "1.5" }}>
+              {reviewingRequest.justification || "No additional justification was provided."}
+            </p>
+          </div>
+
+          {reviewingRequest.status === "rejected" && reviewingRequest.rejection_reason && (
+            <div style={{ padding: "10px", background: "rgba(220, 38, 38, 0.08)", border: "1px solid rgba(220, 38, 38, 0.2)", borderRadius: "6px" }}>
+              <strong style={{ color: "#ef4444", fontSize: "12px" }}>Rejection Reason:</strong>
+              <p style={{ margin: "2px 0 0", fontSize: "12px" }}>{reviewingRequest.rejection_reason}</p>
+            </div>
+          )}
+
+          {reviewingRequest.status === "pending" && (
+            <>
+              {isRejecting ? (
+                <div style={{ display: "grid", gap: "8px", borderTop: "1px solid var(--border)", paddingTop: "12px" }}>
+                  <label className="field" style={{ margin: 0 }}>
+                    <span>Reason for Rejection</span>
+                    <textarea
+                      placeholder="Specify rationale for rejecting this request..."
+                      rows={3}
+                      value={rejectReason}
+                      onChange={(e) => setRejectReason(e.target.value)}
+                    />
+                  </label>
+                  <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
+                    <Button variant="ghost" onClick={() => setIsRejecting(false)}>Cancel</Button>
+                    <Button variant="danger" disabled={saving} onClick={() => handleRejectRequest(reviewingRequest.request_id)}>
+                      Confirm Rejection
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="modal-actions" style={{ marginTop: "10px", display: "flex", justifyContent: "space-between" }}>
+                  <Button variant="danger" onClick={() => setIsRejecting(true)}>Reject</Button>
+                  <div style={{ display: "flex", gap: "8px" }}>
+                    <Button variant="ghost" onClick={() => setReviewingRequest(null)}>Close</Button>
+                    <Button disabled={saving} onClick={() => handleApproveRequest(reviewingRequest.request_id)}>
+                      Approve & Create Tenant
+                    </Button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          {reviewingRequest.status !== "pending" && (
+            <div className="modal-actions">
+              <Button variant="ghost" onClick={() => setReviewingRequest(null)}>Close</Button>
+            </div>
+          )}
+        </div>
+      )}
+    </Modal>
+
+    {/* Submit New Request Modal */}
+    <Modal
+      open={submittingNewRequest}
+      onClose={() => setSubmittingNewRequest(false)}
+      title="Submit Organization Onboarding Request"
+      description="Submit credentials and mission intent for institutional access approval."
+    >
+      <form className="form-grid" onSubmit={handleSubmitNewRequest}>
+        <label className="field"><span>Organization Name</span><input required value={newRequestForm.organization_name} onChange={(e) => setNewRequestForm({...newRequestForm, organization_name: e.target.value})}/></label>
+        <label className="field"><span>Type</span><select value={newRequestForm.organization_type} onChange={(e) => setNewRequestForm({...newRequestForm, organization_type: e.target.value})}>{["school","lgu","denr","ngo","research_group"].map((value)=><option key={value} value={value}>{value.replaceAll("_"," ")}</option>)}</select></label>
+        <label className="field"><span>Primary Contact Name</span><input required value={newRequestForm.contact_name} onChange={(e) => setNewRequestForm({...newRequestForm, contact_name: e.target.value})}/></label>
+        <label className="field"><span>Contact Email</span><input required type="email" value={newRequestForm.contact_email} onChange={(e) => setNewRequestForm({...newRequestForm, contact_email: e.target.value})}/></label>
+        <label className="field"><span>Contact Phone</span><input value={newRequestForm.contact_phone} onChange={(e) => setNewRequestForm({...newRequestForm, contact_phone: e.target.value})}/></label>
+        <label className="field"><span>Address / LGU Area</span><input value={newRequestForm.address} onChange={(e) => setNewRequestForm({...newRequestForm, address: e.target.value})}/></label>
+        <label className="field field--wide"><span>Research & Conservation Justification</span><textarea rows={3} placeholder="Describe survey scope, coastal jurisdiction, and intended use..." value={newRequestForm.justification} onChange={(e) => setNewRequestForm({...newRequestForm, justification: e.target.value})}/></label>
+        <div className="modal-actions field--wide">
+          <Button type="button" variant="ghost" onClick={() => setSubmittingNewRequest(false)}>Cancel</Button>
+          <Button disabled={saving} type="submit">{saving ? "Submitting…" : "Submit Request"}</Button>
+        </div>
       </form>
     </Modal>
   </div>;
@@ -300,7 +627,26 @@ export function RolesDirectoryPage() {
 
 export function PermissionsDirectoryPage() {
   const { permissions, error, loading } = useAccessCatalog();
-  return <div className="page"><PageHeader eyebrow="permissions" title="Permission catalog" description="Read-only permission definitions exposed by Laravel. Permission creation is not available in the API contract." />
-    {error ? <p className="error-message">{error}</p> : null}<section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Code</th><th>Name</th><th>Description</th></tr></thead><tbody>{loading ? <tr><td colSpan={3}><LoadingState compact label="Loading permission catalog" rows={5}/></td></tr> : permissions.length ? permissions.map((permission)=><tr key={permission.permission_id}><td>{permission.permission_code}</td><td>{permission.permission_name}</td><td>{permission.description||"—"}</td></tr>) : <tr><td colSpan={3}>No permissions are available.</td></tr>}</tbody></table></div></section>
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
+  const filtered = permissions.filter((p) =>
+    `${p.permission_code} ${p.permission_name} ${p.description ?? ""}`.toLowerCase().includes(query.toLowerCase())
+  );
+  const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
+  return <div className="page">
+    <PageHeader eyebrow="permissions" title="Permission catalog" description="Read-only permission definitions exposed by Laravel. Permission creation is not available in the API contract." />
+    <AppToolbar
+      onSearchChange={(value) => { setQuery(value); setPage(1); }}
+      searchPlaceholder="Search permissions by code or name"
+      searchValue={query}
+    />
+    {error ? <p className="error-message">{error}</p> : null}
+    <section className="panel table-panel">
+      <div className="table-scroll"><table><thead><tr><th>Code</th><th>Name</th><th>Description</th></tr></thead><tbody>
+        {loading ? <tr><td colSpan={3}><LoadingState compact label="Loading permission catalog" rows={5}/></td></tr> : visible.length ? visible.map((permission)=><tr key={permission.permission_id}><td>{permission.permission_code}</td><td>{permission.permission_name}</td><td>{permission.description||"—"}</td></tr>) : <tr><td colSpan={3}>No permissions match.</td></tr>}
+      </tbody></table></div>
+      <TablePagination page={page} pageSize={pageSize} total={filtered.length} onPageChange={setPage} onPageSizeChange={(size) => { setPageSize(size); setPage(1); }} />
+    </section>
   </div>;
 }

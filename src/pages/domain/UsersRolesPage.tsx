@@ -6,7 +6,6 @@ import {
   Modal,
   PageHeader,
   Plus,
-  Search,
   Profile,
   ShieldCheck,
   StatusBadge,
@@ -22,6 +21,7 @@ import { formatDateTime } from "../../utils/date";
 import { normalizeRole } from "../../lib/authz";
 import { TablePagination } from "../../components/common/TablePagination";
 import { LoadingState } from "../../components/common/LoadingState";
+import { AppToolbar } from "../../components/common/AppToolbar";
 
 const ACCOUNT_STATUSES = ["active", "inactive"] as const;
 
@@ -118,22 +118,16 @@ export function UsersRolesPage() {
   return (
     <div className="page access-management-page">
       <PageHeader
-        actions={isAdmin ? <Button icon={<Plus size={17} />} onClick={() => setInviting(true)}>Create user</Button> : undefined}
         description="Manage MangroScan accounts, lifecycle state, and module permissions for each role."
         eyebrow="Access administration"
         title="Users and role-based access"
       />
-      <section className="panel toolbar" aria-label="User filters">
-        <div className="toolbar__search">
-          <Search aria-hidden="true" size={17} />
-          <input
-            aria-label="Search users"
-            placeholder="Search users, roles, organizations, or status"
-            value={query}
-            onChange={(event) => { setQuery(event.target.value); setPage(1); }}
-          />
-        </div>
-      </section>
+      <AppToolbar
+        onSearchChange={(value) => { setQuery(value); setPage(1); }}
+        searchPlaceholder="Search users, roles, organizations, or status"
+        searchValue={query}
+        actions={isAdmin ? <Button icon={<Plus size={17} />} onClick={() => setInviting(true)}>Create user</Button> : undefined}
+      />
       <section className="panel table-panel">
         <div className="table-meta">
           <span>{filtered.length} matching accounts</span>
@@ -158,17 +152,21 @@ export function UsersRolesPage() {
               ) : visible.map((user) => {
                 const isSelf = user.id === currentProfile?.id;
                 return (
-                  <tr key={user.id}>
+                  <tr
+                    key={user.id}
+                    data-clickable={isAdmin ? "true" : undefined}
+                    onClick={isAdmin ? () => openUser(user.id) : undefined}
+                  >
                     <td><strong>{user.name}</strong><small className="table-subtext">{user.email}</small></td>
                     <td>{user.organization || "Not specified"}</td>
-                    <td>
+                    <td onClick={(e) => e.stopPropagation()}>
                       {isAdmin ? (
                         <select aria-label={`Role for ${user.name}`} value={user.role ?? ""} onChange={(event) => changeRole(user.id, event.target.value)}>
                           {assignableRoles.map((role) => <option key={role} value={role}>{role.replaceAll("_", " ")}</option>)}
                         </select>
                       ) : user.role}
                     </td>
-                    <td>
+                    <td onClick={(e) => e.stopPropagation()}>
                       {isAdmin ? (
                         <select
                           aria-label={`Status for ${user.name}`}
@@ -182,7 +180,7 @@ export function UsersRolesPage() {
                       ) : <StatusBadge status={user.status} />}
                     </td>
                     <td>{user.lastLogin ? formatDateTime(user.lastLogin) : "Not yet signed in"}</td>
-                    <td><Button size="sm" variant="outline" onClick={() => openUser(user.id)}>Edit details</Button></td>
+                    <td onClick={(e) => e.stopPropagation()}><Button size="sm" variant="outline" onClick={() => openUser(user.id)}>Edit details</Button></td>
                   </tr>
                 );
               })}

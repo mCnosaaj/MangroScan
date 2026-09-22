@@ -11,9 +11,10 @@ import { MainLayout } from "../layouts/MainLayout";
 import { AdminLoginPage } from "../pages/AdminLoginPage";
 import { LoginPage } from "../pages/LoginPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
-import { ChangePasswordPage, ForgotPasswordPage, ResetPasswordPage } from "../pages/PasswordPages";
+import { ForgotPasswordPage, ResetPasswordPage } from "../pages/PasswordPages";
 import { UnauthorizedPage } from "../pages/UnauthorizedPage";
 import { EndpointUnavailablePage } from "../pages/EndpointUnavailablePage";
+import { MissionStatusGuard } from "../components/missions/MissionStatusGuard";
 
 const Sites = lazy(() => import("../pages/domain/SurveySitesPage").then((m) => ({ default: m.SurveySitesPage })));
 const Missions = lazy(() => import("../pages/domain/MissionsPage").then((m) => ({ default: m.MissionsPage })));
@@ -47,6 +48,10 @@ const ValidationWorkspace = lazy(() => import("../pages/workflow/ResearcherValid
 const ConfidenceReview = lazy(() => import("../pages/workflow/ConfidenceReviewPage").then((m) => ({default:m.ConfidenceReviewPage})));
 const TrainingData = lazy(() => import("../pages/admin/TrainingDataPage").then((m) => ({default:m.TrainingDataPage})));
 const AdminDashboard = lazy(() => import("../pages/admin/AdminDashboardPage").then((m) => ({default:m.AdminDashboardPage})));
+const SensorCalibrations = lazy(() => import("../pages/admin/SensorCalibrationsPage").then((m) => ({ default: m.SensorCalibrationsPage })));
+const AccountSettings = lazy(() => import("../pages/domain/AccountSettingsPage").then((m) => ({ default: m.AccountSettingsPage })));
+const ShareLinks = lazy(() => import("../pages/workflow/ShareLinksPage").then((m) => ({ default: m.ShareLinksPage })));
+const PublicSharedMission = lazy(() => import("../pages/domain/PublicSharedMissionPage").then((m) => ({ default: m.PublicSharedMissionPage })));
 
 function HomeRedirect() {
   const { profile } = useAuth();
@@ -64,12 +69,14 @@ export function AppRoutes() {
     <Route path="/forgot-password" element={<ForgotPasswordPage/>}/>
     <Route path="/reset-password" element={<ResetPasswordPage/>}/>
     <Route path="/unauthorized" element={<UnauthorizedPage/>}/>
-    <Route path="/share/:token" element={<EndpointUnavailablePage endpointIds="VIEW-01..04" feature="Public saved-map sharing"/>}/>
+    <Route path="/share/:token" element={<PublicSharedMission/>}/>
     <Route element={<ProtectedRoute/>}>
       <Route path="/set-password" element={<Navigate replace to="/change-password"/>}/>
       <Route element={<MainLayout/>}>
-        <Route path="/account" element={<ChangePasswordPage/>}/>
-        <Route path="/change-password" element={<ChangePasswordPage/>}/>
+        <Route path="/account" element={<AccountSettings/>}/>
+        <Route path="/account/settings" element={<AccountSettings/>}/>
+        <Route path="/account/security" element={<AccountSettings/>}/>
+        <Route path="/change-password" element={<AccountSettings/>}/>
         <Route index element={<HomeRedirect/>}/>
         <Route element={<RoleRoute allowed={[APP_ROLE.systemAdministrator]}/>}>
           <Route path="/admin/dashboard" element={<AdminDashboard/>}/>
@@ -90,8 +97,8 @@ export function AppRoutes() {
           <Route path="/admin/hardware/sensors/:sensorId" element={<WorkspaceDataGate><Hardware/></WorkspaceDataGate>}/>
         </Route>
         <Route element={<PermissionRoute required={["sensor_calibrations.manage"]}/>}>
-          <Route path="/admin/hardware/calibrations" element={<EndpointUnavailablePage endpointIds="CAL-01" feature="Sensor calibration records"/>}/>
-          <Route path="/admin/hardware/calibrations/:calibrationId" element={<EndpointUnavailablePage endpointIds="CAL-01" feature="Sensor calibration records"/>}/>
+          <Route path="/admin/hardware/calibrations" element={<SensorCalibrations/>}/>
+          <Route path="/admin/hardware/calibrations/:calibrationId" element={<SensorCalibrations/>}/>
         </Route>
         <Route element={<PermissionRoute required={["users.manage"]}/>}>
           <Route path="/admin/users" element={<UsersDirectory/>}/><Route path="/admin/users/:userId" element={<UsersDirectory/>}/>
@@ -138,9 +145,9 @@ export function AppRoutes() {
 
         <Route element={<PermissionRoute required={["results.read"]}/>}>
           <Route path="/research/dashboard" element={<RoleDashboard/>}/><Route path="/environment/dashboard" element={<RoleDashboard/>}/>
-          <Route path="/research/missions/:missionId/analytics" element={<MissionAnalytics/>}/>
-          <Route path="/environment/missions/:missionId/analytics" element={<MissionAnalytics/>}/>
-          <Route path="/environment/missions/:missionId/results" element={<MissionResultsMap/>}/>
+          <Route path="/research/missions/:missionId/analytics" element={<MissionStatusGuard><MissionAnalytics/></MissionStatusGuard>}/>
+          <Route path="/environment/missions/:missionId/analytics" element={<MissionStatusGuard><MissionAnalytics/></MissionStatusGuard>}/>
+          <Route path="/environment/missions/:missionId/results" element={<MissionStatusGuard><MissionResultsMap/></MissionStatusGuard>}/>
           <Route path="/research/analysis/geospatial-results" element={<Navigate replace to="/research/dashboard"/>}/>
           <Route path="/research/analysis/:analysisKind" element={<Analysis/>}/>
           <Route path="/environment/analysis/:analysisKind" element={<Analysis/>}/>
@@ -160,7 +167,7 @@ export function AppRoutes() {
           <Route path="/research/missions/flight-progress" element={<MissionIndex/>}/>
           <Route path="/research/missions/resources" element={<MissionIndex/>}/>
           <Route path="/research/missions/:missionId" element={<MissionWorkspace/>}/>
-          <Route path="/research/missions/:missionId/results" element={<MissionResultsMap/>}/>
+          <Route path="/research/missions/:missionId/results" element={<MissionStatusGuard><MissionResultsMap/></MissionStatusGuard>}/>
           <Route path="/research/missions/:missionId/team" element={<WorkspaceDataGate><Missions/></WorkspaceDataGate>}/>
           <Route path="/research/missions/:missionId/resources" element={<WorkspaceDataGate><Missions/></WorkspaceDataGate>}/>
           <Route path="/research/missions/:missionId/flights/*" element={<WorkspaceDataGate><Flights/></WorkspaceDataGate>}/>
@@ -190,7 +197,7 @@ export function AppRoutes() {
           <Route path="/research/reports/*" element={<WorkspaceDataGate><Reports/></WorkspaceDataGate>}/><Route path="/research/exports" element={<WorkspaceDataGate><Reports/></WorkspaceDataGate>}/><Route path="/environment/reports/*" element={<WorkspaceDataGate><Reports/></WorkspaceDataGate>}/>
         </Route>
         <Route element={<PermissionRoute required={["share_links.manage"]}/>}>
-          <Route path="/research/share-links" element={<EndpointUnavailablePage endpointIds="VIEW-01..04" feature="Saved views and public sharing"/>}/>
+          <Route path="/research/share-links" element={<ShareLinks/>}/>
         </Route>
         <Route element={<PermissionRoute required={["species.manage"]}/>}>
           <Route path="/environment/species/*" element={<EndpointUnavailablePage endpointIds="SET-01..02" feature="Managed species and growth references"/>}/>

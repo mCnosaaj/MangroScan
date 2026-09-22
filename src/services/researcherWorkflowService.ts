@@ -200,10 +200,11 @@ export const researcherWorkflowService = {
         latest_mission: null,
       };
     }));
-    const [identity, drones, candidates] = await Promise.all([
+    const [identity, drones, candidates, batteries] = await Promise.all([
       authApi.me(),
       hardwareApi.listDrones({ per_page: 100 }),
       surveyPlanningApi.listMissionTeamCandidates(),
+      hardwareApi.listBatteries({ per_page: 100 }).catch(() => []),
     ]);
     const droneDetails = await Promise.all(drones.map((drone) => hardwareApi.getDrone(drone.drone_id)));
     const people: PlanningPerson[] = candidates.map((candidate) => ({
@@ -247,7 +248,14 @@ export const researcherWorkflowService = {
         status: sensor.status,
         calibration: null,
       }))),
-      batteries: [],
+      batteries: batteries.map((b) => ({
+        battery_id: b.battery_id,
+        asset_code: b.battery_code,
+        serial_number: b.battery_code,
+        health_percent: 100,
+        cycle_count: 0,
+        status: b.status,
+      })),
     };
   },
 

@@ -86,7 +86,7 @@ export function SurveySiteCreatePage() {
           <label className="field"><span>City / Municipality <b>*</b></span><input required value={form.city_municipality} onChange={(event) => set("city_municipality", event.target.value)}/></label>
           <label className="field"><span>Barangay</span><input value={form.barangay} onChange={(event) => set("barangay", event.target.value)}/></label>
           <label className="field"><span>Environment type</span><select value={form.environment_type} onChange={(event) => set("environment_type", event.target.value)}><option value="estuarine">Estuarine</option><option value="coastal">Coastal</option><option value="riverine">Riverine</option></select></label>
-          <label className="field"><span>Estimated area (ha)</span><input min=".01" step=".01" type="number" value={form.area_hectares} onChange={(event) => set("area_hectares", event.target.value)}/></label>
+          <label className="field"><span>Estimated area (ha)</span><input min="0.0001" step="0.0001" type="number" value={form.area_hectares} onChange={(event) => set("area_hectares", event.target.value)}/></label>
           <div className="field field--wide">
             <span>Site access information</span>
             <RichTextEditor

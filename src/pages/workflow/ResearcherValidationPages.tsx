@@ -29,6 +29,8 @@ import { Button } from "../../components/common/Button";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { RichTextEditor } from "../../components/common/RichTextEditor";
+import { AppToolbar } from "../../components/common/AppToolbar";
+import { ViewToggle, useCollectionView } from "../../components/common/ViewToggle";
 import { GeometryEditorMap } from "../../components/maps/GeometryEditorMap";
 import {
   SpatialWorkspaceMap,
@@ -44,25 +46,8 @@ import {
   type ValidationWorkspace,
 } from "../../services/validationWorkflowService";
 
-const inputClassName = [
-  "block h-11 min-w-0 w-full max-w-full rounded-xl",
-  "border border-slate-300 bg-white px-3.5",
-  "text-sm text-slate-950 outline-none transition",
-  "placeholder:text-slate-400",
-  "hover:border-slate-400",
-  "focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100",
-  "disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500",
-].join(" ");
-
-const compactInputClassName = [
-  "block h-10 min-w-0 w-full max-w-full rounded-lg",
-  "border border-slate-300 bg-white px-3",
-  "text-sm text-slate-950 outline-none transition",
-  "placeholder:text-slate-400",
-  "hover:border-slate-400",
-  "focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100",
-  "disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500",
-].join(" ");
+const inputClassName = "app-control";
+const compactInputClassName = "app-control";
 
 
 const metricLabel: Record<string, string> = {
@@ -143,30 +128,13 @@ function ErrorNotice({
   onRetry: () => void;
 }) {
   return (
-    <section
-      className={[
-        "flex flex-col gap-4 rounded-2xl border border-red-200",
-        "bg-red-50 px-4 py-4 sm:flex-row sm:items-start",
-        "sm:justify-between",
-      ].join(" ")}
-      role="alert"
-    >
-      <div className="min-w-0">
-        <strong className="block text-sm font-semibold text-red-900">
-          {title}
-        </strong>
-
-        <p className="mt-1 break-words text-sm leading-6 text-red-700 [overflow-wrap:anywhere]">
-          {error}
-        </p>
+    <section className="enterprise-error" role="alert" style={{ marginBottom: "16px" }}>
+      <div>
+        <strong>{title}</strong>
+        <p>{error}</p>
       </div>
-
-      <div className="shrink-0">
-        <Button
-          icon={<RefreshCw size={15} />}
-          onClick={onRetry}
-          variant="outline"
-        >
+      <div>
+        <Button icon={<RefreshCw size={15} />} onClick={onRetry} size="sm" variant="outline">
           Retry
         </Button>
       </div>
@@ -177,14 +145,14 @@ function ErrorNotice({
 function LoadingState({
   children,
 }: {
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   return (
-    <div
-      className="rounded-2xl border border-slate-200 bg-white px-6 py-14 text-center text-sm text-slate-500 shadow-sm"
-      role="status"
-    >
-      {children}
+    <div className="panel" style={{ padding: "48px 24px", textAlign: "center" }} role="status">
+      <div className="loading-spinner" style={{ margin: "0 auto 12px" }} />
+      <p style={{ color: "var(--text-muted)", fontSize: "14px", margin: 0 }}>
+        {children ?? "Loading data…"}
+      </p>
     </div>
   );
 }
@@ -195,28 +163,19 @@ function EmptyState({
   description,
   action,
 }: {
-  icon: ReactNode;
+  icon?: ReactNode;
   title: string;
   description: string;
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-      <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-        {icon}
-      </div>
-
-      <strong className="mt-4 text-base font-semibold text-slate-950">
-        {title}
-      </strong>
-
-      <p className="mt-1 max-w-md text-sm leading-6 text-slate-600">
+    <div className="empty-state" style={{ padding: "48px 24px", textAlign: "center", display: "grid", placeItems: "center", gap: "10px" }}>
+      {icon ? <div style={{ color: "var(--text-muted)", marginBottom: "4px" }}>{icon}</div> : null}
+      <strong style={{ fontSize: "16px", color: "var(--text)" }}>{title}</strong>
+      <p style={{ color: "var(--text-muted)", fontSize: "14px", maxWidth: "460px", margin: 0, lineHeight: 1.5 }}>
         {description}
       </p>
-
-      {action ? (
-        <div className="mt-5">{action}</div>
-      ) : null}
+      {action ? <div style={{ marginTop: "12px" }}>{action}</div> : null}
     </div>
   );
 }
@@ -233,23 +192,20 @@ function ContextCard({
   children?: ReactNode;
 }) {
   return (
-    <article className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
+    <article className="panel stat-card" style={{ padding: "18px 20px" }}>
+      <p style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)", margin: "0 0 6px" }}>
         {label}
       </p>
-
       {value ? (
-        <div className="mt-1 max-w-full break-words text-lg font-semibold text-slate-950 [overflow-wrap:anywhere]">
+        <div style={{ fontSize: "20px", fontWeight: 700, color: "var(--text)", lineHeight: 1.2 }}>
           {value}
         </div>
       ) : null}
-
       {description ? (
-        <div className="mt-1 max-w-full break-words text-xs leading-5 text-slate-500 [overflow-wrap:anywhere]">
+        <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "6px", lineHeight: 1.4 }}>
           {description}
         </div>
       ) : null}
-
       {children}
     </article>
   );
@@ -309,198 +265,177 @@ export function ResearcherValidationIndexPage() {
     load,
   } = useValidationScopes();
 
+  const [query, setQuery] = useState("");
+  const [view, setView] = useCollectionView("validation-sessions");
+
+  const filteredSessions = useMemo(() => {
+    const items = scopes?.sessions ?? [];
+    if (!query) return items;
+    const q = query.toLowerCase();
+    return items.filter(
+      (session) =>
+        session.session_name.toLowerCase().includes(q) ||
+        session.mission_code.toLowerCase().includes(q) ||
+        session.site_name.toLowerCase().includes(q) ||
+        (session.assigned_name ?? "").toLowerCase().includes(q)
+    );
+  }, [scopes?.sessions, query]);
+
   return (
-    <div className="min-h-screen bg-slate-50/70">
-      <div className="mx-auto max-w-7xl space-y-7 py-6 sm:px-6">
-        <PageHeader
-          actions={profile?.permissions.includes("validation.create") ?
-            <Link
-              className={[
-                "inline-flex min-h-10 items-center justify-center gap-2",
-                "rounded-xl bg-emerald-700 px-4 py-2",
-                "text-sm font-semibold text-white shadow-sm transition",
-                "hover:bg-emerald-800",
-                "focus:outline-none focus:ring-4 focus:ring-emerald-100",
-              ].join(" ")}
-              to={`${basePath}/new`}
-            >
-                <Plus
-                  aria-hidden="true"
-                  size={16}
-                  className="text-white"
-                />
+    <div className="page validation-index-page">
+      <PageHeader
+        actions={
+          profile?.permissions.includes("validation.create") ? (
+            <Link className="button button--primary" to={`${basePath}/new`}>
+              <Plus aria-hidden="true" size={16} />
+              <span>Create validation session</span>
+            </Link>
+          ) : undefined
+        }
+        description="Create mission-scoped field campaigns, collect ground truth, match AI observations, preserve corrections, and recompute accuracy evidence."
+        eyebrow={isEnvironmentalRoute ? "Environmental Specialist · Field validation" : "Researcher · Field validation"}
+        title="Validation Sessions"
+      />
 
-                <span className="text-white">Create validation session</span>
-            </Link> : undefined
-          }
-          description="Create mission-scoped field campaigns, collect ground truth, match AI observations, preserve corrections, and recompute accuracy evidence."
-          eyebrow={isEnvironmentalRoute ? "Environmental Specialist · Field validation" : "Researcher · Field validation"}
-          title="Validation Sessions"
+      <AppToolbar
+        actions={<ViewToggle onChange={setView} value={view} />}
+        onSearchChange={setQuery}
+        searchPlaceholder="Search sessions by name, mission, site, or assignee…"
+        searchValue={query}
+      />
+
+      {error ? (
+        <ErrorNotice
+          error={error}
+          onRetry={() => void load()}
+          title="Validation sessions could not be loaded"
         />
+      ) : null}
 
-        {error ? (
-          <ErrorNotice
-            error={error}
-            onRetry={() => void load()}
-            title="Validation sessions could not be loaded"
-          />
-        ) : null}
+      {loading ? (
+        <LoadingState>
+          Loading validation sessions from Laravel…
+        </LoadingState>
+      ) : null}
 
-        {loading ? (
-          <LoadingState>
-            Loading validation sessions from Laravel…
-          </LoadingState>
-        ) : null}
-
-        {!loading ? (
-          <section className="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-3">
-            {scopes?.sessions.map((session) => (
-              <article
-                className={[
-                  "flex min-w-0 flex-col justify-between gap-5",
-                  "overflow-hidden rounded-2xl border border-slate-200",
-                  "bg-white p-5 shadow-sm transition",
-                  "hover:border-emerald-200 hover:shadow-md",
-                ].join(" ")}
-                key={session.validation_session_id}
-              >
-                <div className="min-w-0">
-                  <header className="mb-4 flex min-w-0 items-start justify-between gap-3 border-b border-slate-100 pb-3">
-                    <span
-                      className="min-w-0 flex-1 truncate text-xs font-semibold uppercase tracking-[0.12em] text-slate-500"
-                      title={session.site_name}
-                    >
-                      {session.site_name}
-                    </span>
-
-                    <div className="shrink-0">
-                      <StatusBadge
-                        status={session.status}
-                      />
-                    </div>
-                  </header>
-
-                  <h2
-                    className="max-w-full break-words text-base font-semibold leading-6 text-slate-950 [overflow-wrap:anywhere]"
-                    title={session.session_name}
-                  >
-                    {session.session_name}
-                  </h2>
-
-                  <p className="mt-1 max-w-full break-words text-xs leading-5 text-slate-500 [overflow-wrap:anywhere]">
-                    {session.mission_code} ·{" "}
-                    {session.flight_code ??
-                      "All mission flights"}
-                  </p>
-
-                  <dl className="mt-5 grid min-w-0 grid-cols-2 gap-3 border-t border-slate-100 pt-4 text-xs">
-                    <div className="min-w-0 rounded-xl bg-slate-50 px-3 py-2.5">
-                      <dt className="text-slate-500">
-                        Ground truth
-                      </dt>
-
-                      <dd className="mt-1 text-sm font-semibold text-slate-900">
-                        {session.ground_truth_count ?? "—"}
-                      </dd>
-                    </div>
-
-                    <div className="min-w-0 rounded-xl bg-slate-50 px-3 py-2.5">
-                      <dt className="text-slate-500">
-                        Matches
-                      </dt>
-
-                      <dd className="mt-1 text-sm font-semibold text-slate-900">
-                        {session.match_count ?? "—"}
-                      </dd>
-                    </div>
-
-                    <div className="min-w-0 rounded-xl bg-slate-50 px-3 py-2.5">
-                      <dt className="text-slate-500">
-                        Method
-                      </dt>
-
-                      <dd className="mt-1 break-words font-semibold capitalize leading-5 text-slate-800 [overflow-wrap:anywhere]">
-                        {session.validation_method.replaceAll(
-                          "_",
-                          " ",
-                        )}
-                      </dd>
-                    </div>
-
-                    <div className="min-w-0 rounded-xl bg-slate-50 px-3 py-2.5">
-                      <dt className="text-slate-500">
-                        Assigned
-                      </dt>
-
-                      <dd
-                        className="mt-1 truncate font-semibold text-slate-800"
-                        title={
-                          session.assigned_name ||
-                          "Unassigned"
-                        }
+      {!loading && view === "list" ? (
+        <section className="panel table-panel">
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Session</th>
+                  <th>Site & Mission</th>
+                  <th>Method</th>
+                  <th>Ground Truth</th>
+                  <th>Matches</th>
+                  <th>Assigned</th>
+                  <th>Status</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredSessions.map((session) => (
+                  <tr key={session.validation_session_id}>
+                    <td>
+                      <Link to={`${basePath}/${session.validation_session_id}`}>
+                        <strong>{session.session_name}</strong>
+                      </Link>
+                    </td>
+                    <td>
+                      <strong>{session.site_name}</strong>
+                      <small className="table-subtext">
+                        {session.mission_code} · {session.flight_code ?? "All mission flights"}
+                      </small>
+                    </td>
+                    <td>
+                      <span style={{ textTransform: "capitalize" }}>
+                        {session.validation_method.replaceAll("_", " ")}
+                      </span>
+                    </td>
+                    <td>{session.ground_truth_count ?? "—"}</td>
+                    <td>{session.match_count ?? "—"}</td>
+                    <td>{session.assigned_name || <span style={{ color: "var(--text-muted)" }}>Unassigned</span>}</td>
+                    <td><StatusBadge status={session.status} /></td>
+                    <td>
+                      <Link
+                        className="button button--outline button--sm"
+                        to={`${basePath}/${session.validation_session_id}`}
                       >
-                        {session.assigned_name ||
-                          "Unassigned"}
-                      </dd>
-                    </div>
-                  </dl>
-                </div>
+                        Open session
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!filteredSessions.length ? (
+            <EmptyState
+              action={
+                profile?.permissions.includes("validation.create") ? (
+                  <Link className="button button--primary" to={`${basePath}/new`}>
+                    Create first session
+                  </Link>
+                ) : undefined
+              }
+              description={query ? "No validation sessions match your search criteria." : "Create one from a mission or directly from a confidence flag."}
+              icon={<ClipboardCheck size={28} />}
+              title={query ? "No matching sessions" : "No validation sessions yet"}
+            />
+          ) : null}
+        </section>
+      ) : null}
 
+      {!loading && view === "grid" ? (
+        <section className="collection-grid" aria-label="Validation sessions grid">
+          {filteredSessions.map((session) => (
+            <article className="collection-card collection-card--mission" key={session.validation_session_id}>
+              <div className="collection-card__header">
+                <div>
+                  <span className="collection-card__code">{session.site_name}</span>
+                  <h2>{session.session_name}</h2>
+                </div>
+                <StatusBadge status={session.status} />
+              </div>
+              <p className="collection-card__summary">
+                {session.mission_code} · {session.flight_code ?? "All mission flights"}
+              </p>
+              <dl className="collection-card__facts">
+                <div><dt>Method</dt><dd style={{ textTransform: "capitalize" }}>{session.validation_method.replaceAll("_", " ")}</dd></div>
+                <div><dt>Ground truth</dt><dd>{session.ground_truth_count ?? "—"}</dd></div>
+                <div><dt>Matches</dt><dd>{session.match_count ?? "—"}</dd></div>
+                <div><dt>Assigned</dt><dd>{session.assigned_name || "Unassigned"}</dd></div>
+              </dl>
+              <div className="collection-card__footer">
                 <Link
-                  className={[
-                    "flex min-w-0 items-center justify-between gap-3",
-                    "border-t border-slate-100 pt-4",
-                    "text-sm font-semibold text-emerald-700 transition",
-                    "hover:text-emerald-800",
-                    "focus:outline-none focus-visible:ring-4",
-                    "focus-visible:ring-emerald-100",
-                  ].join(" ")}
+                  className="button button--outline button--sm"
                   to={`${basePath}/${session.validation_session_id}`}
                 >
-                  <span className="min-w-0 truncate">
-                    Open validation workspace
-                  </span>
-
-                  <ArrowRight
-                    aria-hidden="true"
-                    className="shrink-0"
-                    size={15}
-                  />
+                  Open session <ArrowRight size={14} style={{ marginLeft: "4px" }} />
                 </Link>
-              </article>
-            ))}
+              </div>
+            </article>
+          ))}
 
-            {!scopes?.sessions.length ? (
-              <section className="col-span-full overflow-hidden rounded-2xl border border-dashed border-slate-300 bg-white shadow-sm">
-                <EmptyState
-                  action={
-                    <Link
-                      className={[
-                        "inline-flex min-h-10 items-center justify-center",
-                        "rounded-xl bg-emerald-700 px-4 py-2",
-                        "text-sm font-semibold text-white transition",
-                        "hover:bg-emerald-800",
-                        "focus:outline-none focus:ring-4 focus:ring-emerald-100",
-                      ].join(" ")}
-                      to={`${basePath}/new`}
-                    >
+          {!filteredSessions.length ? (
+            <div style={{ gridColumn: "1 / -1" }}>
+              <EmptyState
+                action={
+                  profile?.permissions.includes("validation.create") ? (
+                    <Link className="button button--primary" to={`${basePath}/new`}>
                       Create first session
                     </Link>
-                  }
-                  description="Create one from a mission or directly from a confidence flag."
-                  icon={
-                    <ClipboardCheck
-                      aria-hidden="true"
-                      size={24}
-                    />
-                  }
-                  title="No validation sessions yet"
-                />
-              </section>
-            ) : null}
-          </section>
-        ) : null}
-      </div>
+                  ) : undefined
+                }
+                description={query ? "No validation sessions match your search criteria." : "Create one from a mission or directly from a confidence flag."}
+                icon={<ClipboardCheck size={28} />}
+                title={query ? "No matching sessions" : "No validation sessions yet"}
+              />
+            </div>
+          ) : null}
+        </section>
+      ) : null}
     </div>
   );
 }
@@ -512,38 +447,45 @@ export function ResearcherValidationCreatePage() {
     loading,
     load,
   } = useValidationScopes();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const isEnvironmentalRoute = location.pathname.startsWith("/environment");
+  const basePath = isEnvironmentalRoute ? "/environment/validation" : "/research/validation";
 
   return (
-    <div className="min-h-screen bg-slate-50/70">
-      <div className="mx-auto max-w-5xl space-y-7 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        <PageHeader
-          description="Select one site-backed mission, an optional flight and plot, a method, assignee, and field date."
-          eyebrow="Researcher · Validation planning"
-          title="Create Validation Session"
+    <div className="page validation-create-page">
+      <PageHeader
+        actions={
+          <Button onClick={() => navigate(basePath)} variant="outline">
+            Cancel
+          </Button>
+        }
+        description="Select one site-backed mission, an optional flight and plot, a method, assignee, and field date."
+        eyebrow={isEnvironmentalRoute ? "Environmental Specialist · Validation planning" : "Researcher · Validation planning"}
+        title="Create Validation Session"
+      />
+
+      {error ? (
+        <ErrorNotice
+          error={error}
+          onRetry={() => void load()}
+          title="Planning options could not be loaded"
         />
+      ) : null}
 
-        {error ? (
-          <ErrorNotice
-            error={error}
-            onRetry={() => void load()}
-            title="Planning options could not be loaded"
+      {loading ? (
+        <LoadingState>
+          Loading mission and field-team options…
+        </LoadingState>
+      ) : null}
+
+      {scopes && !loading ? (
+        <section className="panel" style={{ maxWidth: 860, margin: "0 auto", padding: "28px" }}>
+          <ResearcherValidationSessionForm
+            scopes={scopes}
           />
-        ) : null}
-
-        {loading ? (
-          <LoadingState>
-            Loading mission and field-team options…
-          </LoadingState>
-        ) : null}
-
-        {scopes && !loading ? (
-          <section className="mx-auto max-w-3xl overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-            <ResearcherValidationSessionForm
-              scopes={scopes}
-            />
-          </section>
-        ) : null}
-      </div>
+        </section>
+      ) : null}
     </div>
   );
 }
@@ -981,10 +923,9 @@ export function ResearcherValidationWorkspacePage() {
 
   return (
     <div
-      className="min-h-screen bg-slate-50/70"
+      className="page validation-workspace-page"
       data-testid="validation-workspace"
     >
-      <div className="mx-auto max-w-[1600px] space-y-7 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <PageHeader
           actions={
             <div className="flex flex-wrap items-center gap-2">
@@ -2206,7 +2147,6 @@ export function ResearcherValidationWorkspacePage() {
             </section>
           </>
         ) : null}
-      </div>
     </div>
   );
 }

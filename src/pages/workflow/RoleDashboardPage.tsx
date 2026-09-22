@@ -725,7 +725,11 @@ export function RoleDashboardPage() {
               </div>
 
               {/* Rejection Note Form if active */}
-              {showRejectForm ? (
+              {profile?.role === APP_ROLE.environmentalSpecialist &&
+              profile.permissions.includes("missions.approve") &&
+              inspectMission.status === "planned" &&
+              !inspectMission.approved_by &&
+              showRejectForm ? (
                 <div className="inspect-reject-drawer">
                   <label htmlFor="inspect-rejection-notes" style={{ display: "block", marginBottom: "8px" }}>
                     <strong>Specify Rejection Reason / Operational Feedback:</strong>
@@ -759,25 +763,40 @@ export function RoleDashboardPage() {
                 <Button variant="ghost" onClick={closeInspectModal} disabled={Boolean(approvalBusy)}>
                   Close
                 </Button>
-                <div className="inspect-modal-actions-right">
-                  {!showRejectForm ? (
+                {profile?.role === APP_ROLE.environmentalSpecialist &&
+                profile.permissions.includes("missions.approve") &&
+                inspectMission.status === "planned" &&
+                !inspectMission.approved_by ? (
+                  <div className="inspect-modal-actions-right">
+                    {!showRejectForm ? (
+                      <Button
+                        variant="danger"
+                        icon={<X size={15} />}
+                        disabled={Boolean(approvalBusy)}
+                        onClick={() => setShowRejectForm(true)}
+                      >
+                        Reject Mission
+                      </Button>
+                    ) : null}
                     <Button
-                      variant="danger"
-                      icon={<X size={15} />}
-                      disabled={Boolean(approvalBusy)}
-                      onClick={() => setShowRejectForm(true)}
+                      icon={<Check size={15} />}
+                      loading={approvalBusy === inspectMission.mission_id}
+                      onClick={() => void decideMission(inspectMission.mission_id, "approved")}
                     >
-                      Reject Mission
+                      Authorize & Approve Mission
                     </Button>
-                  ) : null}
-                  <Button
-                    icon={<Check size={15} />}
-                    loading={approvalBusy === inspectMission.mission_id}
-                    onClick={() => void decideMission(inspectMission.mission_id, "approved")}
-                  >
-                    Authorize & Approve Mission
-                  </Button>
-                </div>
+                  </div>
+                ) : (
+                  <div className="inspect-modal-actions-right" style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    <StatusBadge
+                      status={
+                        inspectMission.status === "planned" && inspectMission.approved_by
+                          ? "approved"
+                          : inspectMission.status
+                      }
+                    />
+                  </div>
+                )}
               </div>
             </>
           ) : null}
