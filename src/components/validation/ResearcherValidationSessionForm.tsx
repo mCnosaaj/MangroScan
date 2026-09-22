@@ -67,184 +67,163 @@ export function ResearcherValidationSessionForm({
     }
   };
 
-  return (
-    <form
-      className={
-        compact
-          ? "space-y-5"
-          : "validation-session-form"
-      }
-      style={
-        !compact
-          ? {
-              display: "flex",
-              flexDirection: "column",
-              gap: "32px",
-              width: "100%",
-            }
-          : undefined
-      }
-      data-testid="validation-session-form"
-      onSubmit={submit}
-    >
+  const formContent = (
+    <form className={compact ? "space-y-4" : "form-grid"} onSubmit={submit} data-testid="validation-session-form">
       {error && (
-        <section className="enterprise-error" role="alert">
-          <div>
-            <strong>Session creation failed</strong>
-            <p>{error}</p>
-          </div>
-        </section>
+        <div className="form-group form-group--full">
+          <section className="enterprise-error" role="alert">
+            <div>
+              <strong>Session creation failed</strong>
+              <p>{error}</p>
+            </div>
+          </section>
+        </div>
       )}
 
       {/* SECTION 1: SCOPE */}
-      <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
-        <legend style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)", marginBottom: "16px" }}>
-          1. Scope & Target Selection
-        </legend>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "18px" }}>
-          <div>
-            <label htmlFor="form-mission" style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "var(--text)", marginBottom: "6px" }}>
-              Survey Mission <span style={{ color: "var(--red)" }}>*</span>
-            </label>
-            <select
-              id="form-mission"
-              aria-label="Validation mission"
-              className="app-control"
-              required
-              value={missionId}
-              onChange={(event) => {
-                setMissionId(event.target.value);
-                setPlotId("");
-              }}
-            >
-              <option value="">Select mission...</option>
-              {scopes.missions.map((item) => (
-                <option key={item.mission_id} value={item.mission_id}>
-                  {item.mission_code} · {item.mission_title}
-                </option>
-              ))}
-            </select>
-          </div>
+      <div className="form-group form-group--full validation-section-heading">
+        <span className="section-kicker">1. Scope & Target Selection</span>
+      </div>
 
-          <div>
-            <label htmlFor="form-plot" style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "var(--text)", marginBottom: "6px" }}>
-              Monitoring Plot (Optional)
-            </label>
-            <select
-              id="form-plot"
-              aria-label="Validation plot"
-              className="app-control"
-              disabled={!mission}
-              value={plotId}
-              onChange={(event) => setPlotId(event.target.value)}
-            >
-              <option value="">Whole mission / all plots</option>
-              {mission?.plots.map((plot) => (
-                <option key={plot.plot_id} value={plot.plot_id}>
-                  {plot.plot_code} · {plot.name}
-                </option>
-              ))}
-            </select>
-            <p style={{ margin: "4px 0 0", fontSize: "11px", color: "var(--text-muted)" }}>Scoped spatial boundary</p>
-          </div>
-        </div>
-      </fieldset>
+      <div className="form-group">
+        <label htmlFor="form-mission">
+          Survey Mission <span style={{ color: "var(--red)" }}>*</span>
+        </label>
+        <select
+          id="form-mission"
+          aria-label="Validation mission"
+          required
+          value={missionId}
+          onChange={(event) => {
+            setMissionId(event.target.value);
+            setPlotId("");
+          }}
+        >
+          <option value="">Select mission...</option>
+          {scopes.missions.map((item) => (
+            <option key={item.mission_id} value={item.mission_id}>
+              {item.mission_code} · {item.mission_title}
+            </option>
+          ))}
+        </select>
+      </div>
 
-      <div style={{ height: "1px", background: "var(--border)" }} />
+      <div className="form-group">
+        <label htmlFor="form-plot">
+          Monitoring Plot <span style={{ color: "var(--text-muted)", fontWeight: 400 }}>(Optional)</span>
+        </label>
+        <select
+          id="form-plot"
+          aria-label="Validation plot"
+          disabled={!mission}
+          value={plotId}
+          onChange={(event) => setPlotId(event.target.value)}
+        >
+          <option value="">Whole mission / all plots</option>
+          {mission?.plots.map((plot) => (
+            <option key={plot.plot_id} value={plot.plot_id}>
+              {plot.plot_code} · {plot.name}
+            </option>
+          ))}
+        </select>
+      </div>
 
       {/* SECTION 2: PARAMETERS */}
-      <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
-        <legend style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)", marginBottom: "16px" }}>
-          2. Session Parameters
-        </legend>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "18px" }}>
-          <div>
-            <label htmlFor="form-method" style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "var(--text)", marginBottom: "6px" }}>
-              Validation Method <span style={{ color: "var(--red)" }}>*</span>
-            </label>
-            <select
-              id="form-method"
-              className="app-control"
-              required
-              value={method}
-              onChange={(event) => setMethod(event.target.value)}
-            >
-              <option value="ground_survey">Ground survey</option>
-              <option value="expert_review">Expert review</option>
-              <option value="sample_plot">Sample plot</option>
-            </select>
-          </div>
+      <div className="form-group form-group--full validation-section-heading">
+        <span className="section-kicker">2. Session Parameters</span>
+      </div>
 
-          <div>
-            <label htmlFor="form-assignee" style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "var(--text)", marginBottom: "6px" }}>
-              Assigned Validator <span style={{ color: "var(--red)" }}>*</span>
-            </label>
-            <select
-              id="form-assignee"
-              className="app-control"
-              required
-              value={assignee}
-              onChange={(event) => setAssignee(event.target.value)}
-            >
-              <option value="">Select accountable validator...</option>
-              {scopes.assignees.map((person) => (
-                <option key={person.user_id} value={person.user_id}>
-                  {person.full_name || person.email} ({person.role_code.replaceAll("_", " ")})
-                </option>
-              ))}
-            </select>
-          </div>
+      <div className="form-group">
+        <label htmlFor="form-method">
+          Validation Method <span style={{ color: "var(--red)" }}>*</span>
+        </label>
+        <select
+          id="form-method"
+          required
+          value={method}
+          onChange={(event) => setMethod(event.target.value)}
+        >
+          <option value="ground_survey">Ground survey</option>
+          <option value="expert_review">Expert review</option>
+          <option value="sample_plot">Sample plot</option>
+        </select>
+      </div>
 
-          <div>
-            <label htmlFor="form-date" style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "var(--text)", marginBottom: "6px" }}>
-              Field Validation Date <span style={{ color: "var(--red)" }}>*</span>
-            </label>
-            <input
-              id="form-date"
-              className="app-control"
-              required
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-            />
-          </div>
-        </div>
-      </fieldset>
+      <div className="form-group">
+        <label htmlFor="form-assignee">
+          Assigned Validator <span style={{ color: "var(--red)" }}>*</span>
+        </label>
+        <select
+          id="form-assignee"
+          required
+          value={assignee}
+          onChange={(event) => setAssignee(event.target.value)}
+        >
+          <option value="">Select accountable validator...</option>
+          {scopes.assignees.map((person) => (
+            <option key={person.user_id} value={person.user_id}>
+              {person.full_name || person.email} ({person.role_code.replaceAll("_", " ")})
+            </option>
+          ))}
+        </select>
+      </div>
 
-      <div style={{ height: "1px", background: "var(--border)" }} />
+      <div className="form-group">
+        <label htmlFor="form-date">
+          Field Validation Date <span style={{ color: "var(--red)" }}>*</span>
+        </label>
+        <input
+          id="form-date"
+          required
+          type="date"
+          value={date}
+          onChange={(event) => setDate(event.target.value)}
+        />
+      </div>
 
       {/* SECTION 3: NOTES */}
-      <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
-        <legend style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)", marginBottom: "14px" }}>
-          3. Planning & Context
-        </legend>
-        <div>
-          <label htmlFor="form-notes" style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "var(--text)", marginBottom: "8px" }}>
-            Field Plan & Notes
-          </label>
-          <RichTextEditor
-            ariaLabel="Field Plan & Notes"
-            compact
-            id="form-notes"
-            maxLength={10_000}
-            onChange={setNotes}
-            placeholder="Specify validation targets, access conditions, weather parameters, or evidence requirements…"
-            value={notes}
-          />
-        </div>
-      </fieldset>
+      <div className="form-group form-group--full validation-section-heading">
+        <span className="section-kicker">3. Planning & Field Protocol</span>
+      </div>
+
+      <div className="form-group form-group--full">
+        <label htmlFor="form-notes">Field Plan & Protocol Notes</label>
+        <RichTextEditor
+          ariaLabel="Field Plan & Notes"
+          compact
+          id="form-notes"
+          maxLength={10_000}
+          onChange={setNotes}
+          placeholder="Specify validation targets, access conditions, weather parameters, or evidence requirements…"
+          value={notes}
+        />
+      </div>
 
       {/* ACTIONS */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: "10px", paddingTop: "18px", borderTop: "1px solid var(--border)" }}>
-        {onCancel && (
-          <Button type="button" variant="ghost" onClick={onCancel}>
-            Cancel
-          </Button>
-        )}
+      <div className="modal-actions form-group--full">
+        <Button type="button" variant="outline" onClick={onCancel || (() => navigate(basePath))}>
+          Cancel
+        </Button>
         <Button disabled={saving || !missionId || !assignee} type="submit" loading={saving}>
           {saving ? "Creating Session…" : "Create Validation Session"}
         </Button>
       </div>
     </form>
+  );
+
+  if (compact) {
+    return formContent;
+  }
+
+  return (
+    <section className="panel">
+      <div className="panel__header">
+        <div>
+          <h2>Configure Validation Session</h2>
+          <p>The selected mission determines the spatial study site and canonical tree observations.</p>
+        </div>
+      </div>
+      {formContent}
+    </section>
   );
 }
