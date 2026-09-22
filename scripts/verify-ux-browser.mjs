@@ -174,7 +174,7 @@ try {
   await page.goto(`${baseUrl}/environment/validation`, { waitUntil: "domcontentloaded" });
   await page.getByRole("heading", { name: "Validation Sessions" }).waitFor({ timeout: 20_000 });
   await page.getByText("Environmental Specialist · Field validation", { exact: true }).waitFor();
-  await page.getByText(/Loading validation sessions from Laravel/).waitFor({ state: "hidden", timeout: 30_000 });
+  await page.getByText(/Loading validation sessions/).waitFor({ state: "hidden", timeout: 30_000 });
   await page.screenshot({ path: `${output}/specialist-validation.png`, fullPage: true });
 
   for (const [label, width, height] of [
