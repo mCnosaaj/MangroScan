@@ -65,7 +65,14 @@ export function RoleDashboardPage() {
         operationsApi.listMissions({ per_page: 8 }),
       ]);
       setData(summary);
-      setRecentMissions(missionsList);
+      const mappedMissions = missionsList.map((m) => {
+        const isApproved = Boolean(m.approved_by) && m.status === "planned";
+        return {
+          ...m,
+          status: (isApproved ? "approved" : m.status) as MissionResource["status"],
+        };
+      });
+      setRecentMissions(mappedMissions);
       if (profile?.role === APP_ROLE.environmentalSpecialist && profile.permissions.includes("missions.approve")) {
         setApprovalMissions(missionsList.filter((m) => m.status === "planned" && !m.approved_by));
       } else {
@@ -78,7 +85,12 @@ export function RoleDashboardPage() {
   useEffect(() => { void load(); }, [load]);
 
   const openInspectModal = async (mission: MissionResource) => {
-    setInspectMission(mission);
+    const isApprovedMission = Boolean(mission.approved_by) && mission.status === "planned";
+    const normalizedMission: MissionResource = {
+      ...mission,
+      status: isApprovedMission ? "approved" : mission.status,
+    };
+    setInspectMission(normalizedMission);
     setInspectDetail(null);
     setInspectFlights([]);
     setInspectLoading(true);
@@ -90,7 +102,14 @@ export function RoleDashboardPage() {
         operationsApi.getMission(mission.mission_id),
         operationsApi.listFlights(mission.mission_id),
       ]);
-      setInspectDetail(detail);
+      const isApprovedDetail = Boolean(detail.mission.approved_by) && detail.mission.status === "planned";
+      setInspectDetail({
+        ...detail,
+        mission: {
+          ...detail.mission,
+          status: isApprovedDetail ? "approved" : detail.mission.status,
+        },
+      });
       setInspectFlights(flights);
     } catch (err) {
       setInspectError(err instanceof Error ? err.message : "Failed to load mission details.");
@@ -120,6 +139,16 @@ export function RoleDashboardPage() {
       const finalNotes = notes ?? (decision === "rejected" ? window.prompt("Rejection notes / reason:") || undefined : undefined);
       await operationsApi.approveMission(missionId, decision, finalNotes);
       setApprovalMissions((current) => current.filter((mission) => mission.mission_id !== missionId));
+      setRecentMissions((current) => current.map((m) => {
+        if (m.mission_id === missionId) {
+          return {
+            ...m,
+            status: (decision === "approved" ? "approved" : "cancelled") as MissionResource["status"],
+            approved_by: decision === "approved" ? (profile?.id ?? "approved") : null,
+          };
+        }
+        return m;
+      }));
       if (inspectMission?.mission_id === missionId) {
         closeInspectModal();
       }

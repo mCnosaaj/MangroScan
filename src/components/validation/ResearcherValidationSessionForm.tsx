@@ -72,9 +72,18 @@ export function ResearcherValidationSessionForm({
       className={
         compact
           ? "space-y-5"
-          : "panel form-panel validation-form-main"
+          : "validation-session-form"
       }
-      style={!compact ? { padding: "32px", display: "flex", flexDirection: "column", gap: "28px" } : undefined}
+      style={
+        !compact
+          ? {
+              display: "flex",
+              flexDirection: "column",
+              gap: "32px",
+              width: "100%",
+            }
+          : undefined
+      }
       data-testid="validation-session-form"
       onSubmit={submit}
     >
@@ -89,7 +98,7 @@ export function ResearcherValidationSessionForm({
 
       {/* SECTION 1: SCOPE */}
       <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
-        <legend style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)", marginBottom: "14px" }}>
+        <legend style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)", marginBottom: "16px" }}>
           1. Scope & Target Selection
         </legend>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: "18px" }}>
@@ -141,9 +150,11 @@ export function ResearcherValidationSessionForm({
         </div>
       </fieldset>
 
+      <div style={{ height: "1px", background: "var(--border)" }} />
+
       {/* SECTION 2: PARAMETERS */}
       <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
-        <legend style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)", marginBottom: "14px" }}>
+        <legend style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)", marginBottom: "16px" }}>
           2. Session Parameters
         </legend>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "18px" }}>
@@ -200,9 +211,11 @@ export function ResearcherValidationSessionForm({
         </div>
       </fieldset>
 
+      <div style={{ height: "1px", background: "var(--border)" }} />
+
       {/* SECTION 3: NOTES */}
       <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
-        <legend style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)", marginBottom: "12px" }}>
+        <legend style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)", marginBottom: "14px" }}>
           3. Planning & Context
         </legend>
         <div>
