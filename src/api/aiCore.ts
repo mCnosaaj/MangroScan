@@ -24,8 +24,19 @@ export interface AiOverviewResource {
   jobs: { total: number; queued: number; running: number; completed: number; failed: number };
 }
 
+export interface AiServiceHealthProbe {
+  service_id?: string;
+  status: "healthy" | "degraded";
+  version: string;
+  latency_ms?: number;
+  uptime_seconds: number;
+  timestamp: string;
+  models_loaded: Record<string, boolean>;
+}
+
 export interface AiModelResource {
   model_id: string;
+  ai_service_id?: string;
   model_name: string;
   model_type: "species_classifier" | "tree_detector" | "height_estimator" | "age_estimator";
   framework?: string | null;
@@ -91,7 +102,7 @@ export function createAiApi(client: ApiClient) {
   return {
     getServiceOverview: () => unwrap(client.request<Envelope<AiOverviewResource>>("/admin/ai-services")),
     registerService: (body: { service_name: string; base_url: string; api_key: string; environment: string; enabled: boolean }) => unwrap(client.request<Envelope<AiServiceResource>>("/admin/ai-services", { method: "POST", body })),
-    testService: (id: string) => unwrap(client.request<Envelope<{ service_id: string; health_status: string; version?: string; latency_ms?: number }>>(`/admin/ai-services/${id}/test`, { method: "POST" })),
+    testService: (id: string) => unwrap(client.request<Envelope<AiServiceHealthProbe>>(`/admin/ai-services/${id}/test`, { method: "POST" })),
     synchronizeService: (id: string) => unwrap(client.request<Envelope<{ service_id: string; models_synced: number; capabilities?: string[] }>>(`/admin/ai-services/${id}/synchronize`, { method: "POST" })),
     rotateServiceCredential: (id: string, apiKey: string) => client.request<void>(`/admin/ai-services/${id}/credentials`, { method: "POST", body: { api_key: apiKey } }),
     listModels: (query: ApiQuery = {}) => unwrap(client.request<Envelope<AiModelResource[]>>("/ai-models", { query })),

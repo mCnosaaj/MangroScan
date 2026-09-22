@@ -28,6 +28,7 @@ import {
 import { Button } from "../../components/common/Button";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
+import { RichTextEditor } from "../../components/common/RichTextEditor";
 import { GeometryEditorMap } from "../../components/maps/GeometryEditorMap";
 import {
   SpatialWorkspaceMap,
@@ -63,14 +64,6 @@ const compactInputClassName = [
   "disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500",
 ].join(" ");
 
-const textAreaClassName = [
-  "block min-w-0 w-full max-w-full resize-y rounded-xl",
-  "border border-slate-300 bg-white px-3.5 py-3",
-  "text-sm leading-6 text-slate-950 outline-none transition",
-  "placeholder:text-slate-400",
-  "hover:border-slate-400",
-  "focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100",
-].join(" ");
 
 const metricLabel: Record<string, string> = {
   detection_precision: "Detection precision",
@@ -1551,16 +1544,14 @@ export function ResearcherValidationWorkspacePage() {
                     htmlFor="gt-notes"
                     label="Field notes"
                   >
-                    <textarea
-                      className={textAreaClassName}
+                    <RichTextEditor
+                      ariaLabel="Field notes"
+                      compact
                       id="gt-notes"
-                      rows={4}
+                      maxLength={10_000}
+                      onChange={setNotes}
+                      placeholder="Ground truth observations, species indicators, crown measurements…"
                       value={notes}
-                      onChange={(event) =>
-                        setNotes(
-                          event.target.value,
-                        )
-                      }
                     />
                   </FormField>
 
@@ -1568,17 +1559,14 @@ export function ResearcherValidationWorkspacePage() {
                     htmlFor="gt-age-notes"
                     label="Age limitations"
                   >
-                    <textarea
-                      className={textAreaClassName}
+                    <RichTextEditor
+                      ariaLabel="Age limitations"
+                      compact
                       id="gt-age-notes"
-                      placeholder="Method assumptions and uncertainty."
-                      rows={4}
+                      maxLength={10_000}
+                      onChange={setAgeNotes}
+                      placeholder="Method assumptions, allometric model uncertainty, plot conditions…"
                       value={ageNotes}
-                      onChange={(event) =>
-                        setAgeNotes(
-                          event.target.value,
-                        )
-                      }
                     />
                   </FormField>
                 </div>

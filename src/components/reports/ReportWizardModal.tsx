@@ -5,6 +5,7 @@ import { calculateDataCompleteness } from "../../utils/reportExporters";
 import { DataCompletenessBadge } from "./DataCompletenessBadge";
 import { Modal } from "../common/Modal";
 import { Button } from "../common/Button";
+import { RichTextEditor } from "../common/RichTextEditor";
 
 interface ReportWizardModalProps {
   open: boolean;
@@ -239,27 +240,31 @@ export function ReportWizardModal({
           {/* STEP 3: Environmental Interpretation & Notes */}
           {step === 3 && (
             <div className="space-y-4 text-xs">
-              <label className="block space-y-1">
-                <span className="font-medium text-slate-700">Environmental Interpretation & Observations</span>
-                <textarea
-                  rows={3}
+              <div className="space-y-1">
+                <span className="font-medium text-slate-700 block">Environmental Interpretation & Observations</span>
+                <RichTextEditor
+                  ariaLabel="Environmental Interpretation"
+                  compact
+                  id="wizard-interpretation"
+                  maxLength={20_000}
+                  onChange={setInterpretation}
+                  placeholder="Provide qualitative ecological observations on canopy density, growth patterns, and species health…"
                   value={interpretation}
-                  onChange={(e) => setInterpretation(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#176B4D] focus:ring-2 focus:ring-[#176B4D]/15"
-                  placeholder="Provide qualitative ecological observations on canopy density, growth patterns, and species health..."
                 />
-              </label>
+              </div>
 
-              <label className="block space-y-1">
-                <span className="font-medium text-slate-700">LGU / DENR Recommendations</span>
-                <textarea
-                  rows={3}
+              <div className="space-y-1">
+                <span className="font-medium text-slate-700 block">LGU / DENR Recommendations</span>
+                <RichTextEditor
+                  ariaLabel="Recommendations"
+                  compact
+                  id="wizard-recommendations"
+                  maxLength={20_000}
+                  onChange={setRecommendations}
+                  placeholder="Actionable steps for coastal resource management officers (e.g., protected zone enforcement, seedling planting)…"
                   value={recommendations}
-                  onChange={(e) => setRecommendations(e.target.value)}
-                  className="w-full px-3 py-2 rounded-lg bg-white border border-slate-300 text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#176B4D] focus:ring-2 focus:ring-[#176B4D]/15"
-                  placeholder="Actionable steps for coastal resource management officers (e.g., protected zone enforcement, seedling planting)..."
                 />
-              </label>
+              </div>
 
               <div>
                 <span className="font-medium text-slate-700 block mb-2">Export Formats Included</span>

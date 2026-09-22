@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useApp } from "../../context/AppContext";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
+import { RichTextEditor } from "../common/RichTextEditor";
 
 interface SpeciesFormModalProps {
   open: boolean;
@@ -52,10 +53,18 @@ export function SpeciesFormModal({ open, onClose }: SpeciesFormModalProps) {
           <span>Typical growth rate (cm/year)</span>
           <input type="number" value={form.growthRate} onChange={(e) => set("growthRate", e.target.value)} />
         </label>
-        <label className="field field--wide">
+        <div className="field field--wide">
           <span>Ecological description</span>
-          <textarea rows={3} value={form.description} onChange={(e) => set("description", e.target.value)} />
-        </label>
+          <RichTextEditor
+            ariaLabel="Ecological description"
+            compact
+            id="species-description"
+            maxLength={10_000}
+            onChange={(val) => set("description", val)}
+            placeholder="Morphological characteristics, tidal zones, salinity tolerance, canopy traits…"
+            value={form.description}
+          />
+        </div>
         <div className="modal-actions field--wide">
           <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
           <Button icon={<Check size={16} />} type="submit">Add Species</Button>

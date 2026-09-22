@@ -6,6 +6,7 @@ import {
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from "react";
+import { RichTextEditor, type RichTextEditorProps } from "./RichTextEditor";
 
 type FieldProps = {
   children: ReactNode;
@@ -56,6 +57,10 @@ export const AppTextarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttribute
     return <textarea className={`app-control app-control--textarea ${className}`} ref={ref} rows={rows} {...props}/>;
   },
 );
+
+export function AppRichTextEditor(props: RichTextEditorProps) {
+  return <RichTextEditor {...props} />;
+}
 
 export const AppSelect = forwardRef<HTMLSelectElement, SelectHTMLAttributes<HTMLSelectElement>>(
   function AppSelect({ className = "", children, ...props }, ref) {

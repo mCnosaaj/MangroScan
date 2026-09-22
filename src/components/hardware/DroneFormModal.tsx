@@ -16,13 +16,17 @@ const blank = { name: "", model: "", serialNumber: "", status: "available" as Dr
 export function DroneFormModal({ open, onClose }: DroneFormModalProps) {
   const { addDrone } = useApp();
   const [form, setForm] = useState(blank);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const set = (key: keyof typeof form, value: string) => setForm({ ...form, [key]: value });
   const close = () => {
+    if (submitting) return;
     setForm(blank);
+    setError(null);
     onClose();
   };
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
     const drone: Drone = {
       id: `DRN-${Date.now().toString().slice(-6)}`,
@@ -38,12 +42,22 @@ export function DroneFormModal({ open, onClose }: DroneFormModalProps) {
       flightHours: 0,
       lastSync: "Just registered",
     };
-    addDrone(drone);
-    close();
+    setSubmitting(true);
+    setError(null);
+    try {
+      await addDrone(drone);
+      setSubmitting(false);
+      close();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Could not register drone.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <Modal description="Register an aircraft for mission assignment and maintenance tracking." onClose={close} open={open} title="Add Drone">
+      {error ? <p className="auth-error">{error}</p> : null}
       <form onSubmit={submit}>
         <AppFormGrid>
         <AppFormField className="field--wide" htmlFor="drone-name" label="Drone name">
@@ -66,8 +80,8 @@ export function DroneFormModal({ open, onClose }: DroneFormModalProps) {
           <AppInput id="drone-sensors" value={form.sensors} onChange={(e) => set("sensors", e.target.value)} placeholder="Zenmuse L2 LiDAR, RGB mapping camera" />
         </AppFormField>
         <div className="modal-actions field--wide">
-          <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
-          <Button icon={<Check size={16} />} type="submit">Add Drone</Button>
+          <Button disabled={submitting} type="button" variant="ghost" onClick={close}>Cancel</Button>
+          <Button loading={submitting} icon={<Check size={16} />} type="submit">Add Drone</Button>
         </div>
         </AppFormGrid>
       </form>

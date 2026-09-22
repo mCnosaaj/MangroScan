@@ -18,6 +18,7 @@ import {
   useState,
 } from "./shared";
 import { capturedAssetsService } from "../../services/capturedAssetsService";
+import { RichTextEditor } from "../../components/common/RichTextEditor";
 import {
   AI_DATASET_REQUIREMENTS,
   NON_MANGROVE_LABEL,
@@ -838,10 +839,18 @@ export function DataAnnotationPage() {
             <span><strong>Truncated</strong><small>Object touches image edge</small></span>
             <input checked={objectForm.truncated} type="checkbox" onChange={(event) => setObjectForm({ ...objectForm, truncated: event.target.checked })} />
           </label>
-          <label className="field">
+          <div className="field">
             <span>Annotation notes</span>
-            <textarea rows={4} value={objectForm.notes} onChange={(event) => setObjectForm({ ...objectForm, notes: event.target.value })} />
-          </label>
+            <RichTextEditor
+              ariaLabel="Annotation notes"
+              compact
+              id="annotation-notes"
+              maxLength={10_000}
+              onChange={(value) => setObjectForm({ ...objectForm, notes: value })}
+              placeholder="Visual observations, crown obstruction, boundary ambiguity…"
+              value={objectForm.notes}
+            />
+          </div>
           {canWork && (
             <div className="annotation-inspector__actions">
               <Button disabled={!selectedObject || !canAnnotate} onClick={updateSelectedObject} size="sm" variant="outline">Update Object</Button>
@@ -899,7 +908,15 @@ export function DataAnnotationPage() {
                 <option value="false_negative">False negative</option>
                 <option value="corrected">Corrected</option>
               </select>
-              <textarea aria-label="Evidence notes" placeholder="Field validation notes" rows={3} value={truthForm.notes} onChange={(event) => setTruthForm({ ...truthForm, notes: event.target.value })} />
+              <RichTextEditor
+                ariaLabel="Evidence notes"
+                compact
+                id="truth-notes"
+                maxLength={10_000}
+                onChange={(value) => setTruthForm({ ...truthForm, notes: value })}
+                placeholder="Field validation notes, crown verification remarks…"
+                value={truthForm.notes}
+              />
               <Button disabled={selectedObject.reviewStatus !== "approved" && selectedObject.reviewStatus !== "ground_truth"} onClick={recordGroundTruth} size="sm" variant="outline">Mark as Ground Truth</Button>
             </div>
           )}

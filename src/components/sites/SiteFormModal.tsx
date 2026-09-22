@@ -4,6 +4,7 @@ import { useApp } from "../../context/AppContext";
 import type { SurveySite } from "../../types";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
+import { RichTextEditor } from "../common/RichTextEditor";
 
 interface SiteFormModalProps {
   open: boolean;
@@ -107,10 +108,18 @@ export function SiteFormModal({ open, onClose }: SiteFormModalProps) {
           <span>Longitude</span>
           <input max="180" min="-180" step="any" type="number" value={form.longitude} onChange={(e) => set("longitude", e.target.value)} />
         </label>
-        <label className="field field--wide">
+        <div className="field field--wide">
           <span>Access notes</span>
-          <textarea rows={2} value={form.accessNotes} onChange={(e) => set("accessNotes", e.target.value)} />
-        </label>
+          <RichTextEditor
+            ariaLabel="Access notes"
+            compact
+            id="site-access-notes"
+            maxLength={10_000}
+            onChange={(value) => set("accessNotes", value)}
+            placeholder="Field access instructions, boat launch points, gate codes, tidal conditions…"
+            value={form.accessNotes}
+          />
+        </div>
         <div className="modal-actions field--wide">
           <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
           <Button icon={<Check size={16} />} type="submit">Add Survey Site</Button>

@@ -1,5 +1,6 @@
 import { Send } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { adminAccessApi, type OrganizationResource } from "../../api/adminAccess";
 import { useApp } from "../../context/AppContext";
 import { profilesService } from "../../services/profilesService";
 import { Button } from "../common/Button";
@@ -18,10 +19,23 @@ export function InviteUserModal({ open, onClose, onInvited, assignableRoles }: I
   const { showToast } = useApp();
   const [form, setForm] = useState(blank);
   const [submitting, setSubmitting] = useState(false);
+  const [organizations, setOrganizations] = useState<OrganizationResource[]>([]);
+  const [organizationsLoading, setOrganizationsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (key: keyof typeof form, value: string) => setForm({ ...form, [key]: value });
 
+  useEffect(() => {
+    if (!open) return;
+    setOrganizationsLoading(true);
+    setError(null);
+    void adminAccessApi.listOrganizations({ per_page: 100 })
+      .then((items) => setOrganizations(items.filter((item) => item.status === "active")))
+      .catch((failure) => setError(failure instanceof Error ? failure.message : "Could not load organizations."))
+      .finally(() => setOrganizationsLoading(false));
+  }, [open]);
+
   const close = () => {
+    if (submitting) return;
     setForm(blank);
     setError(null);
     onClose();
@@ -35,6 +49,7 @@ export function InviteUserModal({ open, onClose, onInvited, assignableRoles }: I
       const { warning } = await profilesService.inviteUser(form);
       showToast(warning ?? `Managed account created for ${form.email}.`, warning ? "info" : "success");
       onInvited();
+      setSubmitting(false);
       close();
     } catch (inviteError) {
       setError(inviteError instanceof Error ? inviteError.message : "Could not send the invitation.");
@@ -67,7 +82,10 @@ export function InviteUserModal({ open, onClose, onInvited, assignableRoles }: I
         </label>
         <label className="field">
           <span>Organization name <b>*</b></span>
-          <input required value={form.organization} onChange={(e) => set("organization", e.target.value)} />
+          <select required disabled={organizationsLoading || submitting} value={form.organization} onChange={(e) => set("organization", e.target.value)}>
+            <option value="">{organizationsLoading ? "Loading organizations..." : "Select an organization"}</option>
+            {organizations.map((organization) => <option key={organization.organization_id} value={organization.organization_id}>{organization.organization_name}</option>)}
+          </select>
         </label>
         <label className="field field--wide">
           <span>Assigned role</span>
@@ -79,9 +97,7 @@ export function InviteUserModal({ open, onClose, onInvited, assignableRoles }: I
         </label>
         <div className="modal-actions field--wide">
           <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
-          <Button disabled={submitting} icon={<Send size={16} />} type="submit">
-            {submitting ? "Creating user..." : "Create user"}
-          </Button>
+          <Button loading={submitting} disabled={organizationsLoading || !organizations.length} icon={<Send size={16} />} type="submit">Create user</Button>
         </div>
       </form>
     </Modal>

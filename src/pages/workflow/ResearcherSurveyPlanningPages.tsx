@@ -4,8 +4,10 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom"
 import { Check, MapPinned, Plus } from "lucide-react";
 import { Button } from "../../components/common/Button";
 import { PageHeader } from "../../components/common/PageHeader";
+import { RichTextEditor } from "../../components/common/RichTextEditor";
 import { GeometryEditorMap } from "../../components/maps/GeometryEditorMap";
 import { surveyPlanningApi } from "../../api/surveyPlanning";
+import { useApp } from "../../context/AppContext";
 import {
   polygonFromCoordinates,
   researcherWorkflowService,
@@ -29,6 +31,7 @@ const initialSite = {
 
 export function SurveySiteCreatePage() {
   const navigate = useNavigate();
+  const { showToast } = useApp();
   const [form, setForm] = useState(initialSite);
   const [point, setPoint] = useState<Coordinate[]>([]);
   const [state, setState] = useState<{ saving: boolean; error: string }>({ saving: false, error: "" });
@@ -48,6 +51,7 @@ export function SurveySiteCreatePage() {
         longitude: point[0][0],
         latitude: point[0][1],
       });
+      showToast(`${created.name} was created successfully. Define its site boundary to continue.`, "success");
       navigate(`/research/sites/${created.site_id}/boundaries`, { replace: true });
     } catch (error) {
       setState({ saving: false, error: error instanceof Error ? error.message : "Survey site creation failed." });
@@ -66,13 +70,35 @@ export function SurveySiteCreatePage() {
         <div className="form-grid">
           <label className="field"><span>Site code <b>*</b></span><input aria-label="Site code" required value={form.site_code} onChange={(event) => set("site_code", event.target.value)}/></label>
           <label className="field"><span>Site name <b>*</b></span><input aria-label="Site name" required value={form.name} onChange={(event) => set("name", event.target.value)}/></label>
-          <label className="field field--wide"><span>Description</span><textarea rows={2} value={form.description} onChange={(event) => set("description", event.target.value)}/></label>
+          <div className="field field--wide">
+            <span>Description</span>
+            <RichTextEditor
+              ariaLabel="Site description"
+              compact
+              id="plan-site-description"
+              maxLength={10_000}
+              onChange={(value) => set("description", value)}
+              placeholder="Geographic characteristics and site details…"
+              value={form.description}
+            />
+          </div>
           <label className="field"><span>Province</span><input value={form.province} onChange={(event) => set("province", event.target.value)}/></label>
           <label className="field"><span>City / Municipality <b>*</b></span><input required value={form.city_municipality} onChange={(event) => set("city_municipality", event.target.value)}/></label>
           <label className="field"><span>Barangay</span><input value={form.barangay} onChange={(event) => set("barangay", event.target.value)}/></label>
           <label className="field"><span>Environment type</span><select value={form.environment_type} onChange={(event) => set("environment_type", event.target.value)}><option value="estuarine">Estuarine</option><option value="coastal">Coastal</option><option value="riverine">Riverine</option></select></label>
           <label className="field"><span>Estimated area (ha)</span><input min=".01" step=".01" type="number" value={form.area_hectares} onChange={(event) => set("area_hectares", event.target.value)}/></label>
-          <label className="field field--wide"><span>Site access information</span><textarea aria-label="Site access information" rows={3} value={form.access_notes} onChange={(event) => set("access_notes", event.target.value)}/></label>
+          <div className="field field--wide">
+            <span>Site access information</span>
+            <RichTextEditor
+              ariaLabel="Site access information"
+              compact
+              id="plan-site-access-notes"
+              maxLength={10_000}
+              onChange={(value) => set("access_notes", value)}
+              placeholder="Landing permissions, high-tide windows, access paths…"
+              value={form.access_notes}
+            />
+          </div>
         </div>
       </section>
       <GeometryEditorMap label="Set survey-site center" mode="point" onChange={setPoint} value={point}/>
@@ -89,8 +115,10 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
   const params = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const initialSiteId = params.siteId ?? searchParams.get("site") ?? "";
+  const initialBoundaryId = searchParams.get("boundary") ?? "";
   const [options, setOptions] = useState<MissionPlanningOptions | null>(null);
   const [siteId, setSiteId] = useState(initialSiteId);
+  const [selectedBoundaryId, setSelectedBoundaryId] = useState(initialBoundaryId);
   const [coordinates, setCoordinates] = useState<Coordinate[]>([]);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
@@ -120,18 +148,38 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
   }, [initialSiteId, kind]);
 
   const site = options?.sites.find((candidate) => candidate.site_id === siteId);
+  useEffect(() => {
+    if (kind !== "plot") return;
+    const nextBoundary = site?.boundaries.find((boundary) => boundary.boundary_id === selectedBoundaryId)
+      ?? site?.boundaries.find((boundary) => boundary.boundary_type === "main")
+      ?? site?.boundaries[0];
+    const nextBoundaryId = nextBoundary?.boundary_id ?? "";
+    if (nextBoundaryId !== selectedBoundaryId) setSelectedBoundaryId(nextBoundaryId);
+  }, [kind, selectedBoundaryId, site]);
   const contextFeatures = useMemo<Feature[]>(() => {
     if (!site) return [];
-    return [
-      ...site.boundaries.map((boundary) => ({ type: "Feature" as const, geometry: boundary.geometry, properties: { name: boundary.name } })),
+    const features: Feature[] = [
+      ...site.boundaries.map((boundary) => ({ type: "Feature" as const, geometry: boundary.geometry, properties: {
+        name: boundary.name,
+        boundaryId: boundary.boundary_id,
+        selected: kind === "plot" && boundary.boundary_id === selectedBoundaryId,
+      } })),
       ...site.plots.map((plot) => ({ type: "Feature" as const, geometry: plot.geometry, properties: { name: plot.name } })),
     ];
-  }, [site]);
+    if (site.center.type === "Point") {
+      features.push({ type: "Feature", geometry: site.center, properties: { name: `${site.name} center` } });
+    }
+    return features;
+  }, [kind, selectedBoundaryId, site]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!siteId || coordinates.length < 3) {
-      setState((current) => ({ ...current, error: "Select a site and draw at least three boundary vertices." }));
+      setState((current) => ({ ...current, error: kind === "plot" ? "Select a site, choose its boundary, and draw at least three plot vertices." : "Select a site and draw at least three boundary vertices." }));
+      return;
+    }
+    if (kind === "plot" && !selectedBoundaryId) {
+      setState((current) => ({ ...current, error: "The selected survey site has no boundary yet. Create a boundary before adding monitoring plots." }));
       return;
     }
     setState((current) => ({ ...current, saving: true, error: "", message: "" }));
@@ -186,11 +234,19 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
         ? "Draw the authoritative survey, restoration, or exclusion polygon for a registered site."
         : "Define repeatable field-validation plots inside the selected survey site."}
     />
+    <div className="planning-location-selectors">
     <label className="field planning-site-selector"><span>Survey site</span><select aria-label="Survey site" value={siteId} onChange={(event) => {
       setSiteId(event.target.value);
       setCoordinates([]);
+      setSelectedBoundaryId("");
       setSearchParams({ site: event.target.value }, { replace: true });
     }}><option value="">Select survey site</option>{options?.sites.map((candidate) => <option key={candidate.site_id} value={candidate.site_id}>{candidate.site_code} · {candidate.name}</option>)}</select></label>
+    {kind === "plot" ? <label className="field planning-boundary-selector"><span>Site boundary</span><select aria-label="Site boundary" disabled={!site?.boundaries.length} value={selectedBoundaryId} onChange={(event) => {
+      setSelectedBoundaryId(event.target.value);
+      setCoordinates([]);
+      setSearchParams({ site: siteId, boundary: event.target.value }, { replace: true });
+    }}><option value="">{site?.boundaries.length ? "Select site boundary" : "No boundaries available"}</option>{site?.boundaries.map((boundary) => <option key={boundary.boundary_id} value={boundary.boundary_id}>{boundary.name} · {boundary.boundary_type.replaceAll("_", " ")}</option>)}</select><small>Plots should be drawn inside the highlighted boundary.</small></label> : null}
+    </div>
     {state.loading && <section className="panel" role="status">Loading organization survey sites…</section>}
     {!state.loading && !options?.sites.length && <section className="contextual-empty"><strong>No survey sites are registered</strong><p>Create a site before defining spatial records.</p><Link className="button button--primary" to="/research/sites/new"><Plus size={16}/> Register Survey Site</Link></section>}
     {site && <div className="researcher-planning-layout">
@@ -199,8 +255,18 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
         <div className="form-grid">
           {kind === "plot" && <label className="field"><span>Plot code <b>*</b></span><input aria-label="Plot code" required value={code} onChange={(event) => setCode(event.target.value)}/></label>}
           <label className={kind === "boundary" ? "field field--wide" : "field"}><span>Name <b>*</b></span><input aria-label={`${kind} name`} required value={name} onChange={(event) => setName(event.target.value)}/></label>
-          {kind === "boundary" && <label className="field field--wide"><span>Boundary type</span><select aria-label="Boundary type" value={boundaryType} onChange={(event) => setBoundaryType(event.target.value as typeof boundaryType)}><option value="main">Main survey area</option><option value="restoration">Restoration area</option><option value="exclusion">Exclusion / no-fly area</option></select></label>}
-          <label className="field field--wide"><span>Scientific notes</span><textarea rows={3} value={description} onChange={(event) => setDescription(event.target.value)}/></label>
+          <div className="field field--wide">
+            <span>Scientific notes</span>
+            <RichTextEditor
+              ariaLabel="Scientific notes"
+              compact
+              id="spatial-scientific-notes"
+              maxLength={10_000}
+              onChange={setDescription}
+              placeholder="Ecological objectives, plot vegetation characteristics, spatial notes…"
+              value={description}
+            />
+          </div>
         </div>
         <Button disabled={state.saving || coordinates.length < 3} icon={<Check size={16}/>} type="submit">{state.saving ? "Saving…" : `Save ${kind === "boundary" ? "Boundary" : "Monitoring Plot"}`}</Button>
       </form>

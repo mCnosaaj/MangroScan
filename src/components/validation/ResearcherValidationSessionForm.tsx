@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { validationWorkflowService, type ValidationScopes } from "../../services/validationWorkflowService";
 import { Button } from "../common/Button";
+import { RichTextEditor } from "../common/RichTextEditor";
 
 interface Props {
   scopes: ValidationScopes;
@@ -217,16 +218,17 @@ export function ResearcherValidationSessionForm({
           3. Planning & Context
         </legend>
         <div>
-          <label htmlFor="form-notes" className="block text-sm font-medium text-slate-700 mb-1">
+          <label htmlFor="form-notes" className="block text-sm font-medium text-slate-700 mb-2">
             Field Plan & Notes
           </label>
-          <textarea
+          <RichTextEditor
+            ariaLabel="Field Plan & Notes"
+            compact
             id="form-notes"
-            rows={3}
-            className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 placeholder:text-slate-400"
+            maxLength={10_000}
+            onChange={setNotes}
+            placeholder="Specify validation targets, access conditions, weather parameters, or evidence requirements…"
             value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-            placeholder="Specify validation targets, access conditions, weather parameters, or evidence requirements..."
           />
         </div>
       </fieldset>

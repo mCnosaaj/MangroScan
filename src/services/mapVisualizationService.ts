@@ -25,13 +25,16 @@ export const mapVisualizationService={
   const media=permissions.includes("media.read")
    ?(await Promise.all(flights.map((flight)=>mediaApi.listMedia(flight.flight_session_id,{per_page:100})))).flat()
    :[];
+    const flightDetails=permissions.includes("flights.read")
+     ?await Promise.all(flights.map((flight)=>operationsApi.getFlight(flight.flight_session_id)))
+     :[];
   return {
    site:{
     boundaries:boundaries.map((boundary)=>({type:"Feature",geometry:boundary.boundary_geom,properties:{name:boundary.boundary_name}})),
     plots:plots.map((plot)=>({type:"Feature",geometry:plot.plot_geom,properties:{name:plot.plot_name??plot.plot_code}})),
     trees:trees.features,
    },
-   flights:flights.map((flight)=>({...flight,route:null})),coverage:[],recapture_areas:[],
+    flights:flights.map((flight,index)=>{const waypoints=flightDetails[index]?.waypoints??[];return {...flight,route:waypoints.length>1?{type:"Feature",geometry:{type:"LineString",coordinates:waypoints.map((waypoint)=>waypoint.location.coordinates)},properties:{flight_code:flight.flight_code}}:null,waypoints:waypoints.map((waypoint)=>({type:"Feature",geometry:waypoint.location,properties:{flight_code:flight.flight_code,sequence_no:waypoint.sequence_no}}))};}),coverage:[],recapture_areas:[],
    media:media.filter((item)=>item.capture_location).map((item)=>({type:"Feature",geometry:item.capture_location,properties:{media_asset_id:item.media_asset_id,file_name:item.file_name}})),
   };
  },

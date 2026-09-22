@@ -3,6 +3,7 @@ import { surveyPlanningApi } from "../api/surveyPlanning";
 import { authApi } from "../api/auth";
 import { hardwareApi } from "../api/hardware";
 import { operationsApi } from "../api/operations";
+import { ApiError } from "../api/client";
 
 export type Coordinate = [longitude: number, latitude: number];
 
@@ -46,6 +47,7 @@ export interface PlanningPerson {
   email: string;
   role_code: string;
   role_name: string;
+  role_codes?: string[];
 }
 
 export interface PlanningDrone {
@@ -114,6 +116,7 @@ export interface MissionSortieInput {
   planned_start: string;
   altitude_m: number;
   route: Coordinate[];
+  flight_mode: "autonomous" | "manual";
   coverage_geometry?: Polygon;
 }
 
@@ -197,16 +200,32 @@ export const researcherWorkflowService = {
         latest_mission: null,
       };
     }));
-    const [identity, drones] = await Promise.all([authApi.me(), hardwareApi.listDrones({ per_page: 100 })]);
+    const [identity, drones, candidates] = await Promise.all([
+      authApi.me(),
+      hardwareApi.listDrones({ per_page: 100 }),
+      surveyPlanningApi.listMissionTeamCandidates(),
+    ]);
     const droneDetails = await Promise.all(drones.map((drone) => hardwareApi.getDrone(drone.drone_id)));
-    const roleName = identity.roles[0] ?? "Researcher";
-    const people: PlanningPerson[] = [{
-      user_id: identity.user.user_id,
-      name: [identity.user.first_name, identity.user.last_name].filter(Boolean).join(" ") || identity.user.email,
-      email: identity.user.email,
-      role_code: roleName.trim().toLowerCase().replaceAll(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, ""),
-      role_name: roleName,
-    }];
+    const people: PlanningPerson[] = candidates.map((candidate) => ({
+      user_id: candidate.user_id,
+      name: candidate.name,
+      email: candidate.email,
+      role_code: candidate.roles[0]?.code ?? "observer",
+      role_name: candidate.roles[0]?.name ?? "Organization member",
+      role_codes: candidate.user_id === identity.user.user_id
+        ? [...new Set([...candidate.roles.map((role) => role.code), "researcher"])]
+        : candidate.roles.map((role) => role.code),
+    }));
+    if (!people.some((person) => person.user_id === identity.user.user_id)) {
+      people.unshift({
+        user_id: identity.user.user_id,
+        name: [identity.user.first_name, identity.user.last_name].filter(Boolean).join(" ") || identity.user.email,
+        email: identity.user.email,
+        role_code: "researcher",
+        role_name: "Researcher (myself)",
+        role_codes: ["researcher"],
+      });
+    }
     return {
       sites: planningSites,
       people,
@@ -287,15 +306,26 @@ export const researcherWorkflowService = {
   },
 
   async createMission(input: MissionJourneyInput): Promise<MissionJourneyResult> {
-    const mission = await operationsApi.createMission({
-      site_id: input.site_id,
-      mission_code: input.mission_code,
-      mission_title: input.title,
-      mission_objective: input.objective,
-      planned_start_at: input.planned_start,
-      planned_end_at: input.planned_end,
-      coverage_target_hectares: input.coverage_target_ha,
-    });
+    let mission;
+    try {
+      mission = await operationsApi.createMission({
+        site_id: input.site_id,
+        mission_code: input.mission_code,
+        mission_title: input.title,
+        mission_objective: input.objective,
+        planned_start_at: input.planned_start,
+        planned_end_at: input.planned_end,
+        coverage_target_hectares: input.coverage_target_ha,
+      });
+    } catch (failure) {
+      const missionCodeErrors = failure instanceof ApiError ? failure.fieldErrors.mission_code ?? [] : [];
+      const isDuplicateMissionCode = missionCodeErrors.some((message) => /already been taken|already exists|unique/i.test(message));
+      if (!(failure instanceof ApiError) || failure.status !== 422 || !isDuplicateMissionCode) throw failure;
+      const existing = (await operationsApi.listMissions({ search: input.mission_code, per_page: 100 }))
+        .find((candidate) => candidate.site_id === input.site_id && candidate.mission_code === input.mission_code && candidate.status === "planned");
+      if (!existing) throw failure;
+      mission = existing;
+    }
     const team = input.team.map((member) => ({
       user_id: member.user_id,
       team_role: member.team_role === "drone_operator"
@@ -305,14 +335,17 @@ export const researcherWorkflowService = {
     })).filter((member, index, members) =>
       members.findIndex((candidate) => candidate.user_id === member.user_id) === index);
     if (team.length) await operationsApi.setMissionTeam(mission.mission_id, team);
+    const existingFlights = await operationsApi.listFlights(mission.mission_id, { per_page: 100 });
     for (const sortie of input.sorties) {
-      const flight = await operationsApi.createFlight(mission.mission_id, {
-        drone_id: sortie.drone_id,
-        pilot_user_id: sortie.operator_user_id,
-        flight_code: sortie.sortie_code,
-        planned_altitude_meters: sortie.altitude_m,
-        notes: `${sortie.objective}\nPlanned start: ${sortie.planned_start}`,
-      });
+      const flight = existingFlights.find((candidate) => candidate.flight_code === sortie.sortie_code)
+        ?? await operationsApi.createFlight(mission.mission_id, {
+          drone_id: sortie.drone_id,
+          pilot_user_id: sortie.operator_user_id,
+          flight_code: sortie.sortie_code,
+          flight_mode: sortie.flight_mode,
+          planned_altitude_meters: sortie.altitude_m,
+          notes: `${sortie.objective}\nPlanned start: ${sortie.planned_start}`,
+        });
       await operationsApi.replaceWaypoints(flight.flight_session_id, sortie.route.map(([longitude, latitude], sequence_no) => ({
         sequence_no,
         location: { type: "Point", coordinates: [longitude, latitude] },

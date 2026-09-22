@@ -45,7 +45,10 @@ export function MissionCoverageMap({ missionId }: { missionId: string }) {
   const { data, error, loading } = useSpatial(loader);
   const site = (data.site ?? {}) as Record<string, unknown>;
   const flights = (data.flights ?? []) as Record<string, unknown>[];
-  const routes = flights.flatMap((flight) => flight.route ? [flight.route as Feature] : []);
+  const routes = flights.flatMap((flight) => [
+    ...(flight.route ? [flight.route as Feature] : []),
+    ...((Array.isArray(flight.waypoints) ? flight.waypoints : []) as Feature[]),
+  ]);
   const layers: SpatialLayer[] = [
     { id: "main", label: "Survey-site boundary", features: features(site.boundaries) },
     { id: "mission", label: "Planned and completed coverage", features: features(data.coverage) },
@@ -78,6 +81,13 @@ function MapWithLegend({ layers, error, loading }: { layers: SpatialLayer[]; err
   const [enabled, setEnabled] = useState(() => new Set(layers
     .filter((layer) => layer.features.length > 0 && !["species", "height", "age"].includes(layer.id))
     .map((layer) => layer.id)));
+  useEffect(() => {
+    setEnabled((current) => {
+      if (current.size === 0) return new Set(layers.filter((layer) => layer.features.length > 0 && !["species", "height", "age"].includes(layer.id)).map((layer) => layer.id));
+      const available = new Set(layers.filter((layer) => layer.features.length > 0).map((layer) => layer.id));
+      return new Set([...current].filter((id) => available.has(id)));
+    });
+  }, [layers]);
   const visible = layers.map((layer) => ({ ...layer, enabled: enabled.has(layer.id) }));
   const count = layers.reduce((total, layer) => total + layer.features.length, 0);
   return <section className="map-workspace panel">

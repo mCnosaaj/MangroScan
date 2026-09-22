@@ -8,12 +8,13 @@ import {
   Plus,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { MapContainer, Marker, Popup, TileLayer, useMap, useMapEvents } from "react-leaflet";
+import { MapContainer, Marker, Popup, useMap, useMapEvents } from "react-leaflet";
 import { useApp } from "../../context/AppContext";
 import type { MapMarker, MapMarkerCategory } from "../../types";
 import { parseLatLng } from "../../utils/geo";
 import { Button } from "../common/Button";
 import { MapInteractionController, MapInteractionGuard } from "../maps/MapInteractionGuard";
+import { MapSizeSynchronizer, MapTileLayer } from "../maps/MapLayers";
 
 const DEFAULT_CENTER: [number, number] = [9.53, 123.19];
 const DEFAULT_ZOOM = 10;
@@ -148,13 +149,11 @@ export function MapPanel({ compact = false, hiddenCategories, onHiddenCategories
         zoom={DEFAULT_ZOOM}
         zoomControl={false}
       >
+        <MapSizeSynchronizer />
         <MapInteractionController enabled={interactionEnabled}/>
         <MapReadyBridge onReady={(map) => { mapRef.current = map; setMapReady(true); }} />
         <ZoomWatcher onZoom={setZoom} />
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        />
+        <MapTileLayer />
         {visibleMarkers.map((marker) => (
           <Marker icon={markerIcon(marker.category)} key={marker.id} position={marker.position}>
             <Popup>

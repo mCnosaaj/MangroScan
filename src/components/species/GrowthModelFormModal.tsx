@@ -3,6 +3,7 @@ import { useState, type FormEvent } from "react";
 import { useApp } from "../../context/AppContext";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
+import { RichTextEditor } from "../common/RichTextEditor";
 
 interface GrowthModelFormModalProps {
   open: boolean;
@@ -71,10 +72,18 @@ export function GrowthModelFormModal({ open, onClose }: GrowthModelFormModalProp
           <span>Maximum height (m)</span>
           <input type="number" value={form.maxHeight} onChange={(e) => set("maxHeight", e.target.value)} />
         </label>
-        <label className="field field--wide">
+        <div className="field field--wide">
           <span>Source reference</span>
-          <textarea rows={2} value={form.source} onChange={(e) => set("source", e.target.value)} />
-        </label>
+          <RichTextEditor
+            ariaLabel="Source reference"
+            compact
+            id="model-source"
+            maxLength={10_000}
+            onChange={(val) => set("source", val)}
+            placeholder="Academic citation, allometric study, peer-reviewed forestry publication…"
+            value={form.source}
+          />
+        </div>
         <div className="modal-actions field--wide">
           <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
           <Button icon={<Check size={16} />} type="submit">Add Growth Model</Button>

@@ -121,7 +121,7 @@ try {
   await page.getByRole("heading", { name: "Roles and access profiles" }).waitFor({ timeout: 20_000 });
   const assignmentStart = apiResponses.length;
   await page.locator(".role-permission-selector select").selectOption({ label: "Environmental Specialist" });
-  await page.getByText(/currently assigned by Laravel/).waitFor({ timeout: 20_000 });
+  await page.getByText(/currently assigned/).waitFor({ timeout: 20_000 });
   await page.getByText("System role is read only").waitFor();
   const specialistPermissionInputs = page.locator('[aria-label="Permissions for Environmental Specialist"] input[type="checkbox"]');
   const specialistPermissionCount = await specialistPermissionInputs.count();
