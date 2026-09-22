@@ -16,7 +16,7 @@ import { ApiError } from "../../api/client";
 import { Button } from "../../components/common/Button";
 import { PageHeader } from "../../components/common/PageHeader";
 import { PasswordField } from "../../components/auth/PasswordField";
-import { ImageUploadField } from "../../components/common/ImageUploadField";
+import { AvatarUploadField } from "../../components/common/AvatarUploadField";
 import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../context/AppContext";
 import { ROLE_LABEL } from "../../lib/authz";
@@ -180,24 +180,14 @@ export function AccountSettingsPage() {
               </div>
             </header>
 
-            <div style={{ display: "flex", alignItems: "center", gap: 20, padding: "16px 4px", borderBottom: "1px solid var(--border)", marginBottom: 8 }}>
-              <div style={{ flexShrink: 0 }}>
-                <ImageUploadField
-                  id="personal-avatar"
-                  uploadType="profile"
-                  value={userAvatar}
-                  onChange={handleAvatarChange}
-                  aspectRatio="square"
-                  maxSizeMb={5}
-                  helperText="Drag & drop avatar (PNG, JPG, or WebP up to 5MB)"
-                />
-              </div>
-              <div>
-                <strong style={{ display: "block", fontSize: 14 }}>Profile Photo</strong>
-                <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--text-muted)" }}>
-                  Upload a photo or avatar for team identification on missions and field reports.
-                </p>
-              </div>
+            <div style={{ marginBottom: "20px" }}>
+              <AvatarUploadField
+                id="personal-avatar"
+                name={profile?.name || "User"}
+                value={userAvatar}
+                onChange={handleAvatarChange}
+                maxSizeMb={5}
+              />
             </div>
 
             <dl className="account-profile-details">
