@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { surveyPlanningApi, type SiteResource } from "../../api/surveyPlanning";
 import { Button } from "../../components/common/Button";
 import { PageHeader } from "../../components/common/PageHeader";
+import { RichTextEditor } from "../../components/common/RichTextEditor";
 import { SurveySiteMap } from "../../components/maps/DomainMaps";
 
 export function SurveySiteWorkspacePage() {
@@ -54,8 +55,30 @@ export function SurveySiteWorkspacePage() {
         <label className="field"><span>Barangay</span><input value={site.barangay??""} onChange={(event)=>set("barangay",event.target.value)}/></label>
         <label className="field"><span>Environment</span><select value={site.environment_type} onChange={(event)=>set("environment_type",event.target.value)}><option value="coastal">Coastal</option><option value="riverine">Riverine</option><option value="estuarine">Estuarine</option></select></label>
         <label className="field"><span>Area (ha)</span><input min="0" step="0.0001" type="number" value={site.area_hectares??""} onChange={(event)=>set("area_hectares",Number(event.target.value))}/></label>
-        <label className="field field--wide"><span>Description</span><textarea value={site.description??""} onChange={(event)=>set("description",event.target.value)}/></label>
-        <label className="field field--wide"><span>Access notes</span><textarea value={site.access_notes??""} onChange={(event)=>set("access_notes",event.target.value)}/></label>
+        <div className="field field--wide">
+          <span>Description</span>
+          <RichTextEditor
+            ariaLabel="Site description"
+            compact
+            id="site-description"
+            maxLength={10_000}
+            onChange={(value) => set("description", value)}
+            placeholder="Geographic features, conservation status, baseline characteristics…"
+            value={site.description ?? ""}
+          />
+        </div>
+        <div className="field field--wide">
+          <span>Access notes</span>
+          <RichTextEditor
+            ariaLabel="Access notes"
+            compact
+            id="site-access-notes"
+            maxLength={10_000}
+            onChange={(value) => set("access_notes", value)}
+            placeholder="Permits, tide windows, trail access, and staging points…"
+            value={site.access_notes ?? ""}
+          />
+        </div>
         <div className="modal-actions field--wide"><Button disabled={saving} type="submit">{saving?"Saving…":"Save site metadata"}</Button></div>
       </form>
     </section> : null}

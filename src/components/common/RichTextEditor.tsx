@@ -35,6 +35,8 @@ export interface RichTextEditorProps {
   ariaLabel: string;
   id?: string;
   maxLength?: number;
+  compact?: boolean;
+  className?: string;
 }
 
 export function RichTextEditor({
@@ -46,6 +48,8 @@ export function RichTextEditor({
   ariaLabel,
   id,
   maxLength = 20_000,
+  compact = false,
+  className = "",
 }: RichTextEditorProps) {
   const descriptionId = useId();
   const limitRestorePending = useRef(false);
@@ -204,7 +208,7 @@ export function RichTextEditor({
     variant={active ? "secondary" : "ghost"}
   />;
 
-  return <div className={`rich-text-editor${disabled ? " rich-text-editor--disabled" : ""}${error || limitMessage ? " rich-text-editor--error" : ""}`}>
+  return <div className={`rich-text-editor${compact ? " rich-text-editor--compact" : ""}${disabled ? " rich-text-editor--disabled" : ""}${error || limitMessage ? " rich-text-editor--error" : ""} ${className}`.trim()}>
     <div aria-label={`${ariaLabel} formatting`} className="rich-text-editor__toolbar" role="toolbar">
       <div className="rich-text-editor__toolbar-group">
         {toolbarButton("Bold", <Bold size={16}/>, currentToolbarState.isBold, () => editor.chain().focus().toggleBold().run())}

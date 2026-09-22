@@ -8,6 +8,7 @@ import { LoadingState } from "../../components/common/LoadingState";
 import { Modal } from "../../components/common/Modal";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
+import { RichTextEditor } from "../../components/common/RichTextEditor";
 import { MissionCoverageMap } from "../../components/maps/DomainMaps";
 import { useApp } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
@@ -188,8 +189,19 @@ export function MissionWorkspacePage() {
 
     <Modal onClose={() => setRejectModalOpen(false)} open={rejectModalOpen} title="Reject Mission">
       <form onSubmit={(event) => { event.preventDefault(); void runMissionAction("reject", rejectionNotes); }}>
-        <div className="form-group"><label htmlFor="rejection-notes">Rejection notes</label><textarea id="rejection-notes" onChange={(event) => setRejectionNotes(event.target.value)} rows={4} value={rejectionNotes}/></div>
-        <div className="modal-actions"><Button onClick={() => setRejectModalOpen(false)} type="button" variant="outline">Cancel</Button><Button loading={busy === "reject"} type="submit" variant="danger">Confirm Rejection</Button></div>
+        <div className="form-group">
+          <label htmlFor="rejection-notes" style={{ display: "block", marginBottom: "8px" }}>Rejection notes</label>
+          <RichTextEditor
+            ariaLabel="Rejection notes"
+            compact
+            id="rejection-notes"
+            maxLength={10_000}
+            onChange={setRejectionNotes}
+            placeholder="Operational reasons and required adjustments before resubmission…"
+            value={rejectionNotes}
+          />
+        </div>
+        <div className="modal-actions" style={{ marginTop: "14px" }}><Button onClick={() => setRejectModalOpen(false)} type="button" variant="outline">Cancel</Button><Button loading={busy === "reject"} type="submit" variant="danger">Confirm Rejection</Button></div>
       </form>
     </Modal>
   </div>;

@@ -26,6 +26,7 @@ import { Button } from "../../components/common/Button";
 import { Modal } from "../../components/common/Modal";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
+import { RichTextEditor } from "../../components/common/RichTextEditor";
 import { TablePagination } from "../../components/common/TablePagination";
 import {
   SpatialWorkspaceMap,
@@ -1275,26 +1276,21 @@ function ConfidenceInspector({
           </div>
 
           <div className="mt-5 grid gap-5 lg:grid-cols-2">
-            <label className="block">
+            <div className="block">
               <span className="mb-2 block text-sm font-semibold text-slate-800">
                 Review note or dismissal reason
               </span>
 
-              <textarea
-                className={[
-                  "min-h-32 w-full resize-y rounded-xl border border-slate-300",
-                  "bg-white px-3.5 py-3 text-sm text-slate-900 outline-none transition",
-                  "placeholder:text-slate-400 hover:border-slate-400",
-                  "focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100",
-                ].join(" ")}
-                placeholder="Explain the scientific or workflow decision."
-                rows={5}
+              <RichTextEditor
+                ariaLabel="Review note or dismissal reason"
+                compact
+                id="review-note-input"
+                maxLength={10_000}
+                onChange={onNote}
+                placeholder="Explain the scientific or workflow decision, ground confirmation requirements, or visual flags…"
                 value={note}
-                onChange={(event) =>
-                  onNote(event.target.value)
-                }
               />
-            </label>
+            </div>
 
             <label className="block">
               <span className="mb-2 block text-sm font-semibold text-slate-800">

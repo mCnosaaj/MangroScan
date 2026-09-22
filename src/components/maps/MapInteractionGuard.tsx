@@ -11,7 +11,19 @@ export function MapInteractionController({ enabled }: { enabled: boolean }) {
     const container = map.getContainer();
     container.setAttribute("aria-disabled", String(!enabled));
     container.tabIndex = enabled ? 0 : -1;
-    if (enabled) window.setTimeout(() => map.invalidateSize(), 220);
+    if (enabled) {
+      const timeoutId = window.setTimeout(() => {
+        try {
+          const c = map.getContainer();
+          if (c && c.parentElement) {
+            map.invalidateSize();
+          }
+        } catch {
+          // ignore cleanup on detached leaflet maps
+        }
+      }, 220);
+      return () => window.clearTimeout(timeoutId);
+    }
   }, [enabled, map]);
 
   return null;

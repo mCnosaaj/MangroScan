@@ -20,6 +20,7 @@ export interface PlotResource {
   plot_geom: Polygon; area_square_meters?: number | null; description?: string | null;
   created_at?: string; updated_at?: string;
 }
+export interface MissionTeamCandidate { user_id: string; name: string; email: string; roles: Array<{ code: string; name: string }> }
 export interface SiteDetail { site: SiteResource; counts: Record<string, number> }
 export type SiteWrite = Pick<SiteResource, "site_name" | "site_code" | "province" | "city_municipality" | "environment_type"> & {
   description?: string; barangay?: string; center_point?: Point; area_hectares?: number; access_notes?: string;
@@ -38,6 +39,7 @@ export function createSurveyPlanningApi(client: ApiClient) {
     updateBoundary: (id: string, body: Omit<BoundaryResource, "boundary_id" | "site_id" | "created_by" | "created_at" | "updated_at">) =>
       unwrap(client.request<Envelope<BoundaryResource>>(`/boundaries/${id}`, { method: "PATCH", body })),
     listPlots: (siteId: string) => unwrap(client.request<Envelope<PlotResource[]>>(`/sites/${siteId}/plots`)),
+    listMissionTeamCandidates: () => unwrap(client.request<Envelope<MissionTeamCandidate[]>>("/mission-team-candidates")),
     createPlot: (siteId: string, body: Omit<PlotResource, "plot_id" | "site_id" | "created_at" | "updated_at">) =>
       unwrap(client.request<Envelope<PlotResource>>(`/sites/${siteId}/plots`, { method: "POST", body })),
   };

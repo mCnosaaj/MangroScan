@@ -5,6 +5,7 @@ import { Button } from "../../components/common/Button";
 import { Modal } from "../../components/common/Modal";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
+import { LoadingState } from "../../components/common/LoadingState";
 import { useApp } from "../../context/AppContext";
 
 function message(error: unknown) { return error instanceof Error ? error.message : "The request could not be completed."; }
@@ -234,7 +235,7 @@ export function RolesDirectoryPage() {
     <PageHeader eyebrow="roles · role permissions" title="Roles and access profiles" description="Review current role assignments and deliberately update organization-scoped access." />
     {error ? <p className="error-message">{error}</p> : null}
     <section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Role</th><th>Code</th><th>Scope</th><th>Description</th><th>Action</th></tr></thead><tbody>
-      {loading ? <tr><td colSpan={5}>Loading…</td></tr> : roles.length ? roles.map((role)=><tr key={role.role_id}><td>{role.role_name}</td><td>{role.role_code}</td><td>{role.is_system_role?"System":"Organization"}</td><td>{role.description||"—"}</td><td><Button aria-label={`Review ${role.role_name}`} disabled={saving} size="sm" variant="outline" onClick={() => setRoleId(role.role_id)}>Review</Button></td></tr>) : <tr><td colSpan={5}>No roles are available.</td></tr>}
+      {loading ? <tr><td colSpan={5}><LoadingState compact label="Loading roles and permissions" rows={4}/></td></tr> : roles.length ? roles.map((role)=><tr key={role.role_id}><td>{role.role_name}</td><td>{role.role_code}</td><td>{role.is_system_role?"System":"Organization"}</td><td>{role.description||"—"}</td><td><Button aria-label={`Review ${role.role_name}`} disabled={saving} size="sm" variant="outline" onClick={() => setRoleId(role.role_id)}>Review</Button></td></tr>) : <tr><td colSpan={5}>No roles are available.</td></tr>}
     </tbody></table></div></section>
 
     <section className="panel"><div className="panel__header"><div><span className="eyebrow">RBAC-05 · RBAC-04</span><h3>Role permission assignments</h3></div>{assignedPermissions && selectedRole && !selectedRole.is_system_role ? <div className="section-actions">{editingPermissions ? <><Button disabled={saving} onClick={cancelEditing} size="sm" variant="ghost">Cancel</Button><Button disabled={!hasChanges || saving} onClick={() => setConfirming(true)} size="sm">Review changes</Button></> : <Button icon={<Pencil size={15}/>} onClick={() => setEditingPermissions(true)} size="sm" variant="outline">Edit permissions</Button>}</div> : null}</div>
@@ -253,12 +254,15 @@ export function RolesDirectoryPage() {
             <h3>No role selected</h3>
             <p>Select a role to load its complete server-confirmed permission assignment set.</p>
           </div>
-        ) : assignmentLoading ? <div className="permissions-loading" role="status"><span className="button__spinner" aria-hidden="true"/><span>Loading current permissions for {selectedRole?.role_name}…</span></div>
+        ) : assignmentLoading ? <div className="permission-groups permission-groups--loading" aria-label={`Loading permissions for ${selectedRole?.role_name ?? "selected role"}`} role="status">
+          {Array.from({ length: 4 }, (_, index) => <section className="permission-category-card permission-category-card--loading" key={index} aria-hidden="true"><span/><span/><span/><span/></section>)}
+          <span className="permission-groups__loading-label"><span className="button__spinner" aria-hidden="true"/>Loading current permissions for {selectedRole?.role_name}…</span>
+        </div>
           : assignmentError ? <div className="permissions-load-error" role="alert"><div><h3>Permissions could not be loaded</h3><p>{assignmentError}</p></div><Button onClick={() => void loadAssignments(roleId)} size="sm" variant="outline">Try again</Button></div>
           : assignedPermissions ? <>
             <div className="role-permission-status" role="status">
               <ShieldCheck aria-hidden="true" size={18}/>
-              <span><strong>{editedPermissionIds.size}</strong> of {availablePermissions.length} permissions {editingPermissions ? "selected in this draft" : "currently assigned by Laravel"}.</span>
+              <span><strong>{editedPermissionIds.size}</strong> of {availablePermissions.length} permissions {editingPermissions ? "selected in this draft" : "currently assigned"}.</span>
             </div>
             {selectedRole?.is_system_role ? <div className="permissions-readonly-note"><ShieldCheck aria-hidden="true" size={18}/><div><h3>System role is read only</h3><p>Current assignments are visible, but Laravel protects system roles from permission replacement. Create or select an organization role to make changes.</p></div></div> : null}
             <div className="permission-groups" aria-label={`Permissions for ${selectedRole?.role_name}`}>
@@ -295,8 +299,8 @@ export function RolesDirectoryPage() {
 }
 
 export function PermissionsDirectoryPage() {
-  const { permissions, error } = useAccessCatalog();
+  const { permissions, error, loading } = useAccessCatalog();
   return <div className="page"><PageHeader eyebrow="permissions" title="Permission catalog" description="Read-only permission definitions exposed by Laravel. Permission creation is not available in the API contract." />
-    {error ? <p className="error-message">{error}</p> : null}<section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Code</th><th>Name</th><th>Description</th></tr></thead><tbody>{permissions.map((permission)=><tr key={permission.permission_id}><td>{permission.permission_code}</td><td>{permission.permission_name}</td><td>{permission.description||"—"}</td></tr>)}</tbody></table></div></section>
+    {error ? <p className="error-message">{error}</p> : null}<section className="panel table-panel"><div className="table-scroll"><table><thead><tr><th>Code</th><th>Name</th><th>Description</th></tr></thead><tbody>{loading ? <tr><td colSpan={3}><LoadingState compact label="Loading permission catalog" rows={5}/></td></tr> : permissions.length ? permissions.map((permission)=><tr key={permission.permission_id}><td>{permission.permission_code}</td><td>{permission.permission_name}</td><td>{permission.description||"—"}</td></tr>) : <tr><td colSpan={3}>No permissions are available.</td></tr>}</tbody></table></div></section>
   </div>;
 }

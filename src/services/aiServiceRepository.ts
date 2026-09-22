@@ -45,7 +45,7 @@ export const aiServiceRepository = {
   },
   async test(serviceId: string): Promise<AiServiceProbe> {
     const result = await aiApi.testService(serviceId);
-    return { health: { status: result.health_status === "healthy" ? "healthy" : "degraded", version: result.version ?? "", uptime_seconds: 0, timestamp: new Date().toISOString(), models_loaded: {} }, models: [] };
+    return { health: { status: result.status, version: result.version, uptime_seconds: result.uptime_seconds, timestamp: result.timestamp, models_loaded: result.models_loaded }, models: [] };
   },
   async synchronize(serviceId: string): Promise<AiServiceProbe> {
     await aiApi.synchronizeService(serviceId);

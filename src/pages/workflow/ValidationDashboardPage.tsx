@@ -143,7 +143,7 @@ export function ValidationDashboardPage() {
                       <td className="approval-objective-cell">{item.objective}</td>
                       <td>{formatDateTime(item.submitted_at)}</td>
                       <td>r{item.revision}</td>
-                      <td><Button disabled={busy} icon={<Eye size={15}/>} onClick={() => void open(item)} size="sm" variant="outline">Review details</Button></td>
+                      <td><div className="table-actions"><Button disabled={busy} icon={<Eye size={15}/>} onClick={() => void open(item)} size="sm" variant="outline">Review details</Button></div></td>
                     </tr>
                   ))}
                   {!approvals.length ? (

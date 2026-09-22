@@ -76,7 +76,7 @@ interface AppContextValue {
   transitionMission: (id: string, status: MissionStatus, reason: string, newDate?: string) => void;
 
   addSite: (site: SurveySite) => void;
-  addDrone: (drone: Drone) => void;
+  addDrone: (drone: Drone) => Promise<void>;
   addSensor: (sensor: Sensor, droneId: string) => void;
   addFlightSession: (session: FlightSession) => void;
   resolveChecklistIssue: (checklistId: string, notes: string) => void;
@@ -365,8 +365,15 @@ export function AppProvider({ children }: PropsWithChildren) {
     addSite: (site) => {
       surveySitesService.create(site, actor).then(() => surveySitesService.list().then((items) => { setSurveySites(items); flash(`${site.code} created.`); })).catch(() => flash("Could not create survey site.", "error"));
     },
-    addDrone: (drone) => {
-      dronesService.create(drone, actor).then(() => dronesService.list().then((items) => { setDrones(items); flash(`${drone.name} registered.`); })).catch(() => flash("Could not register drone.", "error"));
+    addDrone: async (drone) => {
+      try {
+        await dronesService.create(drone, actor);
+        setDrones(await dronesService.list());
+        flash(`${drone.name} registered.`);
+      } catch (failure) {
+        flash(failure instanceof Error ? failure.message : "Could not register drone.", "error");
+        throw failure;
+      }
     },
     addSensor: (sensor, droneId) => {
       sensorsService.create(sensor, actor, droneId).then(() => sensorsService.list().then((items) => { setSensors(items); flash(`${sensor.name} registered.`); })).catch(() => flash("Could not register sensor.", "error"));

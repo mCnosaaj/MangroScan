@@ -1,15 +1,19 @@
 import L from "leaflet";
 import { useEffect, useMemo, useState } from "react";
-import { GeoJSON, MapContainer, TileLayer, useMap } from "react-leaflet";
+import { GeoJSON, MapContainer, useMap } from "react-leaflet";
 import type { Feature, FeatureCollection, GeoJsonObject } from "geojson";
 import { MapInteractionController, MapInteractionGuard } from "./MapInteractionGuard";
+import { MapSizeSynchronizer, MapTileLayer } from "./MapLayers";
 
 function Fit({ features }: { features: Feature[] }) {
   const map = useMap();
   useEffect(() => {
     const layer = L.geoJSON({ type: "FeatureCollection", features } as FeatureCollection);
     const bounds = layer.getBounds();
-    if (bounds.isValid()) map.fitBounds(bounds, { padding: [28, 28], maxZoom: 18 });
+    if (bounds.isValid()) {
+      map.stop();
+      map.fitBounds(bounds, { animate: false, padding: [28, 28], maxZoom: 18 });
+    }
   }, [features, map]);
   return null;
 }
@@ -88,8 +92,9 @@ export function SpatialWorkspaceMap({
       zoomAnimation={false}
     >
       <MapInteractionController enabled={interactionEnabled}/>
+      <MapSizeSynchronizer />
       <Fit features={all}/>
-      <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"/>
+      <MapTileLayer />
       {active.map((layer) => {
         return <GeoJSON
         data={{ type: "FeatureCollection", features: layer.features } as GeoJsonObject}

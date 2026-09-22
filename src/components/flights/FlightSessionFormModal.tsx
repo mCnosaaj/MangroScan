@@ -5,6 +5,7 @@ import { useAuth } from "../../context/AuthContext";
 import type { FlightSession } from "../../types";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
+import { RichTextEditor } from "../common/RichTextEditor";
 
 interface FlightSessionFormModalProps {
   open: boolean;
@@ -84,10 +85,18 @@ export function FlightSessionFormModal({ open, onClose }: FlightSessionFormModal
           <span>Planned altitude (m) <b>*</b></span>
           <input required min="1" type="number" value={form.plannedAltitude} onChange={(e) => set("plannedAltitude", e.target.value)} />
         </label>
-        <label className="field field--wide">
+        <div className="field field--wide">
           <span>Flight notes</span>
-          <textarea rows={2} value={form.notes} onChange={(e) => set("notes", e.target.value)} />
-        </label>
+          <RichTextEditor
+            ariaLabel="Flight notes"
+            compact
+            id="flight-notes"
+            maxLength={10_000}
+            onChange={(val) => set("notes", val)}
+            placeholder="Operational weather remarks, battery state, GPS telemetry observations…"
+            value={form.notes}
+          />
+        </div>
         <div className="modal-actions field--wide">
           <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
           <Button icon={<Check size={16} />} type="submit">Create Flight Session</Button>

@@ -21,6 +21,7 @@ import {
   useState,
 } from "./shared";
 import { RowActionsMenu } from "../../components/common/RowActionsMenu";
+import { RichTextEditor } from "../../components/common/RichTextEditor";
 import { formatDateTime } from "../../utils/date";
 
 export function MissionsPage() {
@@ -179,10 +180,18 @@ export function MissionsPage() {
                 <input aria-label="New planned date" required type="date" value={newDate} onChange={(event) => setNewDate(event.target.value)} />
               </label>
             )}
-            <label className="field field--wide">
-              <span>Reason</span>
-              <textarea aria-label="Status change reason" required rows={3} value={reason} onChange={(event) => setReason(event.target.value)} />
-            </label>
+            <div className="field field--wide">
+              <span>Reason <b>*</b></span>
+              <RichTextEditor
+                ariaLabel="Status change reason"
+                compact
+                id="mission-status-reason"
+                maxLength={5_000}
+                onChange={setReason}
+                placeholder="Operational justification for the mission status update…"
+                value={reason}
+              />
+            </div>
             <div className="modal-actions field--wide">
               <Button variant="ghost" onClick={() => setAction(null)}>Cancel</Button>
               <Button disabled={!reason.trim() || (action.status === "rescheduled" && !newDate)} onClick={execute}>Save Status Change</Button>
