@@ -63,7 +63,7 @@ export function AuditLogsPage() {
               {loading ? (
                 <tr><td colSpan={8}>Loading audit trail...</td></tr>
               ) : pagination.visibleRows.map((log) => (
-                <tr key={log.id}>
+                <tr key={log.id} data-clickable="true" onClick={() => void inspect(log.id)}>
                   <td>{formatDateTime(log.timestamp)}</td>
                   <td>{log.user}</td>
                   <td>{log.action}</td>
@@ -71,7 +71,7 @@ export function AuditLogsPage() {
                   <td><code>{log.entity}</code></td>
                   <td>{log.ip}</td>
                   <td>{log.change}</td>
-                  <td><Button aria-label={`Inspect audit event ${log.id}`} icon={<Eye size={15}/>} loading={detailLoading === log.id} onClick={() => void inspect(log.id)} size="sm" variant="outline">Inspect</Button></td>
+                  <td onClick={(e) => e.stopPropagation()}><Button aria-label={`Inspect audit event ${log.id}`} icon={<Eye size={15}/>} loading={detailLoading === log.id} onClick={() => void inspect(log.id)} size="sm" variant="outline">Inspect</Button></td>
                 </tr>
               ))}
             </tbody>
@@ -81,7 +81,7 @@ export function AuditLogsPage() {
         <Empty show={!loading && !rows.length} />
       </section>
       <Modal open={Boolean(detail)} onClose={() => { if (!detailLoading) setDetail(undefined); }} size="lg" title="Audit event detail" description="Immutable request context and field snapshots recorded by Laravel.">
-        {detail ? <div className="audit-detail"><dl className="resource-summary-list"><div><dt>Event ID</dt><dd>{detail.audit_log_id}</dd></div><div><dt>Timestamp</dt><dd>{formatDateTime(detail.created_at ?? "")}</dd></div><div><dt>Actor</dt><dd>{detail.user_id ?? "System"}</dd></div><div><dt>Action</dt><dd>{detail.action}</dd></div><div><dt>Record</dt><dd>{detail.table_name} · {detail.record_id ?? "Not recorded"}</dd></div><div><dt>Request</dt><dd>{detail.request_id ?? "Not recorded"}</dd></div><div><dt>IP address</dt><dd>{detail.ip_address ?? "Not recorded"}</dd></div><div><dt>User agent</dt><dd>{detail.user_agent ?? "Not recorded"}</dd></div></dl><div className="audit-snapshot-grid"><section><h3>Before</h3><pre className="code-block">{JSON.stringify(detail.old_values ?? {}, null, 2)}</pre></section><section><h3>After</h3><pre className="code-block">{JSON.stringify(detail.new_values ?? {}, null, 2)}</pre></section></div></div> : null}
+        {detail ? <div className="audit-detail"><dl className="resource-summary-list"><div><dt>Event ID</dt><dd>{detail.audit_log_id}</dd></div><div><dt>Timestamp</dt><dd>{formatDateTime(detail.created_at ?? "")}</dd></div><div><dt>Actor</dt><dd>{detail.user_id ?? "System"}</dd></div><div><dt>Action</dt><dd>{detail.action}</dd></div><div><dt>Record</dt><dd>{detail.table_name} · {detail.record_id ?? "Not recorded"}</dd></div><div><dt>Request</dt><dd>{detail.request_id ?? "Not recorded"}</dd></div><div><dt>IP address</dt><dd>{detail.ip_address ?? "Not recorded"}</dd></div><div><dt>User agent</dt><dd>{detail.user_agent ?? "Not recorded"}</dd></div></dl><div className="audit-snapshot-grid"><section><h3>Before</h3><pre className="code-block"><code>{JSON.stringify(detail.old_values ?? {}, null, 2)}</code></pre></section><section><h3>After</h3><pre className="code-block"><code>{JSON.stringify(detail.new_values ?? {}, null, 2)}</code></pre></section></div></div> : null}
       </Modal>
     </div>
   );

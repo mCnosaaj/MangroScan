@@ -1,5 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="12" fill="#063d2b"/>
-  <path d="M18 42c6-17 16-25 30-27-2 15-10 27-27 30" fill="#8cd6b1"/>
-  <path d="M20 46c6-12 13-19 24-26" fill="none" stroke="#fff" stroke-linecap="round" stroke-width="4"/>
+  <!-- Dark green rounded square base -->
+  <rect width="64" height="64" rx="13" fill="#123D36"/>
+  <!-- Mangrove root arch (bottom) -->
+  <path d="M10 50 Q18 40 26 44 Q32 35 38 44 Q46 40 54 50" fill="none" stroke="#8AE45E" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Drone body - central body -->
+  <rect x="27" y="26" width="10" height="7" rx="2" fill="#8AE45E"/>
+  <!-- Drone arms -->
+  <line x1="27" y1="28" x2="18" y2="22" stroke="#8AE45E" stroke-width="2" stroke-linecap="round"/>
+  <line x1="37" y1="28" x2="46" y2="22" stroke="#8AE45E" stroke-width="2" stroke-linecap="round"/>
+  <line x1="27" y1="31" x2="18" y2="37" stroke="#8AE45E" stroke-width="2" stroke-linecap="round"/>
+  <line x1="37" y1="31" x2="46" y2="37" stroke="#8AE45E" stroke-width="2" stroke-linecap="round"/>
+  <!-- Drone rotors -->
+  <ellipse cx="18" cy="21" rx="5.5" ry="2" fill="none" stroke="#4F9A73" stroke-width="1.5"/>
+  <ellipse cx="46" cy="21" rx="5.5" ry="2" fill="none" stroke="#4F9A73" stroke-width="1.5"/>
+  <ellipse cx="18" cy="37" rx="5.5" ry="2" fill="none" stroke="#4F9A73" stroke-width="1.5"/>
+  <ellipse cx="46" cy="37" rx="5.5" ry="2" fill="none" stroke="#4F9A73" stroke-width="1.5"/>
+  <!-- Drone camera dot -->
+  <circle cx="32" cy="29.5" r="1.8" fill="#123D36"/>
 </svg>

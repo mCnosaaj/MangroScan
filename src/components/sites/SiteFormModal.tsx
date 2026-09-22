@@ -98,7 +98,7 @@ export function SiteFormModal({ open, onClose }: SiteFormModalProps) {
         </label>
         <label className="field">
           <span>Area (hectares) <b>*</b></span>
-          <input required min="0.1" step="0.1" type="number" value={form.areaHectares} onChange={(e) => set("areaHectares", e.target.value)} />
+          <input required min="0.0001" step="0.0001" type="number" value={form.areaHectares} onChange={(e) => set("areaHectares", e.target.value)} />
         </label>
         <label className="field">
           <span>Latitude</span>

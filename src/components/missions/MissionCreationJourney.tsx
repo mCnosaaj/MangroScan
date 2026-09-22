@@ -147,7 +147,7 @@ export function MissionCreationJourney({
   const [supportIds, setSupportIds] = useState<string[]>([]);
   const [droneId, setDroneId] = useState("");
   const [sensorIds, setSensorIds] = useState<string[]>([]);
-  const [batteryIds] = useState<string[]>([]);
+  const [batteryIds, setBatteryIds] = useState<string[]>([]);
   const [sorties, setSorties] = useState<SortieDraft[]>([]);
   const [sortie, setSortie] = useState<SortieDraft>(newSortie);
   const [saveState, setSaveState] = useState({ saving: false, error: "" });
@@ -409,11 +409,45 @@ export function MissionCreationJourney({
 
       {step === 5 && <div className="mission-step">
         <div className="mission-step__heading"><BatteryCharging/><div><h2>Assign Batteries</h2><p>Reserve enough mission-ready packs for the planned sortie count.</p></div></div>
-        <AppCallout
-          description="`BAT-01..03` are not implemented. Continue without recording a battery assignment; no mock or Supabase record will be created."
-          title="Battery assignment is Under Construction"
-          tone="info"
-        />
+        {options.batteries.length === 0 ? (
+          <AppCallout
+            description="No battery packs are currently registered in this organization. You may proceed without batteries or register packs in hardware management."
+            title="No batteries available"
+            tone="info"
+          />
+        ) : (
+          <div className="resource-card-grid">
+            {options.batteries.map((battery) => {
+              const selected = batteryIds.includes(battery.battery_id);
+              const isReady = battery.status === "available";
+              return (
+                <label
+                  key={battery.battery_id}
+                  className={`resource-card ${selected ? "selected" : ""} ${!isReady ? "disabled" : ""}`}
+                >
+                  <input
+                    checked={selected}
+                    disabled={!isReady}
+                    onChange={(e) => {
+                      if (e.target.checked) {
+                        setBatteryIds((prev) => [...prev, battery.battery_id]);
+                      } else {
+                        setBatteryIds((prev) => prev.filter((id) => id !== battery.battery_id));
+                      }
+                    }}
+                    type="checkbox"
+                  />
+                  <BatteryCharging />
+                  <span>
+                    <strong>{battery.asset_code}</strong>
+                    <small>{battery.serial_number ? `SN: ${battery.serial_number}` : "Battery pack"}</small>
+                  </span>
+                  <em className={isReady ? "success" : "warning"}>{battery.status}</em>
+                </label>
+              );
+            })}
+          </div>
+        )}
       </div>}
 
       {step === 6 && <div className="mission-step">
@@ -453,7 +487,7 @@ export function MissionCreationJourney({
               <strong style={{ fontSize: "11px", color: "var(--text-muted)", display: "block", marginBottom: "4px" }}>Scientific Objective Preview</strong>
               <MarkdownContent emptyText="No scientific objective recorded." value={details.objective}/>
             </div>
-            <dl><div><dt>Coverage route</dt><dd>{coverage.length} vertices · {selectedPlots.length} contextual plots</dd></div><div><dt>Team</dt><dd>{2 + Number(Boolean(specialistId)) + supportIds.length} members</dd></div><div><dt>Aircraft</dt><dd>{selectedDrone?.name}</dd></div><div><dt>Sensors</dt><dd>{sensorIds.length}</dd></div><div><dt>Batteries</dt><dd>Under Construction</dd></div><div><dt>Sorties</dt><dd>{sorties.length}</dd></div><div><dt>Initial status</dt><dd>Planned</dd></div></dl>
+            <dl><div><dt>Coverage route</dt><dd>{coverage.length} vertices · {selectedPlots.length} contextual plots</dd></div><div><dt>Team</dt><dd>{2 + Number(Boolean(specialistId)) + supportIds.length} members</dd></div><div><dt>Aircraft</dt><dd>{selectedDrone?.name}</dd></div><div><dt>Sensors</dt><dd>{sensorIds.length}</dd></div><div><dt>Batteries</dt><dd>{batteryIds.length ? `${batteryIds.length} packs assigned` : "None assigned"}</dd></div><div><dt>Sorties</dt><dd>{sorties.length}</dd></div><div><dt>Initial status</dt><dd>Planned</dd></div></dl>
             <AppCallout
               description="Creation writes the mission, team, sorties, and ordered route waypoints through Laravel. Unsupported coverage-resource links are not fabricated."
               icon={<ShieldCheck size={18} />}

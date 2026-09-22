@@ -59,7 +59,7 @@ export type DroneStatus = "available" | "in_flight" | "charging" | "maintenance"
 export interface Drone {
   id: string; name: string; model: string; serialNumber: string; status: DroneStatus;
   battery: number; cycleCount: number; availability: string; calibrationStatus: string;
-  sensors: string[]; flightHours: number; lastSync: string; createdBy?: string;
+  sensors: string[]; flightHours: number; lastSync: string; createdBy?: string; imagePath?: string;
 }
 
 export type DroneLinkStatus = "online" | "offline";

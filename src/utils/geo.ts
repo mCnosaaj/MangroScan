@@ -11,6 +11,14 @@ export function formatLatLng(latitude?: number, longitude?: number): string {
   return `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`;
 }
 
+export function formatHectares(value: number | string | null | undefined, precision = 4): string {
+  if (value == null || value === "") return "0.00 ha";
+  const num = Number(value);
+  if (!Number.isFinite(num)) return "0.00 ha";
+  const maxDecimals = Math.min(Math.max(precision, 2), 4);
+  return `${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: maxDecimals })} ha`;
+}
+
 export interface GeoPoint {
   id: string;
   label: string;

@@ -1,6 +1,6 @@
 import { AlertTriangle, Check, Circle, Compass, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { operationsApi } from "../../api/operations";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
@@ -32,6 +32,7 @@ function workflowErrorMessage(error: unknown, fallback: string): string {
 }
 
 export function MissionWorkspacePage() {
+  const navigate = useNavigate();
   const { showToast } = useApp();
   const { profile } = useAuth();
   const params = useParams();
@@ -119,7 +120,36 @@ export function MissionWorkspacePage() {
         {profile?.permissions.includes("missions.approve") && missionStatus === "planned" && !missionApproved ? <><Button loading={busy === "approve"} onClick={() => void runMissionAction("approve")}>Approve</Button><Button loading={busy === "reject"} variant="danger" onClick={() => setRejectModalOpen(true)}>Reject</Button></> : null}
         {profile?.permissions.includes("missions.update") && missionStatus === "planned" && missionApproved ? <Button loading={busy === "start"} onClick={() => void runMissionAction("start")}>Start mission</Button> : null}
         {profile?.permissions.includes("missions.complete") && missionStatus === "in_progress" && allFlightsCompleted ? <Button loading={busy === "complete"} onClick={() => void runMissionAction("complete")}>Complete mission</Button> : null}
-        {profile?.permissions.includes("results.read") ? <><Link className="button button--outline" to={`/${analyticsPrefix}/missions/${missionId}/analytics`}>View analytics</Link>{analyticsPrefix !== "operator" ? <Link className="button button--primary" to={`/${analyticsPrefix}/missions/${missionId}/results`}>Explore AI results</Link> : null}</> : null}
+        {profile?.permissions.includes("results.read") ? <>
+          <Button
+            variant="outline"
+            onClick={() => {
+              const isApprovedOrCompleted = missionApproved || missionStatus === "approved" || missionStatus === "completed";
+              if (!isApprovedOrCompleted) {
+                showToast(`Cannot view analytics: Mission is "${missionStatus.replaceAll("_", " ")}". Results require an approved or completed mission.`, "error");
+                return;
+              }
+              navigate(`/${analyticsPrefix}/missions/${missionId}/analytics`);
+            }}
+          >
+            View analytics
+          </Button>
+          {analyticsPrefix !== "operator" ? (
+            <Button
+              variant="primary"
+              onClick={() => {
+                const isApprovedOrCompleted = missionApproved || missionStatus === "approved" || missionStatus === "completed";
+                if (!isApprovedOrCompleted) {
+                  showToast(`Cannot explore AI results: Mission is "${missionStatus.replaceAll("_", " ")}". Results require an approved or completed mission.`, "error");
+                  return;
+                }
+                navigate(`/${analyticsPrefix}/missions/${missionId}/results`);
+              }}
+            >
+              Explore AI results
+            </Button>
+          ) : null}
+        </> : null}
       </> : undefined}
     />
     {(location.state as { createdMissionCode?: string } | null)?.createdMissionCode ? <div className="enterprise-success" role="status">

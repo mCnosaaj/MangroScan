@@ -62,6 +62,12 @@ function colorForFeature(layer: SpatialLayer, feature: Feature): string {
   return COLORS[layer.id] ?? "#167755";
 }
 
+function SpatialMapReadyBridge({ onReady }: { onReady: () => void }) {
+  const map = useMap();
+  useEffect(() => onReady(), [map, onReady]);
+  return null;
+}
+
 export function SpatialWorkspaceMap({
   layers,
   height = 520,
@@ -72,6 +78,7 @@ export function SpatialWorkspaceMap({
   onFeatureClick?: (feature: Feature, layer: SpatialLayer) => void;
 }) {
   const [interactionEnabled, setInteractionEnabled] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
   const active = useMemo(
     () => layers
       .filter((layer) => layer.enabled !== false)
@@ -95,6 +102,7 @@ export function SpatialWorkspaceMap({
       <MapSizeSynchronizer />
       <Fit features={all}/>
       <MapTileLayer />
+      <SpatialMapReadyBridge onReady={() => setMapReady(true)} />
       {active.map((layer) => {
         return <GeoJSON
         data={{ type: "FeatureCollection", features: layer.features } as GeoJsonObject}
@@ -120,6 +128,15 @@ export function SpatialWorkspaceMap({
       />;
       })}
     </MapContainer>
+    {!mapReady ? (
+      <div className="map-panel__skeleton" aria-label="Map loading…" aria-busy="true">
+        <div className="map-panel__skeleton-shimmer" />
+        <div className="map-panel__skeleton-label">
+          <svg aria-hidden="true" fill="none" height="18" stroke="currentColor" strokeWidth="1.5" viewBox="0 0 24 24" width="18"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5S10.62 6.5 12 6.5s2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+          Loading spatial data…
+        </div>
+      </div>
+    ) : null}
     <MapInteractionGuard
       enabled={interactionEnabled}
       onEnable={() => setInteractionEnabled(true)}
@@ -128,6 +145,7 @@ export function SpatialWorkspaceMap({
     <div className="spatial-map-attribution">© OpenStreetMap contributors</div>
   </div>;
 }
+
 
 export function features(value: unknown): Feature[] {
   if (Array.isArray(value)) return value.filter((item) => item && typeof item === "object") as Feature[];

@@ -57,21 +57,10 @@ export function LoginPage() {
   };
 
   return (
-    <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-gradient-to-b from-emerald-50/80 via-slate-50 to-teal-50/70 px-4 py-8">
-      {/* Decorative background accents */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-emerald-200/25 blur-3xl"
-      />
-
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-24 -right-24 h-72 w-72 rounded-full bg-sky-200/25 blur-3xl"
-      />
-
+    <div className="auth-shell">
       <main
         aria-labelledby="login-heading"
-        className="relative w-full max-w-md rounded-3xl border border-emerald-950/10 bg-white/95 p-6 shadow-[0_24px_70px_rgba(20,83,45,0.10)] backdrop-blur sm:p-8"
+        className="auth-card"
       >
         <header className="mb-8 text-center">
           {/* Wrapper keeps the logo centered even if BrandLogo sizing is inconsistent */}

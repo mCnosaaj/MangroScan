@@ -6,6 +6,23 @@ export interface OrganizationResource {
   contact_email?: string | null; contact_number?: string | null; address?: string | null;
   status: "active" | "inactive"; created_at?: string; updated_at?: string;
 }
+export interface OrganizationRequestResource {
+  request_id: string;
+  organization_name: string;
+  organization_type: string;
+  contact_name: string;
+  contact_email: string;
+  contact_phone?: string | null;
+  address?: string | null;
+  justification?: string | null;
+  status: "pending" | "approved" | "rejected";
+  rejection_reason?: string | null;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
+  created_organization_id?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
 export interface UserResource {
   user_id: string; organization_id: string; first_name: string; middle_name?: string | null;
   last_name: string; position_title?: string | null; email: string; is_active?: boolean;
@@ -29,6 +46,25 @@ export function createAdminAccessApi(client: ApiClient) {
     getOrganization: (id: string) => unwrap(client.request<Envelope<OrganizationResource>>(`/organizations/${id}`)),
     updateOrganization: (id: string, body: Omit<OrganizationResource, "organization_id" | "created_at" | "updated_at">) =>
       unwrap(client.request<Envelope<OrganizationResource>>(`/organizations/${id}`, { method: "PATCH", body })),
+    listOrganizationRequests: (query: ApiQuery = {}) =>
+      unwrap(client.request<Envelope<OrganizationRequestResource[]>>("/organization-requests", { query })),
+    createOrganizationRequest: (body: {
+      organization_name: string;
+      organization_type: string;
+      contact_name: string;
+      contact_email: string;
+      contact_phone?: string;
+      address?: string;
+      justification?: string;
+    }) =>
+      unwrap(client.request<Envelope<OrganizationRequestResource>>("/organization-requests", { method: "POST", body })),
+    approveOrganizationRequest: (id: string) =>
+      unwrap(client.request<Envelope<OrganizationRequestResource>>(`/organization-requests/${id}/approve`, { method: "POST" })),
+    rejectOrganizationRequest: (id: string, rejection_reason?: string) =>
+      unwrap(client.request<Envelope<OrganizationRequestResource>>(`/organization-requests/${id}/reject`, {
+        method: "POST",
+        body: rejection_reason ? { rejection_reason } : {},
+      })),
     listUsers: (query: ApiQuery = {}) => unwrap(client.request<Envelope<UserResource[]>>("/users", { query })),
     createUser: (body: {
       organization_id: string; first_name: string; last_name: string; email: string;

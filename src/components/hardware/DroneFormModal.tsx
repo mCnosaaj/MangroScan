@@ -11,23 +11,33 @@ interface DroneFormModalProps {
   onClose: () => void;
 }
 
-const blank = { name: "", model: "", serialNumber: "", status: "available" as Drone["status"], sensors: "" };
+const blank = { name: "", model: "", serialNumber: "", status: "available" as Drone["status"], sensors: "", image_path: "" };
 
 export function DroneFormModal({ open, onClose }: DroneFormModalProps) {
-  const { addDrone } = useApp();
+  const { addDrone, sensors: registeredSensors } = useApp();
   const [form, setForm] = useState(blank);
+  const [selectedSensorNames, setSelectedSensorNames] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const set = (key: keyof typeof form, value: string) => setForm({ ...form, [key]: value });
   const close = () => {
     if (submitting) return;
     setForm(blank);
+    setSelectedSensorNames([]);
     setError(null);
     onClose();
   };
 
+  const toggleSensor = (sensorName: string) => {
+    setSelectedSensorNames((prev) =>
+      prev.includes(sensorName) ? prev.filter((n) => n !== sensorName) : [...prev, sensorName]
+    );
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const manualSensors = form.sensors.split(",").map((s) => s.trim()).filter(Boolean);
+    const combinedSensors = Array.from(new Set([...selectedSensorNames, ...manualSensors]));
     const drone: Drone = {
       id: `DRN-${Date.now().toString().slice(-6)}`,
       name: form.name,
@@ -38,9 +48,10 @@ export function DroneFormModal({ open, onClose }: DroneFormModalProps) {
       cycleCount: 0,
       availability: form.status === "available" ? "Mission-ready" : "Unavailable",
       calibrationStatus: "current",
-      sensors: form.sensors.split(",").map((s) => s.trim()).filter(Boolean),
+      sensors: combinedSensors,
       flightHours: 0,
       lastSync: "Just registered",
+      imagePath: form.image_path || undefined,
     };
     setSubmitting(true);
     setError(null);
@@ -76,8 +87,27 @@ export function DroneFormModal({ open, onClose }: DroneFormModalProps) {
             <option value="retired">Retired</option>
           </AppSelect>
         </AppFormField>
-        <AppFormField className="field--wide" helperText="Separate multiple sensors with commas." htmlFor="drone-sensors" label="Sensors" optional>
-          <AppInput id="drone-sensors" value={form.sensors} onChange={(e) => set("sensors", e.target.value)} placeholder="Zenmuse L2 LiDAR, RGB mapping camera" />
+        <AppFormField className="field--wide" htmlFor="drone-image" label="Aircraft image path / URL" optional>
+          <AppInput id="drone-image" placeholder="https://… or /assets/drones/matrice-350.png" value={form.image_path} onChange={(e) => set("image_path", e.target.value)} />
+        </AppFormField>
+        {registeredSensors.length > 0 && (
+          <div className="field field--wide">
+            <span style={{ fontSize: 13, fontWeight: 600, display: "block", marginBottom: 6 }}>Attach available sensors</span>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {registeredSensors.map((s) => {
+                const checked = selectedSensorNames.includes(s.name);
+                return (
+                  <label key={s.id} style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "6px 12px", background: checked ? "var(--primary-soft)" : "var(--surface-muted)", border: "1px solid var(--border)", borderRadius: "var(--radius-md)", cursor: "pointer", fontSize: 12 }}>
+                    <input type="checkbox" checked={checked} onChange={() => toggleSensor(s.name)} />
+                    <span>{s.name} ({s.type})</span>
+                  </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
+        <AppFormField className="field--wide" helperText="Separate additional sensors with commas." htmlFor="drone-sensors" label="Additional custom sensors" optional>
+          <AppInput id="drone-sensors" value={form.sensors} onChange={(e) => set("sensors", e.target.value)} placeholder="Custom thermal camera, Zenmuse P1" />
         </AppFormField>
         <div className="modal-actions field--wide">
           <Button disabled={submitting} type="button" variant="ghost" onClick={close}>Cancel</Button>

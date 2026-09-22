@@ -1,4 +1,4 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { APP_ROLE } from "../../lib/authz";
 import { TablePagination } from "../../components/common/TablePagination";
 import { RowActionsMenu } from "../../components/common/RowActionsMenu";
@@ -23,6 +23,7 @@ import {
 } from "./shared";
 
 export function SurveySitesPage() {
+  const navigate = useNavigate();
   const { surveySites } = useApp();
   const { profile } = useAuth();
   const canEditSites = canManageSitesMissions(profile?.role);
@@ -61,14 +62,14 @@ export function SurveySitesPage() {
       <div className="table-scroll">
         <table>
           <thead><tr><th>Survey site</th><th>Location</th><th>Area</th><th>Boundary / plots</th><th>Environment</th><th>Status</th><th>Actions</th></tr></thead>
-          <tbody>{pagination.visibleRows.map((site) => <tr key={site.id}>
+          <tbody>{pagination.visibleRows.map((site) => <tr key={site.id} data-clickable="true" onClick={() => { if (researcher) navigate(`/research/sites/${site.id}`); else setSelected(site); }}>
             <td><span className="table-primary"><span><strong>{site.name}</strong><small>{site.code}</small></span></span></td>
             <td>{site.barangay}<small className="table-subtext">{site.city}, {site.province}</small></td>
             <td>{site.areaHectares} ha</td>
             <td>{site.boundaryDefined ? "Defined" : "Pending"}<small className="table-subtext">{site.monitoringPlots} monitoring plots</small></td>
             <td>{site.environmentType}</td>
             <td><StatusBadge status={site.status}/></td>
-            <td><RowActionsMenu label={`Actions for ${site.name}`} actions={[researcher
+            <td onClick={(e) => e.stopPropagation()}><RowActionsMenu label={`Actions for ${site.name}`} actions={[researcher
               ? { href: `/research/sites/${site.id}`, icon: Eye, label: "View site" }
               : { icon: Eye, label: "View site", onSelect: () => setSelected(site) }
             ]}/></td>
