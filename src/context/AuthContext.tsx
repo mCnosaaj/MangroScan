@@ -30,6 +30,7 @@ interface AuthContextValue {
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
   refreshPermissions: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
@@ -60,6 +61,7 @@ function toAuthenticatedUser(user: AuthUser): AuthenticatedUser {
 function toProfile(
   identity: Pick<CurrentIdentityResponse, "user" | "organization"> & AuthAccess,
 ): Profile {
+  const userObj = identity.user as unknown as Record<string, unknown>;
   return {
     id: identity.user.user_id,
     name: displayName(identity.user),
@@ -69,6 +71,8 @@ function toProfile(
     organization: identity.organization?.organization_name ?? "",
     status: identity.user.is_active === false ? "inactive" : "active",
     lastLogin: "",
+    avatar: (userObj.avatar_path as string) || (userObj.avatar_url as string) || null,
+    avatarUrl: (userObj.avatar_url as string) || null,
   };
 }
 
@@ -165,6 +169,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
     } : current);
   }, []);
 
+  const refreshProfile = useCallback(async () => {
+    if (!apiTokenStore.getAccessToken()) return;
+    try {
+      const identity = await authApi.me();
+      setUser(toAuthenticatedUser(identity.user));
+      setProfile(toProfile(identity));
+    } catch {
+      // Ignore background refresh errors
+    }
+  }, []);
+
   useEffect(() => {
     const refreshWhenVisible = () => {
       if (document.visibilityState === "visible" && user) {
@@ -176,7 +191,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [refreshPermissions, user]);
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, signIn, signOut, refreshPermissions }}>
+    <AuthContext.Provider value={{ user, profile, loading, signIn, signOut, refreshPermissions, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );
