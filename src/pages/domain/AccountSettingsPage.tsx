@@ -43,7 +43,7 @@ const MAP_LAYERS: { id: MapLayer; label: string }[] = [
 export function AccountSettingsPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { profile, signOut } = useAuth();
+  const { profile, signOut, refreshProfile } = useAuth();
   const { settings, updateSettings, showToast } = useApp();
 
   const isSettings = location.pathname.startsWith("/account/settings");
@@ -70,6 +70,7 @@ export function AccountSettingsPage() {
         email: profile.email,
         avatar_path: newPath || null,
       });
+      await refreshProfile();
       showToast("Profile photo updated successfully.", "success");
     } catch {
       showToast("Could not save profile photo.", "error");
