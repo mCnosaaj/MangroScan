@@ -10,15 +10,16 @@ export interface FlightWaypoint{sequence_no:number;location:Point;altitude_meter
 export interface FlightDetail{flight:FlightResource;checklists:ChecklistResource[];waypoint_count:number;waypoints:FlightWaypoint[];media_count:number}
 export type FlightWrite={drone_id:string;pilot_user_id:string;flight_code:string;flight_mode?:"autonomous"|"manual";planned_altitude_meters?:number;notes?:string};
 export interface WaypointWrite{sequence_no:number;location:Point;altitude_meters?:number;speed_mps?:number;action?:"capture"|"turn"|"hover"|"return_home"}
+export function normalizeMission(mission:MissionResource):MissionResource{if(!mission)return mission;const isApproved=mission.status==="planned"&&Boolean(mission.approved_by);return isApproved?{...mission,status:"approved"}:mission;}
 export function createOperationsApi(client:ApiClient){const unwrap=async<T>(request:Promise<Envelope<T>>)=>(await request).data;return{
- listMissions:(query:ApiQuery={})=>unwrap(client.request<Envelope<MissionResource[]>>("/missions",{query})),
- createMission:(body:MissionWrite)=>unwrap(client.request<Envelope<MissionResource>>("/missions",{method:"POST",body})),
- getMission:(id:string)=>unwrap(client.request<Envelope<MissionDetail>>(`/missions/${id}`)),
- updateMission:(id:string,body:MissionWrite)=>unwrap(client.request<Envelope<MissionResource>>(`/missions/${id}`,{method:"PATCH",body})),
+ listMissions:async(query:ApiQuery={})=>((await unwrap(client.request<Envelope<MissionResource[]>>("/missions",{query})))).map(normalizeMission),
+ createMission:async(body:MissionWrite)=>normalizeMission(await unwrap(client.request<Envelope<MissionResource>>("/missions",{method:"POST",body}))),
+ getMission:async(id:string)=>{const detail=await unwrap(client.request<Envelope<MissionDetail>>(`/missions/${id}`));return{...detail,mission:normalizeMission(detail.mission)};},
+ updateMission:async(id:string,body:MissionWrite)=>normalizeMission(await unwrap(client.request<Envelope<MissionResource>>(`/missions/${id}`,{method:"PATCH",body}))),
  setMissionTeam:(id:string,members:Array<{user_id:string;team_role:TeamMemberResource["team_role"]}>)=>unwrap(client.request<Envelope<TeamMemberResource[]>>(`/missions/${id}/team`,{method:"PUT",body:{members}})),
- approveMission:(id:string,decision:"approved"|"rejected",notes?:string)=>unwrap(client.request<Envelope<MissionResource>>(`/missions/${id}/approve`,{method:"POST",body:{decision,...(notes?{notes}:{})}})),
- startMission:(id:string,startedAt?:string)=>unwrap(client.request<Envelope<MissionResource>>(`/missions/${id}/start`,{method:"POST",body:startedAt?{started_at:startedAt}:{}})),
- completeMission:(id:string,endedAt?:string,completionNotes?:string)=>unwrap(client.request<Envelope<MissionResource>>(`/missions/${id}/complete`,{method:"POST",body:{...(endedAt?{ended_at:endedAt}:{}),...(completionNotes?{completion_notes:completionNotes}:{})}})),
+ approveMission:async(id:string,decision:"approved"|"rejected",notes?:string)=>normalizeMission(await unwrap(client.request<Envelope<MissionResource>>(`/missions/${id}/approve`,{method:"POST",body:{decision,...(notes?{notes}:{})}}))),
+ startMission:async(id:string,startedAt?:string)=>normalizeMission(await unwrap(client.request<Envelope<MissionResource>>(`/missions/${id}/start`,{method:"POST",body:startedAt?{started_at:startedAt}:{}}))),
+ completeMission:async(id:string,endedAt?:string,completionNotes?:string)=>normalizeMission(await unwrap(client.request<Envelope<MissionResource>>(`/missions/${id}/complete`,{method:"POST",body:{...(endedAt?{ended_at:endedAt}:{}),...(completionNotes?{completion_notes:completionNotes}:{})}}))),
  listFlights:(missionId:string,query:ApiQuery={})=>unwrap(client.request<Envelope<FlightResource[]>>(`/missions/${missionId}/flights`,{query})),
  createFlight:(missionId:string,body:FlightWrite)=>unwrap(client.request<Envelope<FlightResource>>(`/missions/${missionId}/flights`,{method:"POST",body})),
  getFlight:(id:string)=>unwrap(client.request<Envelope<FlightDetail>>(`/flights/${id}`)),

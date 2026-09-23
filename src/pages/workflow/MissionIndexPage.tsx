@@ -66,6 +66,7 @@ export function MissionIndexPage() {
         {rows.map((mission) => {
           const isApproved = Boolean(mission.approved_by) || ["approved", "in_progress", "completed"].includes(mission.status);
           const isFlightRestricted = flightView && !isApproved;
+          const displayStatus = (mission.status === "planned" && Boolean(mission.approved_by)) || mission.status === "approved" ? "approved" : mission.status;
 
           return <tr
             key={mission.mission_id}
@@ -97,7 +98,7 @@ export function MissionIndexPage() {
             <td>{mission.site_name ?? "Linked site"}<small className="table-subtext">{mission.site_name ? mission.site_id : `ID ${mission.site_id}`}</small></td>
             <td>{mission.planned_start_at ? new Date(mission.planned_start_at).toLocaleString() : "—"}</td>
             <td>{mission.coverage_target_hectares ?? 0} ha</td>
-            <td><StatusBadge status={mission.status === "planned" && mission.approved_by ? "approved" : mission.status} /></td>
+            <td><StatusBadge status={displayStatus} /></td>
             {flightView ? (
               <td>
                 {isApproved ? (
@@ -119,6 +120,7 @@ export function MissionIndexPage() {
       {rows.map((mission) => {
         const isApproved = Boolean(mission.approved_by) || ["approved", "in_progress", "completed"].includes(mission.status);
         const isFlightRestricted = flightView && !isApproved;
+        const displayStatus = (mission.status === "planned" && Boolean(mission.approved_by)) || mission.status === "approved" ? "approved" : mission.status;
 
         return <article
           className="collection-card collection-card--mission"
@@ -130,7 +132,7 @@ export function MissionIndexPage() {
               <span className="collection-card__code">{mission.mission_code}</span>
               <h2>{mission.mission_title}</h2>
             </div>
-            <StatusBadge status={mission.status === "planned" && mission.approved_by ? "approved" : mission.status} />
+            <StatusBadge status={displayStatus} />
           </div>
           <p className="collection-card__summary">{mission.mission_objective}</p>
           <dl className="collection-card__facts">

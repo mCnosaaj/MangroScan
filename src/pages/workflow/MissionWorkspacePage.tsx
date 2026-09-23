@@ -55,8 +55,9 @@ export function MissionWorkspacePage() {
   const covered = Number(mission.coverage_completed_ha ?? 0);
   const target = Number(mission.coverage_target_ha ?? 0);
   const coverage = target ? Math.min(100, Math.round(covered / target * 100)) : 0;
-  const missionStatus = value(mission, "status");
-  const missionApproved = Boolean(mission.approved_by);
+  const rawStatus = value(mission, "status");
+  const missionApproved = Boolean(mission.approved_by) || rawStatus === "approved";
+  const missionStatus = (rawStatus === "planned" && Boolean(mission.approved_by)) || rawStatus === "approved" ? "approved" : rawStatus;
   const allFlightsCompleted = Boolean(data?.flights.length)
     && data!.flights.every((flight) => value(flight, "status") === "completed");
   const captured = data?.flights.some((flight) => value(flight, "status") === "completed") ?? false;
@@ -117,8 +118,9 @@ export function MissionWorkspacePage() {
       title={data ? value(mission, "title") : "Mission workspace"}
       description={data ? value(mission, "objective") : "Loading mission-linked field and analysis evidence."}
       actions={data ? <>
+        <StatusBadge status={missionStatus} />
         {profile?.permissions.includes("missions.approve") && missionStatus === "planned" && !missionApproved ? <><Button loading={busy === "approve"} onClick={() => void runMissionAction("approve")}>Approve</Button><Button loading={busy === "reject"} variant="danger" onClick={() => setRejectModalOpen(true)}>Reject</Button></> : null}
-        {profile?.permissions.includes("missions.update") && missionStatus === "planned" && missionApproved ? <Button loading={busy === "start"} onClick={() => void runMissionAction("start")}>Start mission</Button> : null}
+        {profile?.permissions.includes("missions.update") && (missionStatus === "approved" || (missionStatus === "planned" && missionApproved)) ? <Button loading={busy === "start"} onClick={() => void runMissionAction("start")}>Start mission</Button> : null}
         {profile?.permissions.includes("missions.complete") && missionStatus === "in_progress" && allFlightsCompleted ? <Button loading={busy === "complete"} onClick={() => void runMissionAction("complete")}>Complete mission</Button> : null}
         {profile?.permissions.includes("results.read") ? <>
           <Button
