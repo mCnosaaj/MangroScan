@@ -1,73 +1,136 @@
-import { useState, useRef, type DragEvent, type ChangeEvent } from "react";
-import { Camera, UploadCloud, Trash2, Loader2 } from "lucide-react";
-import { uploadService } from "../../services/uploadService";
+import { useState, useRef, useEffect, type DragEvent, type ChangeEvent } from "react";
+import { Camera, UploadCloud, Trash2, Loader2, CheckCircle2 } from "lucide-react";
 import { resolveStorageUrl } from "../../utils/storage";
 
-interface AvatarUploadFieldProps {
+export interface AvatarUploadFieldProps {
   id?: string;
   value?: string | null;
   name?: string;
-  onChange: (filePath: string) => void;
+  previewUrl?: string | null;
+  isRemoved?: boolean;
+  onFileSelect?: (file: File | null) => void;
+  onRemove?: () => void;
+  onChange?: (filePath: string) => void;
   maxSizeMb?: number;
   disabled?: boolean;
+  isSaving?: boolean;
+  externalError?: string | null;
 }
 
 export function AvatarUploadField({
   id = "avatar-upload",
   value,
   name = "User",
+  previewUrl,
+  isRemoved = false,
+  onFileSelect,
+  onRemove,
   onChange,
   maxSizeMb = 5,
   disabled = false,
+  isSaving = false,
+  externalError,
 }: AvatarUploadFieldProps) {
   const [isDragging, setIsDragging] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [previewOverride, setPreviewOverride] = useState<string | null>(null);
+  const [stagedUrl, setStagedUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const activePreview = previewOverride || (value ? resolveStorageUrl(value) : null);
+  // Clean up staged object URL on unmount or replacement
+  useEffect(() => {
+    return () => {
+      if (stagedUrl) {
+        URL.revokeObjectURL(stagedUrl);
+      }
+    };
+  }, [stagedUrl]);
 
-  const initials = name
-    .trim()
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() || "")
-    .join("") || "U";
+  // Reset internal staged preview when externally cleared
+  useEffect(() => {
+    if (isRemoved || previewUrl === null) {
+      if (stagedUrl) {
+        URL.revokeObjectURL(stagedUrl);
+        setStagedUrl(null);
+      }
+    }
+  }, [isRemoved, previewUrl, stagedUrl]);
 
-  const processFile = async (file: File) => {
+  const activePreview = isRemoved
+    ? null
+    : (previewUrl !== undefined ? previewUrl : stagedUrl || (value ? resolveStorageUrl(value) : null));
+
+  const initials =
+    name
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((part) => part[0]?.toUpperCase() || "")
+      .join("") || "U";
+
+  const validateAndStageFile = async (file: File) => {
     setError(null);
 
+    if (!file || file.size === 0) {
+      setError("The selected file is empty.");
+      return;
+    }
+
     const validTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
-    if (!validTypes.includes(file.type.toLowerCase())) {
-      setError("Please select a valid image file (PNG, JPG, or WebP).");
+    const fileType = file.type.toLowerCase();
+    const fileExt = file.name.split(".").pop()?.toLowerCase();
+    const validExts = ["jpg", "jpeg", "png", "webp"];
+
+    if (!validTypes.includes(fileType) && (!fileExt || !validExts.includes(fileExt))) {
+      setError("Invalid image format. Allowed formats: PNG, JPG, or WebP.");
       return;
     }
 
-    if (file.size > maxSizeMb * 1024 * 1024) {
-      setError(`File exceeds ${maxSizeMb}MB maximum limit.`);
+    const maxBytes = maxSizeMb * 1024 * 1024;
+    if (file.size > maxBytes) {
+      const sizeMb = (file.size / (1024 * 1024)).toFixed(1);
+      setError(`File size (${sizeMb}MB) exceeds the maximum allowed limit of ${maxSizeMb}MB.`);
       return;
     }
 
-    const localUrl = URL.createObjectURL(file);
-    setPreviewOverride(localUrl);
-    setIsUploading(true);
-
+    // Verify file is a valid decodable image
     try {
-      const result = await uploadService.uploadImage(file, "profile");
-      onChange(result.file_path);
+      await new Promise<void>((resolve, reject) => {
+        const img = new Image();
+        const testUrl = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(testUrl);
+          resolve();
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(testUrl);
+          reject(new Error("File appears to be corrupted or not a readable image."));
+        };
+        img.src = testUrl;
+      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to upload avatar photo.");
-      setPreviewOverride(null);
-    } finally {
-      setIsUploading(false);
+      setError(err instanceof Error ? err.message : "Unable to read image file.");
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+      return;
+    }
+
+    // Validation passed: create local preview and stage without sending API request
+    if (stagedUrl) {
+      URL.revokeObjectURL(stagedUrl);
+    }
+    const localUrl = URL.createObjectURL(file);
+    setStagedUrl(localUrl);
+
+    if (onFileSelect) {
+      onFileSelect(file);
     }
   };
 
   const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!disabled && !isUploading) {
+    if (!disabled && !isSaving) {
       setIsDragging(true);
     }
   };
@@ -82,35 +145,44 @@ export function AvatarUploadField({
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
-    if (disabled || isUploading) return;
+    if (disabled || isSaving) return;
 
     const file = e.dataTransfer.files?.[0];
     if (file) {
-      void processFile(file);
+      void validateAndStageFile(file);
     }
   };
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      void processFile(file);
+      void validateAndStageFile(file);
     }
   };
 
   const handleRemove = (e: React.MouseEvent) => {
     e.stopPropagation();
-    setPreviewOverride(null);
-    onChange("");
+    if (stagedUrl) {
+      URL.revokeObjectURL(stagedUrl);
+      setStagedUrl(null);
+    }
+    setError(null);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
+    onFileSelect?.(null);
+    onRemove?.();
+    onChange?.("");
   };
 
   const triggerSelect = () => {
-    if (!disabled && !isUploading) {
+    if (!disabled && !isSaving) {
       fileInputRef.current?.click();
     }
   };
+
+  const displayedError = error || externalError;
+  const isStaged = Boolean(stagedUrl || (previewUrl && previewUrl !== (value ? resolveStorageUrl(value) : null)));
 
   return (
     <div className="account-avatar-card">
@@ -121,11 +193,11 @@ export function AvatarUploadField({
         accept="image/png,image/jpeg,image/webp"
         style={{ display: "none" }}
         onChange={handleFileChange}
-        disabled={disabled || isUploading}
+        disabled={disabled || isSaving}
       />
 
       <div
-        className={`account-avatar-interactive ${isDragging ? "is-dragging" : ""} ${isUploading ? "is-uploading" : ""}`}
+        className={`account-avatar-interactive ${isDragging ? "is-dragging" : ""} ${isSaving ? "is-uploading" : ""}`}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
@@ -155,10 +227,10 @@ export function AvatarUploadField({
 
           {/* Hover / Drag Overlay */}
           <div className="account-avatar-overlay">
-            {isUploading ? (
+            {isSaving ? (
               <div className="account-avatar-overlay__content">
                 <Loader2 size={24} className="avatar-spin" />
-                <span>Uploading…</span>
+                <span>Saving…</span>
               </div>
             ) : isDragging ? (
               <div className="account-avatar-overlay__content">
@@ -179,11 +251,29 @@ export function AvatarUploadField({
         <div className="account-avatar-meta__info">
           <strong className="account-avatar-title">Profile Photo</strong>
           <p className="account-avatar-desc">
-            Drag and drop a new picture, or browse your files.
+            Drag and drop a new picture, or browse your files. Photo changes will be applied when saving your profile.
           </p>
           <span className="account-avatar-hint">
             PNG, JPG, or WebP · Up to {maxSizeMb}MB
           </span>
+
+          {isStaged && !isRemoved && (
+            <div>
+              <span className="account-avatar-staged-badge">
+                <CheckCircle2 size={13} />
+                Photo staged (click Save Profile Changes to apply)
+              </span>
+            </div>
+          )}
+
+          {isRemoved && (
+            <div>
+              <span className="account-avatar-removed-badge">
+                <Trash2 size={13} />
+                Photo marked for removal
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="account-avatar-actions">
@@ -191,17 +281,17 @@ export function AvatarUploadField({
             type="button"
             className="button button--outline button--sm"
             onClick={triggerSelect}
-            disabled={disabled || isUploading}
+            disabled={disabled || isSaving}
           >
             <Camera size={14} />
-            <span>Upload New</span>
+            <span>{activePreview ? "Choose Different" : "Upload New"}</span>
           </button>
           {activePreview ? (
             <button
               type="button"
               className="button button--ghost button--sm account-avatar-remove-btn"
               onClick={handleRemove}
-              disabled={disabled || isUploading}
+              disabled={disabled || isSaving}
               title="Remove profile photo"
             >
               <Trash2 size={14} />
@@ -210,12 +300,13 @@ export function AvatarUploadField({
           ) : null}
         </div>
 
-        {error && (
+        {displayedError && (
           <p className="account-avatar-error" role="alert">
-            {error}
+            {displayedError}
           </p>
         )}
       </div>
     </div>
   );
 }
+
