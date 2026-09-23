@@ -7,6 +7,7 @@ import { Button } from "../common/Button";
 import { ROLE_LABEL } from "../../lib/authz";
 import { SearchBar } from "./SearchBar";
 import { NotificationPanel } from "../notifications/NotificationPanel";
+import { resolveStorageUrl } from "../../utils/storage";
 
 interface HeaderProps {
   mobileNavigationOpen: boolean;
@@ -150,7 +151,17 @@ export function Header({ mobileNavigationOpen, navigationCollapsed, onNavigation
             ref={accountTriggerRef}
             type="button"
           >
-            <span className="operator__avatar" aria-hidden="true">{initials(profile?.name || "?")}</span>
+            <span className="operator__avatar" aria-hidden="true">
+              {profile?.avatarUrl || profile?.avatar ? (
+                <img
+                  src={profile.avatarUrl || resolveStorageUrl(profile.avatar)}
+                  alt={profile.name || "Profile"}
+                  className="operator__avatar-img"
+                />
+              ) : (
+                initials(profile?.name || "?")
+              )}
+            </span>
             <span className="operator__identity">
               <strong>{profile?.name || "Loading..."}</strong>
               <small>{profile?.role ? (ROLE_LABEL[profile.role] ?? profile.role.replaceAll("_", " ")) : ""}</small>

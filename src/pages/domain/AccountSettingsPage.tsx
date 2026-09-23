@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   Building2,
@@ -19,6 +19,7 @@ import { PasswordField } from "../../components/auth/PasswordField";
 import { AvatarUploadField } from "../../components/common/AvatarUploadField";
 import { useAuth } from "../../context/AuthContext";
 import { useApp } from "../../context/AppContext";
+import { uploadService } from "../../services/uploadService";
 import { ROLE_LABEL } from "../../lib/authz";
 import type { DashboardSettings, MapLayer } from "../../types";
 
@@ -43,7 +44,7 @@ const MAP_LAYERS: { id: MapLayer; label: string }[] = [
 export function AccountSettingsPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { profile, signOut, refreshProfile } = useAuth();
+  const { profile, user, signOut, refreshProfile } = useAuth();
   const { settings, updateSettings, showToast } = useApp();
 
   const isSettings = location.pathname.startsWith("/account/settings");
@@ -54,28 +55,215 @@ export function AccountSettingsPage() {
   const [prefDraft, setPrefDraft] = useState<DashboardSettings>(settings);
   const [isSavingPrefs, setIsSavingPrefs] = useState(false);
 
-  // Avatar state
-  const [userAvatar, setUserAvatar] = useState<string | null>(profile?.avatar ?? null);
+  // Identity profile form state
+  const [firstName, setFirstName] = useState("");
+  const [middleName, setMiddleName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [positionTitle, setPositionTitle] = useState("");
+  const [avatarFile, setAvatarFile] = useState<File | null>(null);
+  const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
+  const [removeAvatar, setRemoveAvatar] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  // Track which user_id we have seeded the form for, to re-seed on user change
+  const [seededForUserId, setSeededForUserId] = useState<string | null>(null);
 
-  const handleAvatarChange = async (newPath: string) => {
-    setUserAvatar(newPath);
+  // Helper to derive field values from the current auth context
+  const deriveFieldsFromContext = () => ({
+    first: (user?.first_name ?? "").trim(),
+    middle: (user?.middle_name ?? "").trim(),
+    last: (user?.last_name ?? "").trim(),
+    position: (user?.position_title ?? "").trim(),
+  });
+
+  // Seed form fields from auth context whenever the signed-in user changes identity
+  useEffect(() => {
+    const uid = user?.user_id ?? null;
+    if (uid && uid !== seededForUserId) {
+      const vals = deriveFieldsFromContext();
+      setFirstName(vals.first);
+      setMiddleName(vals.middle);
+      setLastName(vals.last);
+      setPositionTitle(vals.position);
+      setSeededForUserId(uid);
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.user_id]);
+
+  // Clean up object URL preview on unmount
+  useEffect(() => {
+    return () => {
+      if (avatarPreview) {
+        URL.revokeObjectURL(avatarPreview);
+      }
+    };
+  }, [avatarPreview]);
+
+  const handleAvatarSelect = (file: File | null) => {
+    if (avatarPreview) {
+      URL.revokeObjectURL(avatarPreview);
+    }
+    if (file) {
+      const url = URL.createObjectURL(file);
+      setAvatarFile(file);
+      setAvatarPreview(url);
+      setRemoveAvatar(false);
+    } else {
+      setAvatarFile(null);
+      setAvatarPreview(null);
+    }
+    setFieldErrors((prev) => {
+      const next = { ...prev };
+      delete next.avatar;
+      return next;
+    });
+  };
+
+  const handleAvatarRemove = () => {
+    if (avatarPreview) {
+      URL.revokeObjectURL(avatarPreview);
+    }
+    setAvatarFile(null);
+    setAvatarPreview(null);
+    setRemoveAvatar(true);
+  };
+
+  const handleDiscardProfile = () => {
+    if (avatarPreview) {
+      URL.revokeObjectURL(avatarPreview);
+    }
+    const vals = deriveFieldsFromContext();
+    setFirstName(vals.first);
+    setMiddleName(vals.middle);
+    setLastName(vals.last);
+    setPositionTitle(vals.position);
+    setAvatarFile(null);
+    setAvatarPreview(null);
+    setRemoveAvatar(false);
+    setFieldErrors({});
+  };
+
+  const currentFirst = (user?.first_name || (profile?.name ? profile.name.trim().split(/\s+/)[0] : "") || "").trim();
+  const currentMiddle = (user?.middle_name || "").trim();
+  const currentLast = (user?.last_name || (profile?.name && profile.name.trim().split(/\s+/).length > 1 ? profile.name.trim().split(/\s+/).slice(1).join(" ") : "") || "").trim();
+  const currentPosition = (user?.position_title || "").trim();
+
+  const isNameChanged =
+    firstName.trim() !== currentFirst ||
+    middleName.trim() !== currentMiddle ||
+    lastName.trim() !== currentLast ||
+    positionTitle.trim() !== currentPosition;
+
+  const isAvatarChanged = avatarFile !== null || removeAvatar;
+  const isProfileDirty = isNameChanged || isAvatarChanged;
+
+  const validateProfileForm = (): boolean => {
+    const errors: Record<string, string> = {};
+
+    const trimmedFirst = firstName.trim();
+    if (!trimmedFirst) {
+      errors.firstName = "First name is required.";
+    } else if (trimmedFirst.length < 2) {
+      errors.firstName = "First name must be at least 2 characters.";
+    } else if (trimmedFirst.length > 100) {
+      errors.firstName = "First name cannot exceed 100 characters.";
+    } else if (!/^[\p{L}\s.'-]+$/u.test(trimmedFirst)) {
+      errors.firstName = "First name contains invalid characters.";
+    }
+
+    const trimmedLast = lastName.trim();
+    if (!trimmedLast) {
+      errors.lastName = "Last name is required.";
+    } else if (trimmedLast.length < 2) {
+      errors.lastName = "Last name must be at least 2 characters.";
+    } else if (trimmedLast.length > 100) {
+      errors.lastName = "Last name cannot exceed 100 characters.";
+    } else if (!/^[\p{L}\s.'-]+$/u.test(trimmedLast)) {
+      errors.lastName = "Last name contains invalid characters.";
+    }
+
+    const trimmedMiddle = middleName.trim();
+    if (trimmedMiddle && trimmedMiddle.length > 100) {
+      errors.middleName = "Middle name cannot exceed 100 characters.";
+    } else if (trimmedMiddle && !/^[\p{L}\s.'-]+$/u.test(trimmedMiddle)) {
+      errors.middleName = "Middle name contains invalid characters.";
+    }
+
+    const trimmedPosition = positionTitle.trim();
+    if (trimmedPosition && trimmedPosition.length > 100) {
+      errors.positionTitle = "Position title cannot exceed 100 characters.";
+    }
+
+    if (avatarFile) {
+      const validTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+      if (!validTypes.includes(avatarFile.type.toLowerCase())) {
+        errors.avatar = "Avatar must be a PNG, JPG, or WebP image.";
+      } else if (avatarFile.size > 5 * 1024 * 1024) {
+        errors.avatar = "Avatar file size cannot exceed 5MB.";
+      }
+    }
+
+    setFieldErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleSaveProfile = async (e: FormEvent) => {
+    e.preventDefault();
     if (!profile?.id) return;
+
+    if (!validateProfileForm()) {
+      showToast("Please correct the errors in the profile form before saving.", "error");
+      return;
+    }
+
+    setIsSavingProfile(true);
     try {
-      const parts = (profile.name || "User").split(" ");
-      const firstName = parts[0] || "User";
-      const lastName = parts.slice(1).join(" ") || "Member";
+      let resolvedAvatarPath: string | null | undefined = undefined;
+
+      // Only perform the API upload request when the user actually saves the profile
+      if (avatarFile) {
+        const uploadResult = await uploadService.uploadImage(avatarFile, "profile");
+        resolvedAvatarPath = uploadResult.file_path;
+      } else if (removeAvatar) {
+        resolvedAvatarPath = null;
+      }
+
       await adminAccessApi.updateUser(profile.id, {
-        first_name: firstName,
-        last_name: lastName,
+        first_name: firstName.trim(),
+        middle_name: middleName.trim() || null,
+        last_name: lastName.trim(),
+        position_title: positionTitle.trim() || null,
         email: profile.email,
-        avatar_path: newPath || null,
+        ...(resolvedAvatarPath !== undefined ? { avatar_path: resolvedAvatarPath } : {}),
       });
+
       await refreshProfile();
-      showToast("Profile photo updated successfully.", "success");
-    } catch {
-      showToast("Could not save profile photo.", "error");
+
+      // After refreshProfile() updates the user/profile context, re-seed form fields
+      // so the header name and form inputs both reflect the saved values immediately.
+      // We need to read from the API response directly here since the context
+      // update via refreshProfile() is async - the form will sync when user changes.
+      setFirstName(firstName.trim());
+      setMiddleName(middleName.trim());
+      setLastName(lastName.trim());
+      setPositionTitle(positionTitle.trim());
+
+      if (avatarPreview) {
+        URL.revokeObjectURL(avatarPreview);
+      }
+      setAvatarFile(null);
+      setAvatarPreview(null);
+      setRemoveAvatar(false);
+      setFieldErrors({});
+      showToast("Profile details updated successfully.", "success");
+    } catch (err) {
+      const msg = errorMessage(err, "Failed to save profile changes.");
+      showToast(msg, "error");
+    } finally {
+      setIsSavingProfile(false);
     }
   };
+
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
@@ -177,53 +365,182 @@ export function AccountSettingsPage() {
               </span>
               <div>
                 <h2 id="account-profile-title">Identity Profile</h2>
-                <p>This information is tied to your authenticated MangroScan organizational account.</p>
+                <p>Manage your personal profile details and authenticated account information.</p>
               </div>
             </header>
 
-            <div style={{ marginBottom: "20px" }}>
-              <AvatarUploadField
-                id="personal-avatar"
-                name={profile?.name || "User"}
-                value={userAvatar}
-                onChange={handleAvatarChange}
-                maxSizeMb={5}
-              />
-            </div>
+            <form onSubmit={handleSaveProfile} noValidate className="account-profile-form">
+              <div style={{ marginBottom: "24px" }}>
+                <AvatarUploadField
+                  id="personal-avatar"
+                  name={`${firstName} ${lastName}`.trim() || profile?.name || "User"}
+                  value={profile?.avatar}
+                  previewUrl={removeAvatar ? null : avatarPreview}
+                  isRemoved={removeAvatar}
+                  isSaving={isSavingProfile}
+                  onFileSelect={handleAvatarSelect}
+                  onRemove={handleAvatarRemove}
+                  maxSizeMb={5}
+                  disabled={isSavingProfile}
+                  externalError={fieldErrors.avatar}
+                />
+              </div>
 
-            <dl className="account-profile-details">
-              <div>
-                <dt>Full name</dt>
-                <dd>{profile?.name || "Unavailable"}</dd>
-              </div>
-              <div>
-                <dt>Email address</dt>
-                <dd>{profile?.email || "Unavailable"}</dd>
-              </div>
-              <div>
-                <dt>Organization</dt>
-                <dd>{profile?.organization || "Not assigned"}</dd>
-              </div>
-              <div>
-                <dt>Assigned role</dt>
-                <dd>{roleLabel}</dd>
-              </div>
-              <div>
-                <dt>Account status</dt>
-                <dd>
-                  <span className={`account-status account-status--${profile?.status || "unknown"}`}>
-                    {profile?.status || "Active"}
+              {/* Editable Profile Fields */}
+              <div className="account-form-grid">
+                <label className="field">
+                  <span>
+                    First Name <span className="field-required">*</span>
                   </span>
-                </dd>
-              </div>
-            </dl>
+                  <input
+                    type="text"
+                    value={firstName}
+                    onChange={(e) => {
+                      setFirstName(e.target.value);
+                      if (fieldErrors.firstName) {
+                        setFieldErrors((prev) => ({ ...prev, firstName: "" }));
+                      }
+                    }}
+                    placeholder="Enter first name"
+                    disabled={isSavingProfile}
+                    required
+                  />
+                  {fieldErrors.firstName && (
+                    <span className="app-field__error">{fieldErrors.firstName}</span>
+                  )}
+                </label>
 
-            <div className="account-profile-note">
-              <Building2 size={17} />
-              <p>
-                Organization memberships and mission privileges are administered according to institutional security policy.
-              </p>
-            </div>
+                <label className="field">
+                  <span>
+                    Middle Name <small style={{ color: "var(--text-muted)" }}>(Optional)</small>
+                  </span>
+                  <input
+                    type="text"
+                    value={middleName}
+                    onChange={(e) => {
+                      setMiddleName(e.target.value);
+                      if (fieldErrors.middleName) {
+                        setFieldErrors((prev) => ({ ...prev, middleName: "" }));
+                      }
+                    }}
+                    placeholder="Enter middle name"
+                    disabled={isSavingProfile}
+                  />
+                  {fieldErrors.middleName && (
+                    <span className="app-field__error">{fieldErrors.middleName}</span>
+                  )}
+                </label>
+
+                <label className="field">
+                  <span>
+                    Last Name <span className="field-required">*</span>
+                  </span>
+                  <input
+                    type="text"
+                    value={lastName}
+                    onChange={(e) => {
+                      setLastName(e.target.value);
+                      if (fieldErrors.lastName) {
+                        setFieldErrors((prev) => ({ ...prev, lastName: "" }));
+                      }
+                    }}
+                    placeholder="Enter last name"
+                    disabled={isSavingProfile}
+                    required
+                  />
+                  {fieldErrors.lastName && (
+                    <span className="app-field__error">{fieldErrors.lastName}</span>
+                  )}
+                </label>
+
+                <label className="field">
+                  <span>
+                    Position / Role Title <small style={{ color: "var(--text-muted)" }}>(Optional)</small>
+                  </span>
+                  <input
+                    type="text"
+                    value={positionTitle}
+                    onChange={(e) => {
+                      setPositionTitle(e.target.value);
+                      if (fieldErrors.positionTitle) {
+                        setFieldErrors((prev) => ({ ...prev, positionTitle: "" }));
+                      }
+                    }}
+                    placeholder="e.g. Senior Remote Sensing Specialist"
+                    disabled={isSavingProfile}
+                  />
+                  {fieldErrors.positionTitle && (
+                    <span className="app-field__error">{fieldErrors.positionTitle}</span>
+                  )}
+                </label>
+              </div>
+
+              {/* Read-Only Institutional Metadata */}
+              <div className="account-meta-section">
+                <h3 className="account-meta-title">Institutional Account Details</h3>
+                <dl className="account-profile-details">
+                  <div>
+                    <dt>Email address</dt>
+                    <dd className="account-readonly-field">
+                      <span>{profile?.email || "Unavailable"}</span>
+                      <small className="account-readonly-badge">SSO Protected</small>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Organization</dt>
+                    <dd>{profile?.organization || "Not assigned"}</dd>
+                  </div>
+                  <div>
+                    <dt>Assigned role</dt>
+                    <dd>{roleLabel}</dd>
+                  </div>
+                  <div>
+                    <dt>Account status</dt>
+                    <dd>
+                      <span className={`account-status account-status--${profile?.status || "unknown"}`}>
+                        {profile?.status || "Active"}
+                      </span>
+                    </dd>
+                  </div>
+                </dl>
+              </div>
+
+              <div className="account-profile-note">
+                <Building2 size={17} />
+                <p>
+                  Institutional affiliations, email identities, and operational security clearances are administered by your organization's IT security controller.
+                </p>
+              </div>
+
+              {/* Form Action Controls */}
+              <div
+                className="account-settings-actions"
+                style={{
+                  gap: "12px",
+                  display: "flex",
+                  justifyContent: "flex-end",
+                  alignItems: "center",
+                }}
+              >
+                {isProfileDirty && (
+                  <button
+                    type="button"
+                    className="button button--ghost"
+                    onClick={handleDiscardProfile}
+                    disabled={isSavingProfile}
+                  >
+                    Discard Changes
+                  </button>
+                )}
+                <Button
+                  disabled={!isProfileDirty || isSavingProfile}
+                  icon={<CheckCircle2 size={16} />}
+                  type="submit"
+                >
+                  {isSavingProfile ? "Saving Profile…" : "Save Profile Changes"}
+                </Button>
+              </div>
+            </form>
           </section>
         )}
 
