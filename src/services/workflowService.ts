@@ -53,9 +53,12 @@ export const workflowService = {
         : Promise.resolve([]),
     ]);
 
+    const isApproved = Boolean(detail.mission.approved_by) || detail.mission.status === "approved";
+    const missionStatus = isApproved && detail.mission.status === "planned" ? "approved" : detail.mission.status;
     return {
       mission: {
         ...detail.mission,
+        status: missionStatus,
         title: detail.mission.mission_title,
         objective: detail.mission.mission_objective,
         coverage_target_ha: detail.mission.coverage_target_hectares ?? 0,
