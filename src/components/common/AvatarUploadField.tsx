@@ -45,19 +45,20 @@ export function AvatarUploadField({
     };
   }, [stagedUrl]);
 
-  // Reset internal staged preview when externally cleared
+  // Reset internal staged preview only when explicitly removed
   useEffect(() => {
-    if (isRemoved || previewUrl === null) {
+    if (isRemoved) {
       if (stagedUrl) {
         URL.revokeObjectURL(stagedUrl);
         setStagedUrl(null);
       }
     }
-  }, [isRemoved, previewUrl, stagedUrl]);
+  }, [isRemoved, stagedUrl]);
 
+  // Priority: isRemoved → explicit previewUrl string → stagedUrl → persisted value
   const activePreview = isRemoved
     ? null
-    : (previewUrl !== undefined ? previewUrl : stagedUrl || (value ? resolveStorageUrl(value) : null));
+    : previewUrl || stagedUrl || (value ? resolveStorageUrl(value) : null);
 
   const initials =
     name

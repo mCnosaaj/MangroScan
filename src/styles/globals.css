@@ -3493,8 +3493,9 @@ tbody tr:hover { background: color-mix(in srgb,var(--primary-soft) 34%,var(--sur
 }
 .account-avatar-fallback {
   align-items: center;
-  background: linear-gradient(135deg, var(--primary) 0%, color-mix(in srgb, var(--primary) 70%, #0d281e) 100%);
-  color: #ffffff;
+  background: var(--surface);
+  border: 2px solid var(--border);
+  color: var(--text-muted);
   display: flex;
   font-size: 28px;
   font-weight: 750;
