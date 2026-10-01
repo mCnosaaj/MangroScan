@@ -49,11 +49,17 @@ export function createPlatformApi(client: ApiClient) {
     async capabilities(): Promise<ApiCapabilities> {
       return (await client.request<ApiEnvelope<ApiCapabilities>>("/meta/capabilities", { auth: false })).data;
     },
-    async fastApiHealth(url = "http://127.0.0.1:8001/api/v1/health"): Promise<FastApiHealth> {
+    async fastApiHealth(url?: string): Promise<FastApiHealth> {
+      const targetUrl =
+        url ||
+        (typeof window !== "undefined" && window.location.port === "5173"
+          ? "/ai-api/api/v1/health"
+          : "http://127.0.0.1:8001/api/v1/health");
+
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 4000);
       try {
-        const response = await fetch(url, { signal: controller.signal });
+        const response = await fetch(targetUrl, { signal: controller.signal });
         if (!response.ok) {
           return { status: "degraded" };
         }
