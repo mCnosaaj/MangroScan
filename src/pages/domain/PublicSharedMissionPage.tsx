@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
-import { AlertCircle, Trees, ShieldCheck, Activity, MapPin, Calendar, Compass, ArrowLeft } from "lucide-react";
+import { AlertCircle, Trees, ShieldCheck, Activity, MapPin, Calendar, Compass, LogIn } from "lucide-react";
 import { shareLinksService, type PublicSharedMission } from "../../services/shareLinksService";
 import { BrandLogo } from "../../components/common/BrandLogo";
 import { StatusBadge } from "../../components/common/StatusBadge";
@@ -56,16 +56,17 @@ export function PublicSharedMissionPage() {
         <div>
           <Link
             to="/login"
+            className="button button--outline"
             style={{
               fontSize: "12px",
-              fontWeight: 650,
-              color: "var(--primary)",
-              textDecoration: "none",
+              height: "32px",
+              padding: "0 14px",
               display: "inline-flex",
               alignItems: "center",
               gap: "6px",
             }}
           >
+            <LogIn size={13} /> Sign In
           </Link>
         </div>
       </header>
