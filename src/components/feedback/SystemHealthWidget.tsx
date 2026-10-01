@@ -126,13 +126,21 @@ export function SystemHealthWidget({ compact = false, className = "" }: SystemHe
     },
     {
       name: "YOLO Tree Detection",
-      desc: fastApiHealth?.models_loaded?.detection ? "best.onnx (ONNX Runtime)" : "Unloaded",
+      desc: fastApiHealth?.microservices?.yolo_detection?.name
+        ? `${fastApiHealth.microservices.yolo_detection.name} (${fastApiHealth.microservices.yolo_detection.runtime || "ONNX"})`
+        : fastApiHealth?.models_loaded?.detection
+          ? "best.onnx (ONNX Runtime)"
+          : "Unloaded",
       icon: Sparkles,
       status: serviceStatus.yoloDetection,
     },
     {
       name: "Species Classification",
-      desc: fastApiHealth?.models_loaded?.classification ? "best.pt (PyTorch Device)" : "Unloaded",
+      desc: fastApiHealth?.microservices?.species_classification?.name
+        ? `${fastApiHealth.microservices.species_classification.name} (${fastApiHealth.microservices.species_classification.device || "PyTorch"})`
+        : fastApiHealth?.models_loaded?.classification
+          ? "best.pt (PyTorch Device)"
+          : "Unloaded",
       icon: Activity,
       status: serviceStatus.speciesClassification,
     },
