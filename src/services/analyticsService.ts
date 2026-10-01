@@ -179,35 +179,77 @@ export interface AnalysisPayload {
 }
 
 export async function getResearcherAnalysisScopes(): Promise<ResearcherAnalysisScope> {
-  const [sites, missions, models] = await Promise.all([
-    surveyPlanningApi.listSites({ per_page: 100 }), operationsApi.listMissions({ per_page: 100 }), aiApi.listModels(),
+  const [sitesResult, missionsResult, modelsResult] = await Promise.allSettled([
+    surveyPlanningApi.listSites({ per_page: 100 }),
+    operationsApi.listMissions({ per_page: 100 }),
+    aiApi.listModels(),
   ]);
+
+  const sites = sitesResult.status === "fulfilled" ? sitesResult.value : [];
+  const missions = missionsResult.status === "fulfilled" ? missionsResult.value : [];
+  const models = modelsResult.status === "fulfilled" ? modelsResult.value : [];
+
   const siteNames = new Map(sites.map((site) => [site.site_id, site.site_name]));
-  const modelDetails = await Promise.all(models.map((model) => aiApi.getModel(model.model_id)));
-  const modelVersions = modelDetails.flatMap(({ model, versions }) => versions.map((version) => ({
-    model_version_id: version.model_version_id, version_label: version.version_label, model_name: model.model_name, task_type: model.model_type,
-  })));
-  const scopedMissions = await Promise.all(missions.map(async (mission) => {
-    const [flights, trees] = await Promise.all([
-      operationsApi.listFlights(mission.mission_id, { per_page: 100 }), resultsApi.listTrees({ mission_id: mission.mission_id, per_page: 100 }),
-    ]);
-    return {
-      site_id: mission.site_id, site_name: siteNames.get(mission.site_id) ?? "Unknown site", mission_id: mission.mission_id,
-      mission_code: mission.mission_code, mission_title: mission.mission_title, mission_status: mission.status,
-      planned_start: mission.planned_start_at ?? "", coverage_target_ha: mission.coverage_target_hectares ?? null,
-      coverage_completed_ha: Number(mission.coverage_completed_hectares ?? 0),
-      result_counts: {
-        tree_detection: trees.length,
-        species_classification: trees.filter((tree) => tree.final_species_id).length,
-        canopy_height: trees.filter((tree) => tree.final_height_meters != null).length,
-        age_approximation: trees.filter((tree) => tree.final_estimated_age_years != null).length,
-      },
-      flights: flights.map((flight) => ({ flight_session_id: flight.flight_session_id, flight_code: flight.flight_code, status: flight.status, review_status: flight.status, started_at: flight.started_at ?? null })),
-      model_versions: modelVersions,
-    };
-  }));
+  const modelDetails = (
+    await Promise.allSettled(models.map((model) => aiApi.getModel(model.model_id)))
+  )
+    .filter((res): res is PromiseFulfilledResult<Awaited<ReturnType<typeof aiApi.getModel>>> => res.status === "fulfilled")
+    .map((res) => res.value);
+
+  const modelVersions = modelDetails.flatMap(({ model, versions }) =>
+    versions.map((version) => ({
+      model_version_id: version.model_version_id,
+      version_label: version.version_label,
+      model_name: model.model_name,
+      task_type: model.model_type,
+    })),
+  );
+
+  const scopedMissions = await Promise.all(
+    missions.map(async (mission) => {
+      const [flightsResult, treesResult] = await Promise.allSettled([
+        operationsApi.listFlights(mission.mission_id, { per_page: 100 }),
+        resultsApi.listTrees({ mission_id: mission.mission_id, per_page: 100 }),
+      ]);
+      const flights = flightsResult.status === "fulfilled" ? flightsResult.value : [];
+      const trees = treesResult.status === "fulfilled" ? treesResult.value : [];
+
+      return {
+        site_id: mission.site_id,
+        site_name: siteNames.get(mission.site_id) ?? "Unknown site",
+        mission_id: mission.mission_id,
+        mission_code: mission.mission_code,
+        mission_title: mission.mission_title,
+        mission_status: mission.status,
+        planned_start: mission.planned_start_at ?? "",
+        coverage_target_ha: mission.coverage_target_hectares ?? null,
+        coverage_completed_ha: Number(mission.coverage_completed_hectares ?? 0),
+        result_counts: {
+          tree_detection: trees.length,
+          species_classification: trees.filter((tree) => tree.final_species_id).length,
+          canopy_height: trees.filter((tree) => tree.final_height_meters != null).length,
+          age_approximation: trees.filter((tree) => tree.final_estimated_age_years != null).length,
+        },
+        flights: flights.map((flight) => ({
+          flight_session_id: flight.flight_session_id,
+          flight_code: flight.flight_code,
+          status: flight.status,
+          review_status: flight.status,
+          started_at: flight.started_at ?? null,
+        })),
+        model_versions: modelVersions,
+      };
+    }),
+  );
+
   return {
-    sites: sites.map((site) => ({ site_id: site.site_id, site_code: site.site_code, site_name: site.site_name, status: site.status, mission_count: missions.filter((mission) => mission.site_id === site.site_id).length })),
+    sites: sites.map((site) => ({
+      site_id: site.site_id,
+      site_code: site.site_code,
+      site_name: site.site_name,
+      status: site.status,
+      mission_count: missions.filter((mission) => mission.site_id === site.site_id).length,
+    })),
     missions: scopedMissions,
   };
 }
@@ -215,12 +257,20 @@ export async function getResearcherAnalysisScopes(): Promise<ResearcherAnalysisS
 export async function getAnalysisPayload(kind: AnalysisKind, filters: AnalysisFilters): Promise<AnalysisPayload> {
   const missionDetail = await operationsApi.getMission(filters.missionId);
   const mission = missionDetail.mission;
-  const [siteDetail, flights, rawTrees, treeMap, boundaries, jobs] = await Promise.all([
-    surveyPlanningApi.getSite(mission.site_id), operationsApi.listFlights(mission.mission_id, { per_page: 100 }),
+  const [siteDetailResult, flightsResult, rawTreesResult, treeMapResult, boundariesResult, jobsResult] = await Promise.allSettled([
+    surveyPlanningApi.getSite(mission.site_id),
+    operationsApi.listFlights(mission.mission_id, { per_page: 100 }),
     resultsApi.listTrees({ mission_id: mission.mission_id, ...(filters.flightId ? { flight_id: filters.flightId } : {}), ...(filters.validationStatus && ["unvalidated", "validated", "corrected", "rejected"].includes(filters.validationStatus) ? { validation_status: filters.validationStatus } : {}), ...(filters.confidenceMin !== undefined ? { min_confidence: filters.confidenceMin } : {}), per_page: 100 }),
-    resultsApi.getTreeGeoJson(mission.mission_id), surveyPlanningApi.listBoundaries(mission.site_id), aiApi.listJobs({ mission_id: mission.mission_id, per_page: 100 }),
+    resultsApi.getTreeGeoJson(mission.mission_id),
+    surveyPlanningApi.listBoundaries(mission.site_id),
+    aiApi.listJobs({ mission_id: mission.mission_id, per_page: 100 }),
   ]);
-  const site = siteDetail.site;
+  const site = siteDetailResult.status === "fulfilled" ? siteDetailResult.value.site : { site_id: mission.site_id, site_code: "SITE", site_name: "Survey Site" };
+  const flights = flightsResult.status === "fulfilled" ? flightsResult.value : [];
+  const rawTrees = rawTreesResult.status === "fulfilled" ? rawTreesResult.value : [];
+  const treeMap = treeMapResult.status === "fulfilled" ? treeMapResult.value : ({ type: "FeatureCollection" as const, features: [] });
+  const boundaries = boundariesResult.status === "fulfilled" ? boundariesResult.value : [];
+  const jobs = jobsResult.status === "fulfilled" ? jobsResult.value : [];
   const flightCodes = new Map(flights.map((flight) => [flight.flight_session_id, flight.flight_code]));
   const trees = rawTrees.filter((tree) => {
     const created = new Date(tree.created_at ?? 0);
