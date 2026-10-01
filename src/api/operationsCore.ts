@@ -16,6 +16,7 @@ export function createOperationsApi(client:ApiClient){const unwrap=async<T>(requ
  createMission:async(body:MissionWrite)=>normalizeMission(await unwrap(client.request<Envelope<MissionResource>>("/missions",{method:"POST",body}))),
  getMission:async(id:string)=>{const detail=await unwrap(client.request<Envelope<MissionDetail>>(`/missions/${id}`));return{...detail,mission:normalizeMission(detail.mission)};},
  updateMission:async(id:string,body:MissionWrite)=>normalizeMission(await unwrap(client.request<Envelope<MissionResource>>(`/missions/${id}`,{method:"PATCH",body}))),
+ deleteMission:(id:string)=>client.request<void>(`/missions/${id}`,{method:"DELETE"}),
  setMissionTeam:(id:string,members:Array<{user_id:string;team_role:TeamMemberResource["team_role"]}>)=>unwrap(client.request<Envelope<TeamMemberResource[]>>(`/missions/${id}/team`,{method:"PUT",body:{members}})),
  approveMission:async(id:string,decision:"approved"|"rejected",notes?:string)=>normalizeMission(await unwrap(client.request<Envelope<MissionResource>>(`/missions/${id}/approve`,{method:"POST",body:{decision,...(notes?{notes}:{})}}))),
  startMission:async(id:string,startedAt?:string)=>normalizeMission(await unwrap(client.request<Envelope<MissionResource>>(`/missions/${id}/start`,{method:"POST",body:startedAt?{started_at:startedAt}:{}}))),

@@ -160,6 +160,11 @@ export const capturedAssetsService = {
     await mediaApi.updateMediaQuality(id, { quality_status: qualityStatus });
   },
 
+  async remove(id: string): Promise<void> {
+    await mediaApi.deleteMedia(id);
+    finalizedSensorDatasets.delete(id);
+  },
+
   async getSignedUrl(_path: string): Promise<null> {
     return null;
   },

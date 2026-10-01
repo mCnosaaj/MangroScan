@@ -51,4 +51,23 @@ export const surveySitesService = {
         : undefined,
     });
   },
+  async update(site: SurveySite, actor: Actor): Promise<void> {
+    if (!actor.id) throw new Error("An authenticated user is required.");
+    await surveyPlanningApi.replaceSite(site.id, {
+      site_code: site.code,
+      site_name: site.name,
+      province: site.province,
+      city_municipality: site.city,
+      barangay: site.barangay || undefined,
+      area_hectares: site.areaHectares || undefined,
+      environment_type: site.environmentType,
+      access_notes: site.accessNotes || undefined,
+      center_point: site.longitude !== undefined && site.latitude !== undefined
+        ? { type: "Point", coordinates: [site.longitude, site.latitude] }
+        : undefined,
+    });
+  },
+  async remove(id: string): Promise<void> {
+    await surveyPlanningApi.deleteSite(id);
+  },
 };

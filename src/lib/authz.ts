@@ -16,13 +16,13 @@ export const ROLE_LABEL: Record<string, string> = {
 
 export const PERMISSION_CODES = [
   "organizations.manage", "users.manage", "roles.manage", "permissions.manage",
-  "drones.read", "drones.manage", "sensors.manage", "sensor_calibrations.manage",
-  "batteries.read", "ai_services.manage", "ai_models.read", "ai_models.manage",
-  "settings.manage", "audit.read", "notifications.read", "sites.read", "sites.manage",
+  "drones.read", "drones.manage", "drones.delete", "sensors.manage", "sensor_calibrations.manage",
+  "batteries.read", "batteries.manage", "ai_services.manage", "ai_models.read", "ai_models.manage",
+  "settings.manage", "audit.read", "notifications.read", "sites.read", "sites.manage", "sites.delete",
   "boundaries.manage", "plots.manage", "site_permissions.manage", "missions.read",
-  "missions.create", "missions.update", "missions.approve", "missions.complete",
+  "missions.create", "missions.update", "missions.approve", "missions.complete", "missions.delete",
   "mission_team.manage", "flights.read", "flights.create", "flights.update",
-  "flights.start", "flights.complete", "checklists.submit", "media.read", "media.upload",
+  "flights.start", "flights.complete", "checklists.submit", "media.read", "media.upload", "media.delete",
   "media.quality_review", "processing_jobs.create", "processing_jobs.manage", "results.read",
   "results.export", "maps.read", "validation.read", "validation.create",
   "validation.record_ground_truth", "validation.decide", "validation.complete",

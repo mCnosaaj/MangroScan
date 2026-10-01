@@ -15,6 +15,7 @@ import { surveySitesService } from "../services/surveySitesService";
 import { treeObservationsService } from "../services/treeObservationsService";
 import { validationSessionsService } from "../services/validationSessionsService";
 import { notificationService } from "../services/notificationService";
+import { batteryPacksService } from "../services/batteryPacksService";
 import { defaultSettings } from "../data/mockData";
 import { emptyWorkspaceData, loadWorkspaceData, type WorkspaceData } from "./workspaceData";
 import type {
@@ -75,9 +76,19 @@ interface AppContextValue {
   deleteMission: (id: string) => void;
   transitionMission: (id: string, status: MissionStatus, reason: string, newDate?: string) => void;
 
-  addSite: (site: SurveySite) => void;
+  addSite: (site: SurveySite) => Promise<void>;
+  updateSite: (site: SurveySite) => Promise<void>;
+  deleteSite: (id: string) => Promise<void>;
   addDrone: (drone: Drone) => Promise<void>;
-  addSensor: (sensor: Sensor, droneId: string) => void;
+  updateDrone: (drone: Drone) => Promise<void>;
+  deleteDrone: (id: string) => Promise<void>;
+  addSensor: (sensor: Sensor, droneId: string) => Promise<void>;
+  updateSensor: (sensor: Sensor) => Promise<void>;
+  deleteSensor: (id: string) => Promise<void>;
+  addBatteryPack: (pack: { serialNumber: string; batteryType?: string; capacityMah?: number; voltage?: number; status?: string }) => Promise<void>;
+  updateBatteryPack: (id: string, pack: Partial<{ serialNumber: string; batteryType: string; capacityMah: number; voltage: number; status: string }>) => Promise<void>;
+  deleteBatteryPack: (id: string) => Promise<void>;
+  deleteCapturedAsset: (id: string) => Promise<void>;
   addFlightSession: (session: FlightSession) => void;
   resolveChecklistIssue: (checklistId: string, notes: string) => void;
   addValidationSession: (session: ValidationSession) => void;
@@ -362,8 +373,38 @@ export function AppProvider({ children }: PropsWithChildren) {
         .catch(() => flash("Could not update mission status.", "error"));
     },
 
-    addSite: (site) => {
-      surveySitesService.create(site, actor).then(() => surveySitesService.list().then((items) => { setSurveySites(items); flash(`${site.code} created.`); })).catch(() => flash("Could not create survey site.", "error"));
+    addSite: async (site) => {
+      try {
+        await surveySitesService.create(site, actor);
+        const items = await surveySitesService.list();
+        setSurveySites(items);
+        flash(`${site.code} created.`);
+      } catch (failure) {
+        flash(failure instanceof Error ? failure.message : "Could not create survey site.", "error");
+        throw failure;
+      }
+    },
+    updateSite: async (site) => {
+      try {
+        await surveySitesService.update(site, actor);
+        const items = await surveySitesService.list();
+        setSurveySites(items);
+        flash(`${site.name} updated successfully.`);
+      } catch (failure) {
+        flash(failure instanceof Error ? failure.message : "Could not update survey site.", "error");
+        throw failure;
+      }
+    },
+    deleteSite: async (id) => {
+      const site = surveySites.find((s) => s.id === id);
+      try {
+        await surveySitesService.remove(id);
+        setSurveySites((current) => current.filter((s) => s.id !== id));
+        flash(`${site?.name ?? "Survey site"} removed successfully.`);
+      } catch (failure) {
+        flash(failure instanceof Error ? failure.message : "Could not remove survey site.", "error");
+        throw failure;
+      }
     },
     addDrone: async (drone) => {
       try {
@@ -375,8 +416,99 @@ export function AppProvider({ children }: PropsWithChildren) {
         throw failure;
       }
     },
-    addSensor: (sensor, droneId) => {
-      sensorsService.create(sensor, actor, droneId).then(() => sensorsService.list().then((items) => { setSensors(items); flash(`${sensor.name} registered.`); })).catch(() => flash("Could not register sensor.", "error"));
+    updateDrone: async (drone) => {
+      try {
+        await dronesService.update(drone, actor);
+        setDrones(await dronesService.list());
+        flash(`${drone.name} updated successfully.`);
+      } catch (failure) {
+        flash(failure instanceof Error ? failure.message : "Could not update drone.", "error");
+        throw failure;
+      }
+    },
+    deleteDrone: async (id) => {
+      const drone = drones.find((d) => d.id === id);
+      try {
+        await dronesService.remove(id);
+        setDrones((current) => current.filter((d) => d.id !== id));
+        flash(`${drone?.name ?? "Drone"} removed successfully.`);
+      } catch (failure) {
+        flash(failure instanceof Error ? failure.message : "Could not remove drone.", "error");
+        throw failure;
+      }
+    },
+    addSensor: async (sensor, droneId) => {
+      try {
+        await sensorsService.create(sensor, actor, droneId);
+        setSensors(await sensorsService.list());
+        flash(`${sensor.name} registered.`);
+      } catch (failure) {
+        flash(failure instanceof Error ? failure.message : "Could not register sensor.", "error");
+        throw failure;
+      }
+    },
+    updateSensor: async (sensor) => {
+      try {
+        await sensorsService.update(sensor, actor);
+        setSensors(await sensorsService.list());
+        flash(`${sensor.name} updated successfully.`);
+      } catch (failure) {
+        flash(failure instanceof Error ? failure.message : "Could not update sensor.", "error");
+        throw failure;
+      }
+    },
+    deleteSensor: async (id) => {
+      const sensor = sensors.find((s) => s.id === id);
+      try {
+        await sensorsService.remove(id);
+        setSensors((current) => current.filter((s) => s.id !== id));
+        flash(`${sensor?.name ?? "Sensor"} removed successfully.`);
+      } catch (failure) {
+        flash(failure instanceof Error ? failure.message : "Could not remove sensor.", "error");
+        throw failure;
+      }
+    },
+    addBatteryPack: async (pack) => {
+      try {
+        await batteryPacksService.create(pack, actor);
+        setBatteryPacks(await batteryPacksService.list());
+        flash(`Battery ${pack.serialNumber} registered.`);
+      } catch (failure) {
+        flash(failure instanceof Error ? failure.message : "Could not register battery.", "error");
+        throw failure;
+      }
+    },
+    updateBatteryPack: async (id, pack) => {
+      try {
+        await batteryPacksService.update(id, pack, actor);
+        setBatteryPacks(await batteryPacksService.list());
+        flash("Battery updated successfully.");
+      } catch (failure) {
+        flash(failure instanceof Error ? failure.message : "Could not update battery.", "error");
+        throw failure;
+      }
+    },
+    deleteBatteryPack: async (id) => {
+      const b = batteryPacks.find((item) => item.id === id);
+      try {
+        await batteryPacksService.remove(id);
+        setBatteryPacks((current) => current.filter((item) => item.id !== id));
+        flash(`Battery ${b?.serialNumber ?? id} removed successfully.`);
+      } catch (failure) {
+        flash(failure instanceof Error ? failure.message : "Could not remove battery.", "error");
+        throw failure;
+      }
+    },
+    deleteCapturedAsset: async (id) => {
+      const asset = capturedAssets.find((a) => a.id === id);
+      try {
+        await capturedAssetsService.remove(id);
+        setCapturedAssets((current) => current.filter((a) => a.id !== id));
+        flash(`${asset?.fileName ?? "Media asset"} deleted.`);
+      } catch (failure) {
+        flash(failure instanceof Error ? failure.message : "Could not delete media asset.", "error");
+        throw failure;
+      }
     },
     addFlightSession: (session) => {
       flightSessionsService.create(session, actor).then(() => flightSessionsService.list().then((items) => { setFlightSessions(items); flash(`${session.code} created.`); })).catch(() => flash("Could not create flight session.", "error"));

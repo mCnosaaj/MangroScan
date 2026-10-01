@@ -30,9 +30,10 @@ export function ImageUploadField({
   const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [previewOverride, setPreviewOverride] = useState<string | null>(null);
+  const [imageLoadError, setImageLoadError] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const activePreview = previewOverride || (value ? resolveStorageUrl(value) : null);
+  const activePreview = !imageLoadError ? (previewOverride || (value ? resolveStorageUrl(value) : null)) : null;
 
   const processFile = async (file: File) => {
     setError(null);
@@ -149,7 +150,7 @@ export function ImageUploadField({
               alt="Preview"
               className="image-upload-preview__img"
               onError={() => {
-                // If remote fails, fallback gracefully
+                setImageLoadError(true);
               }}
             />
             {isUploading && (

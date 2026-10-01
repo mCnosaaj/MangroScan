@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent } from "react";
 import { useApp } from "../../context/AppContext";
 import type { SurveySite } from "../../types";
 import { Button } from "../common/Button";
@@ -8,6 +8,7 @@ import { RichTextEditor } from "../common/RichTextEditor";
 
 interface SiteFormModalProps {
   open: boolean;
+  site?: SurveySite | null;
   onClose: () => void;
 }
 
@@ -27,47 +28,87 @@ const blank = {
   longitude: "",
 };
 
-export function SiteFormModal({ open, onClose }: SiteFormModalProps) {
-  const { addSite } = useApp();
+export function SiteFormModal({ open, site, onClose }: SiteFormModalProps) {
+  const { addSite, updateSite } = useApp();
   const [form, setForm] = useState(blank);
-  const set = (key: keyof typeof form, value: string) => setForm({ ...form, [key]: value });
+  const [saving, setSaving] = useState(false);
+  const isEdit = Boolean(site);
+
+  useEffect(() => {
+    if (site) {
+      setForm({
+        name: site.name,
+        code: site.code,
+        barangay: site.barangay || "",
+        city: site.city,
+        province: site.province,
+        environmentType: site.environmentType || "estuarine",
+        areaHectares: site.areaHectares ? String(site.areaHectares) : "",
+        monitoringPlots: site.monitoringPlots ? String(site.monitoringPlots) : "",
+        accessNotes: site.accessNotes || "",
+        accessPermission: site.accessPermission || "",
+        status: site.status,
+        latitude: site.latitude !== undefined ? String(site.latitude) : "",
+        longitude: site.longitude !== undefined ? String(site.longitude) : "",
+      });
+    } else {
+      setForm(blank);
+    }
+  }, [site, open]);
+
+  const set = (key: keyof typeof form, value: string) => setForm((prev) => ({ ...prev, [key]: value }));
+
   const close = () => {
     setForm(blank);
     onClose();
   };
 
-  const submit = (event: FormEvent) => {
+  const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const site: SurveySite = {
-      id: `site-${Date.now()}`,
-      code: form.code,
-      name: form.name,
-      barangay: form.barangay,
-      city: form.city,
-      province: form.province,
-      areaHectares: Number(form.areaHectares) || 0,
-      environmentType: form.environmentType,
-      boundaryDefined: false,
-      monitoringPlots: Number(form.monitoringPlots) || 0,
-      accessNotes: form.accessNotes,
-      accessPermission: form.accessPermission,
-      status: form.status,
-      latitude: form.latitude ? Number(form.latitude) : undefined,
-      longitude: form.longitude ? Number(form.longitude) : undefined,
-    };
-    addSite(site);
-    close();
+    setSaving(true);
+    try {
+      const sitePayload: SurveySite = {
+        id: site ? site.id : `site-${Date.now()}`,
+        code: form.code.trim().toUpperCase(),
+        name: form.name.trim(),
+        barangay: form.barangay.trim(),
+        city: form.city.trim(),
+        province: form.province.trim(),
+        areaHectares: Number(form.areaHectares) || 0,
+        environmentType: form.environmentType,
+        boundaryDefined: site ? site.boundaryDefined : false,
+        monitoringPlots: Number(form.monitoringPlots) || 0,
+        accessNotes: form.accessNotes,
+        accessPermission: form.accessPermission,
+        status: form.status,
+        latitude: form.latitude ? Number(form.latitude) : undefined,
+        longitude: form.longitude ? Number(form.longitude) : undefined,
+      };
+
+      if (isEdit) {
+        await updateSite(sitePayload);
+      } else {
+        await addSite(sitePayload);
+      }
+      close();
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
     <Modal
-      description="Register a monitoring area before planning drone missions and field validation."
+      description={
+        isEdit
+          ? "Modify monitoring area specifications, boundaries, and location coordinates."
+          : "Register a monitoring area before planning drone missions and field validation."
+      }
       onClose={close}
       open={open}
       size="lg"
-      title="Add Survey Site"
+      title={isEdit ? `Edit Survey Site · ${site?.name}` : "Add Survey Site"}
     >
-      <form className="form-grid" onSubmit={submit}>
+      <form className="form-grid" onSubmit={(e) => void submit(e)}>
         <label className="field field--wide">
           <span>Site name <b>*</b></span>
           <input required value={form.name} onChange={(e) => set("name", e.target.value)} />
@@ -121,8 +162,10 @@ export function SiteFormModal({ open, onClose }: SiteFormModalProps) {
           />
         </div>
         <div className="modal-actions field--wide">
-          <Button type="button" variant="ghost" onClick={close}>Cancel</Button>
-          <Button icon={<Check size={16} />} type="submit">Add Survey Site</Button>
+          <Button type="button" variant="ghost" onClick={close} disabled={saving}>Cancel</Button>
+          <Button icon={<Check size={16} />} type="submit" disabled={saving}>
+            {saving ? "Saving…" : isEdit ? "Save Changes" : "Add Survey Site"}
+          </Button>
         </div>
       </form>
     </Modal>

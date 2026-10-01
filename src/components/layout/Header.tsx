@@ -7,18 +7,13 @@ import { Button } from "../common/Button";
 import { ROLE_LABEL } from "../../lib/authz";
 import { SearchBar } from "./SearchBar";
 import { NotificationPanel } from "../notifications/NotificationPanel";
-import { resolveStorageUrl } from "../../utils/storage";
+import { AvatarImage } from "../common/AvatarImage";
+import { SystemHealthWidget } from "../feedback/SystemHealthWidget";
 
 interface HeaderProps {
   mobileNavigationOpen: boolean;
   navigationCollapsed: boolean;
   onNavigationToggle: () => void;
-}
-
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "?";
-  return (parts[0][0] + (parts[1]?.[0] ?? "")).toUpperCase();
 }
 
 export function Header({ mobileNavigationOpen, navigationCollapsed, onNavigationToggle }: HeaderProps) {
@@ -113,7 +108,8 @@ export function Header({ mobileNavigationOpen, navigationCollapsed, onNavigation
         <SearchBar />
       </div>
 
-      <div className="topbar__right">
+      <div className="topbar__right" style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <SystemHealthWidget compact />
         <div className="notification-control" ref={notificationRef}>
           <Button
             aria-controls="notification-panel"
@@ -152,15 +148,11 @@ export function Header({ mobileNavigationOpen, navigationCollapsed, onNavigation
             type="button"
           >
             <span className="operator__avatar" aria-hidden="true">
-              {profile?.avatarUrl || profile?.avatar ? (
-                <img
-                  src={profile.avatarUrl || resolveStorageUrl(profile.avatar)}
-                  alt={profile.name || "Profile"}
-                  className="operator__avatar-img"
-                />
-              ) : (
-                initials(profile?.name || "?")
-              )}
+              <AvatarImage
+                src={profile?.avatarUrl || profile?.avatar}
+                name={profile?.name || "?"}
+                size={34}
+              />
             </span>
             <span className="operator__identity">
               <strong>{profile?.name || "Loading..."}</strong>

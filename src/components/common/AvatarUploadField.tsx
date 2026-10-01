@@ -34,6 +34,7 @@ export function AvatarUploadField({
   const [isDragging, setIsDragging] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [stagedUrl, setStagedUrl] = useState<string | null>(null);
+  const [imageLoadError, setImageLoadError] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Clean up staged object URL on unmount or replacement
@@ -59,6 +60,11 @@ export function AvatarUploadField({
   const activePreview = isRemoved
     ? null
     : previewUrl || stagedUrl || (value ? resolveStorageUrl(value) : null);
+
+  // Reset image load error when preview target changes
+  useEffect(() => {
+    setImageLoadError(false);
+  }, [activePreview]);
 
   const initials =
     name
@@ -214,11 +220,12 @@ export function AvatarUploadField({
         aria-label="Upload profile photo"
       >
         <div className="account-avatar-circle">
-          {activePreview ? (
+          {activePreview && !imageLoadError ? (
             <img
               src={activePreview}
               alt={`${name}'s avatar`}
               className="account-avatar-img"
+              onError={() => setImageLoadError(true)}
             />
           ) : (
             <div className="account-avatar-fallback">
