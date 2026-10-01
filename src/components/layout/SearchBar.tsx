@@ -18,6 +18,8 @@ import { operationsApi } from "../../api/operations";
 import { hardwareApi } from "../../api/hardware";
 import { adminAccessApi } from "../../api/adminAccess";
 import { Button } from "../common/Button";
+import { navigation, filterNavigation, flattenNavigation } from "../../config/navigation";
+import { APP_ROLE, type PermissionCode } from "../../lib/authz";
 
 interface SearchItem {
   id: string;
@@ -27,32 +29,28 @@ interface SearchItem {
   type: "Page" | "Site" | "Mission" | "Drone" | "User";
 }
 
-interface PageDef {
-  label: string;
-  path: string;
-  permission?: string;
+const ACCOUNT_PAGES: SearchItem[] = [
+  { id: "page-account", label: "Profile & Identity", sublabel: "Account Details", path: "/account", type: "Page" },
+  { id: "page-settings", label: "Display & Preferences", sublabel: "Theme & Maps", path: "/account/settings", type: "Page" },
+  { id: "page-security", label: "Security & Credentials", sublabel: "Password & Authentication", path: "/account/security", type: "Page" },
+];
+
+function getSiteRoute(siteId: string, role?: string | null): string {
+  if (role === APP_ROLE.researcher) {
+    return `/research/sites/${siteId}`;
+  }
+  return `/admin/survey-sites/${siteId}`;
 }
 
-const PAGE_MODULES: PageDef[] = [
-  { label: "Dashboard", path: "/" },
-  { label: "Survey Sites", path: "/survey-sites", permission: "sites.read" },
-  { label: "Missions", path: "/missions", permission: "missions.read" },
-  { label: "Flight Sessions", path: "/flight-sessions", permission: "flights.read" },
-  { label: "Captured Data", path: "/captured-data", permission: "media.read" },
-  { label: "AI Processing", path: "/ai-processing", permission: "processing_jobs.manage" },
-  { label: "Tree Observations", path: "/tree-observations", permission: "results.read" },
-  { label: "Species Classification", path: "/species-classification", permission: "results.read" },
-  { label: "Height & Age Estimates", path: "/height-age", permission: "results.read" },
-  { label: "Geospatial Map", path: "/geospatial-map", permission: "results.read" },
-  { label: "Field Validation", path: "/field-validation", permission: "validation.read" },
-  { label: "Accuracy Metrics", path: "/accuracy-metrics", permission: "results.read" },
-  { label: "Reports & Exports", path: "/reports-exports", permission: "reports.read" },
-  { label: "Drones & Sensors", path: "/hardware", permission: "drones.read" },
-  { label: "Users & Roles", path: "/users-roles", permission: "users.manage" },
-  { label: "AI Infrastructure", path: "/admin/ai-services", permission: "ai_services.manage" },
-  { label: "Audit Logs", path: "/audit-logs", permission: "audit.read" },
-  { label: "Settings", path: "/settings", permission: "settings.manage" },
-];
+function getMissionRoute(missionId: string, role?: string | null): string {
+  if (role === APP_ROLE.environmentalSpecialist) {
+    return `/environment/missions/${missionId}`;
+  }
+  if (role === APP_ROLE.droneOperator) {
+    return `/operator/missions/${missionId}`;
+  }
+  return `/research/missions/${missionId}`;
+}
 
 export function SearchBar() {
   const navigate = useNavigate();
@@ -64,29 +62,45 @@ export function SearchBar() {
   const [loading, setLoading] = useState(false);
   const searchTimeoutRef = useRef<number | null>(null);
 
-  const permissions = useMemo(() => profile?.permissions ?? [], [profile?.permissions]);
+  const permissions = useMemo(() => (profile?.permissions ?? []) as PermissionCode[], [profile?.permissions]);
+  const role = profile?.role ?? null;
 
-  // Authorized pages filtered by user permissions
-  const authorizedPages = useMemo(() => {
-    return PAGE_MODULES.filter((page) => {
-      if (!page.permission) return true;
-      return permissions.includes(page.permission);
-    });
-  }, [permissions]);
+  // Derive authorized application pages directly from navigation configuration
+  const authorizedPages = useMemo<SearchItem[]>(() => {
+    const navItems = flattenNavigation(filterNavigation(navigation, role, permissions));
+    const pages: SearchItem[] = [];
+    const seenPaths = new Set<string>();
 
-  // Local matching pages and in-memory resources
+    for (const item of navItems) {
+      if (item.href && !seenPaths.has(item.href)) {
+        seenPaths.add(item.href);
+        pages.push({
+          id: `nav-${item.id}`,
+          label: item.label,
+          path: item.href,
+          type: "Page",
+        });
+      }
+    }
+
+    // Always include personal account pages for authenticated operators
+    for (const accPage of ACCOUNT_PAGES) {
+      if (!seenPaths.has(accPage.path)) {
+        pages.push(accPage);
+      }
+    }
+
+    return pages;
+  }, [permissions, role]);
+
+  // Local matching pages and in-memory resources with actual working routes
   const localResults = useMemo<SearchItem[]>(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
 
     const pageMatches: SearchItem[] = authorizedPages
       .filter((p) => p.label.toLowerCase().includes(q))
-      .map((p) => ({
-        id: `page-${p.path}`,
-        label: p.label,
-        path: p.path,
-        type: "Page",
-      }));
+      .slice(0, 4);
 
     const canReadMissions = permissions.includes("missions.read");
     const missionMatches: SearchItem[] = canReadMissions
@@ -96,8 +110,8 @@ export function SearchBar() {
           .map((m) => ({
             id: `mission-${m.id}`,
             label: `${m.code} · ${m.title}`,
-            sublabel: m.siteName,
-            path: "/missions",
+            sublabel: m.siteName || "Survey Mission",
+            path: getMissionRoute(m.id, role),
             type: "Mission",
           }))
       : [];
@@ -111,7 +125,7 @@ export function SearchBar() {
             id: `drone-${d.id}`,
             label: `${d.name} (${d.model || "Drone"})`,
             sublabel: d.serialNumber || undefined,
-            path: "/hardware",
+            path: `/admin/hardware/drones/${d.id}`,
             type: "Drone",
           }))
       : [];
@@ -125,13 +139,13 @@ export function SearchBar() {
             id: `site-${s.id}`,
             label: `${s.code} · ${s.name}`,
             sublabel: `${s.city}, ${s.province}`,
-            path: "/survey-sites",
+            path: getSiteRoute(s.id, role),
             type: "Site",
           }))
       : [];
 
     return [...pageMatches, ...siteMatches, ...missionMatches, ...droneMatches];
-  }, [authorizedPages, drones, missions, permissions, query, surveySites]);
+  }, [authorizedPages, drones, missions, permissions, query, role, surveySites]);
 
   // Debounced live API backend query
   useEffect(() => {
@@ -164,7 +178,7 @@ export function SearchBar() {
                     id: `api-site-${site.site_id}`,
                     label: `${site.site_code} · ${site.site_name}`,
                     sublabel: `${site.city_municipality}, ${site.province}`,
-                    path: "/survey-sites",
+                    path: getSiteRoute(site.site_id, role),
                     type: "Site",
                   });
                 });
@@ -184,7 +198,7 @@ export function SearchBar() {
                     id: `api-mission-${m.mission_id}`,
                     label: `${m.mission_code} · ${m.mission_title}`,
                     sublabel: m.status,
-                    path: "/missions",
+                    path: getMissionRoute(m.mission_id, role),
                     type: "Mission",
                   });
                 });
@@ -204,7 +218,7 @@ export function SearchBar() {
                     id: `api-drone-${d.drone_id}`,
                     label: `${d.drone_name} (${d.model || "Aircraft"})`,
                     sublabel: d.serial_number || undefined,
-                    path: "/hardware",
+                    path: `/admin/hardware/drones/${d.drone_id}`,
                     type: "Drone",
                   });
                 });
@@ -227,7 +241,7 @@ export function SearchBar() {
                     id: `api-user-${u.user_id}`,
                     label: fullName || u.email,
                     sublabel: u.email,
-                    path: "/users-roles",
+                    path: `/admin/users/${u.user_id}`,
                     type: "User",
                   });
                 });
@@ -248,7 +262,7 @@ export function SearchBar() {
         window.clearTimeout(searchTimeoutRef.current);
       }
     };
-  }, [permissions, query]);
+  }, [permissions, query, role]);
 
   // Combine and deduplicate
   const combinedResults = useMemo(() => {
@@ -257,7 +271,7 @@ export function SearchBar() {
 
     // Local matches first
     for (const item of localResults) {
-      const key = `${item.type}:${item.label.toLowerCase()}`;
+      const key = `${item.type}:${item.path}`;
       if (!seen.has(key)) {
         seen.add(key);
         merged.push(item);
@@ -266,7 +280,7 @@ export function SearchBar() {
 
     // API matches next
     for (const item of apiResults) {
-      const key = `${item.type}:${item.label.toLowerCase()}`;
+      const key = `${item.type}:${item.path}`;
       if (!seen.has(key)) {
         seen.add(key);
         merged.push(item);
