@@ -66,7 +66,6 @@ export function PublicSharedMissionPage() {
               gap: "6px",
             }}
           >
-            <ArrowLeft size={14} /> MangroScan Portal
           </Link>
         </div>
       </header>
@@ -94,13 +93,6 @@ export function PublicSharedMissionPage() {
             <AlertCircle size={42} color="#ef4444" style={{ margin: "0 auto 16px" }} />
             <h2 style={{ fontSize: "18px", margin: "0 0 8px" }}>Share Link Unavailable</h2>
             <p style={{ color: "var(--text-muted)", fontSize: "14px", margin: "0 0 20px" }}>{error}</p>
-            <Link
-              to="/login"
-              className="button button--primary button--sm"
-              style={{ display: "inline-block", textDecoration: "none" }}
-            >
-              Return to Portal
-            </Link>
           </div>
         )}
 
