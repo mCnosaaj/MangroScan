@@ -244,9 +244,10 @@ a {
 }
 
 :root[data-theme="dark"] .button--primary {
-  background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 92%, white 8%), var(--primary));
-  border: 1px solid color-mix(in srgb, var(--primary) 70%, white 30%);
-  color: #061c14;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+  color: #ffffff;
 }
 
 .button--primary:hover:not(:disabled) {
@@ -2620,9 +2621,9 @@ tbody tr:hover { background: color-mix(in srgb,var(--primary-soft) 34%,var(--sur
 }
 :root[data-theme="dark"] .auth-shell {
   background:
-    radial-gradient(ellipse 90% 70% at 15% 110%, rgba(6,20,14,0.95) 0%, transparent 65%),
-    radial-gradient(ellipse 70% 50% at 88% -10%, rgba(18,61,54,0.5) 0%, transparent 60%),
-    linear-gradient(160deg, #0b1411 0%, #0e1c17 40%, #111f1a 100%);
+    radial-gradient(ellipse 90% 70% at 15% 110%, rgba(16, 185, 129, 0.08) 0%, transparent 65%),
+    radial-gradient(ellipse 70% 50% at 88% -10%, rgba(59, 130, 246, 0.08) 0%, transparent 60%),
+    linear-gradient(160deg, #0c0f14 0%, #141820 40%, #0f131a 100%);
 }
 /* ── Auth Card ────────────────────────────────────────────────────────────── */
 .auth-card {

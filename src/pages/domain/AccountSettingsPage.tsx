@@ -55,6 +55,16 @@ export function AccountSettingsPage() {
   const [prefDraft, setPrefDraft] = useState<DashboardSettings>(settings);
   const [isSavingPrefs, setIsSavingPrefs] = useState(false);
 
+  useEffect(() => {
+    setPrefDraft(settings);
+  }, [settings]);
+
+  const handleThemeChange = (newTheme: "light" | "dark") => {
+    setPrefDraft((prev) => ({ ...prev, theme: newTheme }));
+    document.documentElement.dataset.theme = newTheme;
+    updateSettings({ ...settings, theme: newTheme });
+  };
+
   // Identity profile form state
   const [firstName, setFirstName] = useState("");
   const [middleName, setMiddleName] = useState("");
@@ -569,7 +579,7 @@ export function AccountSettingsPage() {
                       <button
                         type="button"
                         className={`button ${prefDraft.theme === "light" ? "button--primary" : "button--outline"}`}
-                        onClick={() => setPrefDraft({ ...prefDraft, theme: "light" })}
+                        onClick={() => handleThemeChange("light")}
                         style={{ flex: 1, justifyContent: "center" }}
                       >
                         <Sun size={15} /> Light Mode
@@ -577,7 +587,7 @@ export function AccountSettingsPage() {
                       <button
                         type="button"
                         className={`button ${prefDraft.theme === "dark" ? "button--primary" : "button--outline"}`}
-                        onClick={() => setPrefDraft({ ...prefDraft, theme: "dark" })}
+                        onClick={() => handleThemeChange("dark")}
                         style={{ flex: 1, justifyContent: "center" }}
                       >
                         <Moon size={15} /> Dark Mode
