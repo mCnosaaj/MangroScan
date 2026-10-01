@@ -19,6 +19,7 @@ import { EmptyState } from "../../components/common/EmptyState";
 import { LoadingState } from "../../components/common/LoadingState";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
+import { SystemHealthWidget } from "../../components/feedback/SystemHealthWidget";
 import { useAuth } from "../../context/AuthContext";
 import type { PermissionCode } from "../../lib/authz";
 import {
@@ -171,6 +172,8 @@ export function AdminDashboardPage() {
           </div>
         </section>
       ) : null}
+
+      <SystemHealthWidget />
 
       {!canReadAiOverview ? (
         <section className="panel" role="status">

@@ -22,10 +22,11 @@ import {
 } from "./shared";
 import { RowActionsMenu } from "../../components/common/RowActionsMenu";
 import { RichTextEditor } from "../../components/common/RichTextEditor";
+import { ConfirmDeleteModal } from "../../components/common/ConfirmDeleteModal";
 import { formatDateTime } from "../../utils/date";
 
 export function MissionsPage() {
-  const { missions, openMissionModal, transitionMission, updateMission } = useApp();
+  const { missions, openMissionModal, transitionMission, updateMission, deleteMission } = useApp();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
   const [sortBy, setSortBy] = useState<MissionSort>("date");
@@ -33,8 +34,12 @@ export function MissionsPage() {
   const [action, setAction] = useState<{ mission: Mission; status: MissionStatus } | null>(null);
   const [reason, setReason] = useState("");
   const [newDate, setNewDate] = useState("");
+  const [missionToDelete, setMissionToDelete] = useState<Mission | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+
   const { profile } = useAuth();
-  const canEditMissions = profile?.permissions.includes("missions.update") ?? false;
+  const canEditMissions = profile?.permissions.includes("missions.update") || (profile?.permissions.includes("missions.manage") ?? false);
+  const canDeleteMissions = profile?.permissions.includes("missions.delete") || (profile?.permissions.includes("missions.manage") ?? false);
 
   const rows = missions
     .filter((mission) =>
@@ -57,6 +62,17 @@ export function MissionsPage() {
     setAction(null);
     setReason("");
     setNewDate("");
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!missionToDelete) return;
+    setIsDeleting(true);
+    try {
+      await deleteMission(missionToDelete.id);
+      setMissionToDelete(null);
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
@@ -107,15 +123,26 @@ export function MissionsPage() {
                   <td>{mission.droneId}<small className="table-subtext">{mission.team.join(", ")}</small></td>
                   <td><Progress value={Math.round((mission.coverageCompleted / mission.coverageTarget) * 100)} /><small className="table-subtext">{mission.coverageCompleted}/{mission.coverageTarget} ha</small></td>
                   <td><StatusBadge status={mission.status} /></td>
-                  <td><RowActionsMenu
-                    actions={[
-                      { label: "View mission", icon: Eye, onSelect: () => setSelected(mission) },
-                      ...canEditMissions && !(["completed", "cancelled", "failed"] as MissionStatus[]).includes(mission.status)
-                        ? [{ label: "Change lifecycle state", icon: RefreshCw, onSelect: () => setAction({ mission, status: mission.status === "planned" ? "in_progress" : "completed" }) }]
-                        : [],
-                    ]}
-                    label={`Actions for ${mission.code}`}
-                  /></td>
+                  <td>
+                    <RowActionsMenu
+                      actions={[
+                        { label: "View mission", icon: Eye, onSelect: () => setSelected(mission) },
+                        ...(canEditMissions && !(["completed", "cancelled", "failed"] as MissionStatus[]).includes(mission.status)
+                          ? [{ label: "Change lifecycle state", icon: RefreshCw, onSelect: () => setAction({ mission, status: mission.status === "planned" ? "in_progress" : "completed" }) }]
+                          : []),
+                        ...(canDeleteMissions
+                          ? [
+                              {
+                                label: "Archive / Delete mission",
+                                tone: "danger" as const,
+                                onSelect: () => setMissionToDelete(mission),
+                              },
+                            ]
+                          : []),
+                      ]}
+                      label={`Actions for ${mission.code}`}
+                    />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -199,6 +226,17 @@ export function MissionsPage() {
           </div>
         )}
       </Modal>
+
+      <ConfirmDeleteModal
+        open={Boolean(missionToDelete)}
+        onClose={() => setMissionToDelete(null)}
+        onConfirm={handleConfirmDelete}
+        title="Archive Survey Mission"
+        itemName={missionToDelete?.title || missionToDelete?.code || "Mission"}
+        itemType="Survey Mission"
+        loading={isDeleting}
+        message="Are you sure you want to soft-delete this survey mission? Any flight telemetry and completed media assets will remain archived in data logs."
+      />
     </div>
   );
 }

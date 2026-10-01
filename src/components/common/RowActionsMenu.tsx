@@ -16,6 +16,7 @@ export type RowActionItem = {
   icon?: LucideIcon;
   label: string;
   onSelect?: () => void | Promise<void>;
+  title?: string;
   tone?: "default" | "danger" | "success";
 };
 
@@ -114,6 +115,7 @@ export function RowActionsMenu({ actions, label = "Row actions" }: {
             key={`${action.label}-${index}`}
             onClick={() => setOpen(false)}
             role="menuitem"
+            title={action.title}
           >{Icon ? <Icon aria-hidden="true" size={16}/> : null}<span>{action.label}</span></a>;
           return <button
             aria-disabled={action.disabled || undefined}
@@ -122,6 +124,7 @@ export function RowActionsMenu({ actions, label = "Row actions" }: {
             key={`${action.label}-${index}`}
             onClick={() => select(action)}
             role="menuitem"
+            title={action.title}
             type="button"
           >{Icon ? <Icon aria-hidden="true" size={16}/> : null}<span>{action.label}</span></button>;
         })}

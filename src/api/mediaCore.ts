@@ -75,6 +75,7 @@ export function createMediaApi(client: ApiClient) {
     finalizeMediaUpload: (uploadId: string, body: { parts?: Array<{ part_number: number; etag: string }>; checksum_sha256?: string }, idempotencyKey: string) => unwrap(client.request<Envelope<MediaResource>>(`/media/uploads/${uploadId}/complete`, { method: "POST", body, idempotencyKey })),
     getMedia: (id: string) => unwrap(client.request<Envelope<MediaResource>>(`/media/${id}`)),
     updateMediaQuality: (id: string, body: { quality_score?: number; quality_status: MediaResource["quality_status"]; notes?: string }) => unwrap(client.request<Envelope<MediaResource>>(`/media/${id}/quality`, { method: "PATCH", body })),
+    deleteMedia: (id: string) => client.request<void>(`/media/${id}`, { method: "DELETE" }),
     initiateSensorUpload: (flightId: string, body: SensorUploadWrite, idempotencyKey: string) => unwrap(client.request<Envelope<UploadSession>>(`/flights/${flightId}/sensor-datasets/uploads`, { method: "POST", body, idempotencyKey })),
     finalizeSensorUpload: (uploadId: string, body: { checksum_sha256?: string }, idempotencyKey: string) => unwrap(client.request<Envelope<SensorDatasetResource>>(`/sensor-datasets/uploads/${uploadId}/complete`, { method: "POST", body, idempotencyKey })),
   };

@@ -32,15 +32,27 @@ export function createSurveyPlanningApi(client: ApiClient) {
     listSites: (query: ApiQuery = {}) => unwrap(client.request<Envelope<SiteResource[]>>("/sites", { query })),
     createSite: (body: SiteWrite) => unwrap(client.request<Envelope<SiteResource>>("/sites", { method: "POST", body })),
     getSite: (id: string) => unwrap(client.request<Envelope<SiteDetail>>(`/sites/${id}`)),
-    updateSite: (id: string, body: SiteWrite) => unwrap(client.request<Envelope<SiteResource>>(`/sites/${id}`, { method: "PATCH", body })),
+    updateSite: (id: string, body: Partial<SiteWrite>) => unwrap(client.request<Envelope<SiteResource>>(`/sites/${id}`, { method: "PATCH", body })),
+    replaceSite: (id: string, body: SiteWrite) => unwrap(client.request<Envelope<SiteResource>>(`/sites/${id}`, { method: "PUT", body })),
+    deleteSite: (id: string) => client.request<void>(`/sites/${id}`, { method: "DELETE" }),
     listBoundaries: (siteId: string) => unwrap(client.request<Envelope<BoundaryResource[]>>(`/sites/${siteId}/boundaries`)),
     createBoundary: (siteId: string, body: Omit<BoundaryResource, "boundary_id" | "site_id" | "created_by" | "created_at" | "updated_at">) =>
       unwrap(client.request<Envelope<BoundaryResource>>(`/sites/${siteId}/boundaries`, { method: "POST", body })),
-    updateBoundary: (id: string, body: Omit<BoundaryResource, "boundary_id" | "site_id" | "created_by" | "created_at" | "updated_at">) =>
+    getBoundary: (id: string) => unwrap(client.request<Envelope<BoundaryResource>>(`/boundaries/${id}`)),
+    updateBoundary: (id: string, body: Partial<Omit<BoundaryResource, "boundary_id" | "site_id" | "created_by" | "created_at" | "updated_at">>) =>
       unwrap(client.request<Envelope<BoundaryResource>>(`/boundaries/${id}`, { method: "PATCH", body })),
+    replaceBoundary: (id: string, body: Omit<BoundaryResource, "boundary_id" | "site_id" | "created_by" | "created_at" | "updated_at">) =>
+      unwrap(client.request<Envelope<BoundaryResource>>(`/boundaries/${id}`, { method: "PUT", body })),
+    deleteBoundary: (id: string) => client.request<void>(`/boundaries/${id}`, { method: "DELETE" }),
     listPlots: (siteId: string) => unwrap(client.request<Envelope<PlotResource[]>>(`/sites/${siteId}/plots`)),
-    listMissionTeamCandidates: () => unwrap(client.request<Envelope<MissionTeamCandidate[]>>("/mission-team-candidates")),
     createPlot: (siteId: string, body: Omit<PlotResource, "plot_id" | "site_id" | "created_at" | "updated_at">) =>
       unwrap(client.request<Envelope<PlotResource>>(`/sites/${siteId}/plots`, { method: "POST", body })),
+    getPlot: (id: string) => unwrap(client.request<Envelope<PlotResource>>(`/plots/${id}`)),
+    updatePlot: (id: string, body: Partial<Omit<PlotResource, "plot_id" | "site_id" | "created_at" | "updated_at">> & { archive?: boolean }) =>
+      unwrap(client.request<Envelope<PlotResource>>(`/plots/${id}`, { method: "PATCH", body })),
+    replacePlot: (id: string, body: Omit<PlotResource, "plot_id" | "site_id" | "created_at" | "updated_at">) =>
+      unwrap(client.request<Envelope<PlotResource>>(`/plots/${id}`, { method: "PUT", body })),
+    deletePlot: (id: string) => client.request<void>(`/plots/${id}`, { method: "DELETE" }),
+    listMissionTeamCandidates: () => unwrap(client.request<Envelope<MissionTeamCandidate[]>>("/mission-team-candidates")),
   };
 }
