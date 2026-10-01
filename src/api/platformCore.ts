@@ -13,6 +13,24 @@ export interface ApiHealth {
   time: string;
 }
 
+export interface FastApiModelComponent {
+  name: string;
+  status: "operational" | "degraded" | "offline";
+  loaded: boolean;
+  runtime?: string;
+  device?: string;
+  providers?: string[];
+  input_size?: number[];
+  classes_count?: number;
+}
+
+export interface FastApiStorageComponent {
+  name: string;
+  status: "operational" | "degraded" | "offline";
+  writable: boolean;
+  path: string;
+}
+
 export interface FastApiHealth {
   status: "healthy" | "degraded" | "unavailable";
   version?: string;
@@ -22,6 +40,14 @@ export interface FastApiHealth {
     detection: boolean;
     classification: boolean;
   };
+  microservices?: {
+    yolo_detection?: FastApiModelComponent;
+    species_classification?: FastApiModelComponent;
+    storage?: FastApiStorageComponent;
+    database?: { name: string; status: "operational" | "degraded" | "offline"; type: string; path: string };
+    inference_engine?: { name: string; status: "operational" | "degraded" | "offline"; max_concurrency: number };
+  };
+  services?: Record<string, "operational" | "degraded" | "offline">;
 }
 
 export interface SystemServiceHealth {

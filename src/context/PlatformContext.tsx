@@ -84,8 +84,15 @@ export function PlatformProvider({ children }: PropsWithChildren) {
           ? "degraded"
           : "offline";
 
-    const yoloDetection = fastApiHealth?.models_loaded?.detection ? "operational" : "offline";
-    const speciesClassification = fastApiHealth?.models_loaded?.classification ? "operational" : "offline";
+    const yoloDetection =
+      fastApiHealth?.services?.yolo_detection ||
+      fastApiHealth?.microservices?.yolo_detection?.status ||
+      (fastApiHealth?.models_loaded?.detection ? "operational" : "offline");
+
+    const speciesClassification =
+      fastApiHealth?.services?.species_classification ||
+      fastApiHealth?.microservices?.species_classification?.status ||
+      (fastApiHealth?.models_loaded?.classification ? "operational" : "offline");
 
     const services = [api, database, storage, queue, fastApi, yoloDetection, speciesClassification];
     const operationalCount = services.filter((s) => s === "operational").length;
