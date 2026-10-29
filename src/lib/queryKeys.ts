@@ -20,6 +20,7 @@ export const queryKeys = {
     all: ["sites"] as const,
     lists: () => [...queryKeys.sites.all, "list"] as const,
     list: (filters?: Record<string, unknown>) => [...queryKeys.sites.lists(), filters] as const,
+    entities: (filters?: Record<string, unknown>) => [...queryKeys.sites.all, "entities", filters] as const,
     details: () => [...queryKeys.sites.all, "detail"] as const,
     detail: (id: string) => [...queryKeys.sites.details(), id] as const,
     boundaries: (siteId: string) => [...queryKeys.sites.detail(siteId), "boundaries"] as const,
