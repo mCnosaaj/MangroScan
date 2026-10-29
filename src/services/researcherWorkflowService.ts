@@ -1,11 +1,16 @@
 import type { Geometry, Polygon } from "geojson";
-import { surveyPlanningApi } from "../api/surveyPlanning";
+import {
+  surveyPlanningApi,
+  type BoundaryResource,
+  type PlotResource,
+  type SiteResource,
+} from "../api/surveyPlanning";
 import { authApi } from "../api/auth";
 import { hardwareApi } from "../api/hardware";
 import { operationsApi } from "../api/operations";
 import { ApiError } from "../api/client";
 import { queryClient } from "../lib/queryClient";
-import { STALE_TIME } from "../lib/queryKeys";
+import { queryKeys, STALE_TIME } from "../lib/queryKeys";
 
 export type Coordinate = [longitude: number, latitude: number];
 
@@ -168,6 +173,72 @@ export function polygonFromCoordinates(coordinates: Coordinate[]): Polygon {
 }
 
 export const researcherWorkflowService = {
+  async siteGeometryOptions(siteId?: string): Promise<MissionPlanningOptions> {
+    return queryClient.fetchQuery({
+      queryKey: ["siteGeometryOptions", siteId ?? "all"],
+      staleTime: STALE_TIME.REFERENCE,
+      queryFn: async () => {
+        const rawSites = await queryClient.fetchQuery({
+          queryKey: queryKeys.sites.list({ per_page: 100, include: "boundaries,plots" }),
+          queryFn: () => surveyPlanningApi.listSites({ per_page: 100, include: "boundaries,plots" }),
+          staleTime: STALE_TIME.REFERENCE,
+        });
+
+        const targetSiteId = siteId || rawSites[0]?.site_id;
+        const planningSites = await Promise.all(rawSites.map(async (site): Promise<PlanningSite> => {
+          let boundaries = site.boundaries ?? [];
+          let plots = site.plots ?? [];
+          if (site.boundaries === undefined && site.site_id === targetSiteId) {
+            boundaries = await queryClient.fetchQuery({
+              queryKey: queryKeys.sites.boundaries(site.site_id),
+              queryFn: () => surveyPlanningApi.listBoundaries(site.site_id),
+              staleTime: STALE_TIME.REFERENCE,
+            }).catch(() => []);
+          }
+          if (site.plots === undefined && site.site_id === targetSiteId) {
+            plots = await queryClient.fetchQuery({
+              queryKey: queryKeys.sites.plots(site.site_id),
+              queryFn: () => surveyPlanningApi.listPlots(site.site_id),
+              staleTime: STALE_TIME.REFERENCE,
+            }).catch(() => []);
+          }
+          return {
+            site_id: site.site_id,
+            site_code: site.site_code,
+            name: site.site_name,
+            area_hectares: site.area_hectares ?? null,
+            location: [site.barangay, site.city_municipality, site.province].filter(Boolean).join(", "),
+            access_notes: site.access_notes ?? "",
+            center: site.center_point ?? { type: "Point", coordinates: [0, 0] },
+            boundaries: boundaries.map((boundary: BoundaryResource) => ({
+              boundary_id: boundary.boundary_id,
+              name: boundary.boundary_name,
+              boundary_type: boundary.boundary_type === "survey_area"
+                ? "main"
+                : boundary.boundary_type === "restoration_area" ? "restoration" : "exclusion",
+              geometry: boundary.boundary_geom,
+            })),
+            plots: plots.map((plot: PlotResource) => ({
+              plot_id: plot.plot_id,
+              plot_code: plot.plot_code,
+              name: plot.plot_name ?? plot.plot_code,
+              area_square_meters: plot.area_square_meters ?? null,
+              geometry: plot.plot_geom,
+            })),
+            latest_mission: null,
+          };
+        }));
+
+        return {
+          sites: planningSites,
+          people: [],
+          drones: [],
+          sensors: [],
+          batteries: [],
+        };
+      },
+    });
+  },
   async planningOptions(siteId?: string): Promise<MissionPlanningOptions> {
     return queryClient.fetchQuery({
       queryKey: ["planningOptions", siteId ?? "all"],
@@ -176,7 +247,7 @@ export const researcherWorkflowService = {
         // Try unified lookups endpoint first (1 request), fall back gracefully
         const lookups = await surveyPlanningApi.getLookups().catch(() => null);
 
-        let rawSites: any[] = (lookups?.sites as any[]) ?? [];
+        let rawSites: SiteResource[] = (lookups?.sites as SiteResource[]) ?? [];
         if (!rawSites.length) {
           rawSites = await surveyPlanningApi.listSites({ per_page: 100, include: "boundaries,plots" });
         }
@@ -199,7 +270,7 @@ export const researcherWorkflowService = {
             location: [site.barangay, site.city_municipality, site.province].filter(Boolean).join(", "),
             access_notes: site.access_notes ?? "",
             center: site.center_point ?? { type: "Point", coordinates: [0, 0] },
-            boundaries: boundaries.map((boundary: any) => ({
+            boundaries: boundaries.map((boundary: BoundaryResource) => ({
               boundary_id: boundary.boundary_id,
               name: boundary.boundary_name,
               boundary_type: boundary.boundary_type === "survey_area"
@@ -207,7 +278,7 @@ export const researcherWorkflowService = {
                 : boundary.boundary_type === "restoration_area" ? "restoration" : "exclusion",
               geometry: boundary.boundary_geom,
             })),
-            plots: plots.map((plot: any) => ({
+            plots: plots.map((plot: PlotResource) => ({
               plot_id: plot.plot_id,
               plot_code: plot.plot_code,
               name: plot.plot_name ?? plot.plot_code,
@@ -235,7 +306,10 @@ export const researcherWorkflowService = {
         }
 
         const identity = await identityPromise;
-        const people: PlanningPerson[] = candidates.map((candidate) => ({
+        const safeCandidates = candidates ?? [];
+        const safeDrones = drones ?? [];
+        const safeBatteries = batteries ?? [];
+        const people: PlanningPerson[] = safeCandidates.map((candidate) => ({
           user_id: candidate.user_id,
           name: candidate.name,
           email: candidate.email,
@@ -258,7 +332,7 @@ export const researcherWorkflowService = {
         return {
           sites: planningSites,
           people,
-          drones: drones.map((drone) => ({
+          drones: safeDrones.map((drone) => ({
             drone_id: drone.drone_id,
             asset_code: drone.drone_id,
             name: drone.drone_name,
@@ -267,7 +341,7 @@ export const researcherWorkflowService = {
             status: drone.status,
           })),
           sensors: [],
-          batteries: batteries.map((b) => ({
+          batteries: safeBatteries.map((b) => ({
             battery_id: b.battery_id,
             asset_code: b.battery_code,
             serial_number: b.battery_code,

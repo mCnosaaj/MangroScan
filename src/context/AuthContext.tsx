@@ -172,7 +172,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const refreshProfile = useCallback(async () => {
     if (!apiTokenStore.getAccessToken()) return;
     try {
-      const identity = await authApi.me();
+      const identity = await restoreIdentityOnce();
       setUser(toAuthenticatedUser(identity.user));
       setProfile(toProfile(identity));
     } catch {

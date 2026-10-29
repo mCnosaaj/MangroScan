@@ -135,8 +135,8 @@ export function AppRoutes() {
           <Route path="/admin/audit-logs" element={<Audit/>}/>
         </Route>
         <Route element={<PermissionRoute required={["sites.read"]}/>}>
-          <Route path="/admin/survey-sites" element={<WorkspaceDataGate><Sites/></WorkspaceDataGate>}/>
-          <Route path="/admin/survey-sites/new" element={<WorkspaceDataGate><Sites/></WorkspaceDataGate>}/>
+          <Route path="/admin/survey-sites" element={<Sites/>}/>
+          <Route path="/admin/survey-sites/new" element={<Sites/>}/>
           <Route path="/admin/survey-sites/:siteId" element={<SurveySiteWorkspace/>}/>
           <Route path="/admin/survey-sites/:siteId/boundaries" element={<SiteGeometryManagement kind="boundary"/>}/>
           <Route path="/admin/survey-sites/:siteId/plots" element={<SiteGeometryManagement kind="plot"/>}/>
@@ -164,7 +164,7 @@ export function AppRoutes() {
           <Route path="/research/sites/:siteId/boundaries" element={<SiteGeometryManagement kind="boundary"/>}/>
           <Route path="/research/sites/:siteId/plots" element={<SiteGeometryManagement kind="plot"/>}/>
           <Route path="/research/sites/:siteId" element={<SurveySiteWorkspace/>}/>
-          <Route path="/research/sites/*" element={<WorkspaceDataGate><Sites/></WorkspaceDataGate>}/>
+          <Route path="/research/sites/*" element={<Sites/>}/>
         </Route>
         <Route element={<PermissionRoute required={["missions.read"]}/>}>
           <Route path="/research/missions" element={<MissionIndex/>}/>
