@@ -37,7 +37,7 @@ export const profilesService = {
   },
   async list(): Promise<Profile[]> {
     const [users, organizations] = await Promise.all([
-      adminAccessApi.listUsers({ per_page: 100 }),
+      adminAccessApi.listUsers({ per_page: 100, include: "roles,organization" }),
       adminAccessApi.listOrganizations({ per_page: 100 }),
     ]);
     const organizationById = new Map(organizations.map((item) => [item.organization_id, item]));
