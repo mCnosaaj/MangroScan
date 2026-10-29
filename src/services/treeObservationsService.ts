@@ -17,36 +17,32 @@ export const treeObservationsService = {
   async list(): Promise<TreeObservation[]> {
     const [trees, missions] = await Promise.all([
       resultsApi.listTrees({ per_page: 100 }),
-      operationsApi.listMissions({ per_page: 100 }),
+      operationsApi.listMissions({ per_page: 100 }).catch(() => []),
     ]);
     const missionCodes = new Map(missions.map((mission) => [mission.mission_id, mission.mission_code]));
-    const flightGroups = await Promise.all(missions.map((mission) => operationsApi.listFlights(mission.mission_id, { per_page: 100 })));
-    const flightCodes = new Map(flightGroups.flat().map((flight) => [flight.flight_session_id, flight.flight_code]));
-    return Promise.all(trees.map(async (tree) => {
+    return trees.map((tree) => {
       const coordinates = point(tree);
-      const predictions = await resultsApi.getSpeciesResults(tree.tree_observation_id);
-      const top = predictions.slice().sort((a, b) => (a.rank_no ?? 999) - (b.rank_no ?? 999))[0];
       const estimatedAge = Number(tree.final_estimated_age_years ?? 0);
       return {
         id: tree.tree_observation_id,
         treeCode: tree.tree_code,
         missionCode: missionCodes.get(tree.mission_id) ?? tree.mission_id,
-        flightCode: tree.flight_session_id ? flightCodes.get(tree.flight_session_id) ?? tree.flight_session_id : "Mission-level",
+        flightCode: tree.flight_session_id ? `Flight ${tree.flight_session_id.slice(0, 8)}` : "Mission-level",
         sourceImage: tree.source_media_id ?? "Metadata only",
         location: formatLatLng(coordinates.latitude, coordinates.longitude),
         ...coordinates,
         crownPolygon: Boolean(tree.crown_polygon),
         boundingBox: tree.bounding_box ? JSON.stringify(tree.bounding_box) : "Not available",
         detectionConfidence: Number(tree.detection_confidence ?? 0),
-        finalSpecies: tree.final_species_id ?? top?.predicted_species_id ?? "Unclassified",
+        finalSpecies: tree.final_species_id ?? "Unclassified",
         commonName: "Species reference not exposed",
         finalHeight: Number(tree.final_height_meters ?? 0),
         estimatedAge,
         ageRange: estimatedAge ? `Approximately ${estimatedAge} years` : "Not estimated",
         validationStatus: tree.validation_status,
-        classificationConfidence: Number(top?.confidence_score ?? 0),
+        classificationConfidence: Number(tree.detection_confidence ?? 0),
       };
-    }));
+    });
   },
   async updateClassification(_treeCode?: string, _patch?: Pick<TreeObservation, "finalSpecies" | "commonName" | "classificationConfidence">, _actor?: Actor): Promise<void> {
     throw new Error("Result correction is under construction in the Laravel API.");

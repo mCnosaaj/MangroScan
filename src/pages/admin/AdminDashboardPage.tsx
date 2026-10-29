@@ -12,7 +12,7 @@ import {
   Workflow,
   type LucideIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
@@ -22,10 +22,7 @@ import { StatusBadge } from "../../components/common/StatusBadge";
 import { SystemHealthWidget } from "../../components/feedback/SystemHealthWidget";
 import { useAuth } from "../../context/AuthContext";
 import type { PermissionCode } from "../../lib/authz";
-import {
-  adminDashboardService,
-  type AdminDashboardSnapshot,
-} from "../../services/adminDashboardService";
+import { useAiServiceOverview } from "../../hooks/queries/useAiQueries";
 
 interface AdminModule {
   label: string;
@@ -92,26 +89,15 @@ function isHealthy(status: string) {
 export function AdminDashboardPage() {
   const { profile } = useAuth();
   const canReadAiOverview = profile?.permissions.includes("ai_services.manage") ?? false;
-  const [snapshot, setSnapshot] = useState<AdminDashboardSnapshot | null>(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(canReadAiOverview);
-  const [refreshedAt, setRefreshedAt] = useState<Date | null>(null);
+  const { data: snapshot, isLoading: queryLoading, error: queryError, refetch, dataUpdatedAt } = useAiServiceOverview(canReadAiOverview);
+  const loading = canReadAiOverview && queryLoading && !snapshot;
+  const error = queryError ? (queryError instanceof Error ? queryError.message : "The administration overview is unavailable.") : "";
+  const refreshedAt = dataUpdatedAt ? new Date(dataUpdatedAt) : null;
 
   const load = useCallback(async () => {
     if (!canReadAiOverview) return;
-    setLoading(true);
-    setError("");
-    try {
-      setSnapshot(await adminDashboardService.load());
-      setRefreshedAt(new Date());
-    } catch (failure) {
-      setError(failure instanceof Error ? failure.message : "The administration overview is unavailable.");
-    } finally {
-      setLoading(false);
-    }
-  }, [canReadAiOverview]);
-
-  useEffect(() => { void load(); }, [load]);
+    await refetch();
+  }, [canReadAiOverview, refetch]);
 
   const visibleModules = useMemo(
     () => adminModules.filter((module) => profile?.permissions.includes(module.permission)),

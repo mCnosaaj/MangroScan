@@ -1,5 +1,4 @@
 import {
-  AlertCircle,
   AlertTriangle,
   ArrowRight,
   Calendar,
@@ -11,8 +10,6 @@ import {
   Database,
   ExternalLink,
   Eye,
-  FileText,
-  Filter,
   Layers,
   Leaf,
   LoaderCircle,
@@ -27,7 +24,6 @@ import {
   Sparkles,
   TreePine,
   Video,
-  X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";

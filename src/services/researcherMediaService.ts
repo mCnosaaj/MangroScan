@@ -1,6 +1,8 @@
 import { mediaApi, normalizeStorageUrl, type MediaResource } from "../api/media";
 import { operationsApi, type FlightResource, type MissionResource } from "../api/operations";
 import { surveyPlanningApi } from "../api/surveyPlanning";
+import { queryClient } from "../lib/queryClient";
+import { queryKeys, STALE_TIME } from "../lib/queryKeys";
 import type { AiCapability, AiInferenceResponse } from "./fastApiTypes";
 import type { CapturedAsset, CapturedAssetDetail, MediaProcessingStatus } from "./researcherMediaTypes";
 
@@ -56,13 +58,25 @@ function assetFromContext(context: MediaContext): CapturedAsset {
 
 async function contexts(): Promise<MediaContext[]> {
   const [missions, sites] = await Promise.all([
-    operationsApi.listMissions({ per_page: 100 }),
-    surveyPlanningApi.listSites({ per_page: 100 }),
+    queryClient.fetchQuery({
+      queryKey: queryKeys.missions.list({ per_page: 100 }),
+      queryFn: () => operationsApi.listMissions({ per_page: 100 }),
+      staleTime: STALE_TIME.STANDARD,
+    }),
+    queryClient.fetchQuery({
+      queryKey: queryKeys.sites.list({ per_page: 100 }),
+      queryFn: () => surveyPlanningApi.listSites({ per_page: 100 }),
+      staleTime: STALE_TIME.REFERENCE,
+    }),
   ]);
   const siteNames = new Map(sites.map((site) => [site.site_id, site.site_name]));
   const flightsByMission = await Promise.all(missions.map(async (mission) => ({
     mission,
-    flights: await operationsApi.listFlights(mission.mission_id, { per_page: 100 }),
+    flights: await queryClient.fetchQuery({
+      queryKey: queryKeys.missions.flights(mission.mission_id),
+      queryFn: () => operationsApi.listFlights(mission.mission_id, { per_page: 100 }),
+      staleTime: STALE_TIME.FAST,
+    }),
   })));
   const groups = await Promise.all(flightsByMission.flatMap(({ mission, flights }) =>
     flights.map(async (flight) => (await mediaApi.listMedia(flight.flight_session_id, { per_page: 100 }))
@@ -72,7 +86,11 @@ async function contexts(): Promise<MediaContext[]> {
 
 export const researcherMediaService = {
   async list(): Promise<CapturedAsset[]> {
-    return (await contexts()).map(assetFromContext);
+    return queryClient.fetchQuery({
+      queryKey: ["capturedAssets", "all"],
+      queryFn: async () => (await contexts()).map(assetFromContext),
+      staleTime: STALE_TIME.FAST,
+    });
   },
 
   async detail(mediaId: string): Promise<CapturedAssetDetail> {

@@ -107,6 +107,32 @@ function requestUrl(baseUrl: string, path: string, query?: ApiQuery): string {
   return queryString ? `${url}?${queryString}` : url;
 }
 
+const inFlightRequests = new Map<string, number>();
+const requestHistory: Array<{ url: string; timestamp: number }> = [];
+
+export function trackInFlightRequest(url: string): void {
+  const current = inFlightRequests.get(url) ?? 0;
+  if (current > 0) {
+    console.warn(`[Perf Dev Warning] Duplicate concurrent GET detected (${current + 1} in-flight): ${url}`);
+  }
+  inFlightRequests.set(url, current + 1);
+  requestHistory.push({ url, timestamp: Date.now() });
+}
+
+export function releaseInFlightRequest(url: string): void {
+  const current = inFlightRequests.get(url) ?? 1;
+  if (current <= 1) inFlightRequests.delete(url);
+  else inFlightRequests.set(url, current - 1);
+}
+
+export function getActiveInFlightRequests(): Map<string, number> {
+  return new Map(inFlightRequests);
+}
+
+export function getRequestHistory(): Array<{ url: string; timestamp: number }> {
+  return [...requestHistory];
+}
+
 function defaultRequestId(): string {
   if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();
   return `web-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -239,9 +265,16 @@ export function createApiClient(configuration: ApiClientConfiguration): ApiClien
       if (options.signal?.aborted) abortFromCaller();
       else options.signal?.addEventListener("abort", abortFromCaller, { once: true });
 
+      const fullUrl = requestUrl(baseUrl, path, options.query);
+      const isGet = (options.method ?? "GET").toUpperCase() === "GET";
+
+      if (import.meta.env?.DEV && isGet) {
+        trackInFlightRequest(fullUrl);
+      }
+
       try {
         const response = await fetchImplementation(
-          requestUrl(baseUrl, path, options.query),
+          fullUrl,
           {
             method: options.method ?? "GET",
             headers,
@@ -278,6 +311,9 @@ export function createApiClient(configuration: ApiClientConfiguration): ApiClien
           cause,
         });
       } finally {
+        if (import.meta.env?.DEV && isGet) {
+          releaseInFlightRequest(fullUrl);
+        }
         if (timeout !== undefined) globalThis.clearTimeout(timeout);
         options.signal?.removeEventListener("abort", abortFromCaller);
       }

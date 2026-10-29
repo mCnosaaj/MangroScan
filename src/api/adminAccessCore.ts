@@ -37,6 +37,8 @@ export interface UserResource {
   user_id: string; organization_id: string; first_name: string; middle_name?: string | null;
   last_name: string; position_title?: string | null; avatar_path?: string | null; avatar_url?: string | null;
   email: string; is_active?: boolean;
+  roles?: RoleResource[];
+  organization?: OrganizationResource;
   created_at?: string; updated_at?: string;
 }
 export interface RoleResource {

@@ -14,6 +14,8 @@ import {
   type Coordinate,
   type MissionPlanningOptions,
 } from "../../services/researcherWorkflowService";
+import { queryClient } from "../../lib/queryClient";
+import { queryKeys } from "../../lib/queryKeys";
 
 const initialSite = {
   site_code: "",
@@ -130,8 +132,9 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
   const load = async (preferredSiteId?: string) => {
     setState((current) => ({ ...current, loading: true, error: "" }));
     try {
-      const data = await researcherWorkflowService.planningOptions();
-      const nextSite = preferredSiteId || siteId || data.sites[0]?.site_id || "";
+      const activeSiteId = preferredSiteId || siteId;
+      const data = await researcherWorkflowService.planningOptions(activeSiteId || undefined);
+      const nextSite = activeSiteId || data.sites[0]?.site_id || "";
       setOptions(data);
       setSiteId(nextSite);
       if (nextSite) setSearchParams({ site: nextSite }, { replace: true });
@@ -217,6 +220,10 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
       setCode("");
       setDescription("");
       setEditingBoundaryId(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["planningOptions"] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.sites.all }),
+      ]);
       await load(siteId);
       setState((current) => ({ ...current, saving: false, message: `${kind === "boundary" ? "Boundary" : "Monitoring plot"} saved through the MangroScan API.` }));
     } catch (error) {

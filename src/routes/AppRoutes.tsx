@@ -201,7 +201,9 @@ export function AppRoutes() {
           <Route path="/environment/validation/new" element={<ValidationCreate/>}/>
         </Route>
         <Route element={<PermissionRoute required={["reports.read"]}/>}>
-          <Route path="/research/reports/*" element={<WorkspaceDataGate><Reports/></WorkspaceDataGate>}/><Route path="/research/exports" element={<WorkspaceDataGate><Reports/></WorkspaceDataGate>}/><Route path="/environment/reports/*" element={<WorkspaceDataGate><Reports/></WorkspaceDataGate>}/>
+          <Route path="/research/reports/*" element={<Reports/>}/>
+          <Route path="/research/exports" element={<Reports/>}/>
+          <Route path="/environment/reports/*" element={<Reports/>}/>
         </Route>
         <Route element={<PermissionRoute required={["share_links.manage"]}/>}>
           <Route path="/research/share-links" element={<ShareLinks/>}/>
