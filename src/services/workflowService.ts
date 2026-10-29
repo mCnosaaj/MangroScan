@@ -4,6 +4,8 @@ import { operationsApi } from "../api/operations";
 import { resultsApi } from "../api/results";
 import { surveyPlanningApi } from "../api/surveyPlanning";
 import type { PermissionCode } from "../lib/authz";
+import { queryClient } from "../lib/queryClient";
+import { queryKeys, STALE_TIME } from "../lib/queryKeys";
 
 export interface MissionWorkspace {
   mission: Record<string, unknown>;
@@ -40,16 +42,32 @@ const can = (permissions: readonly PermissionCode[], permission: PermissionCode)
 
 export const workflowService = {
   mission: async (id: string, permissions: readonly PermissionCode[]): Promise<MissionWorkspace> => {
-    const detail = await operationsApi.getMission(id);
+    const detail = await queryClient.fetchQuery({
+      queryKey: queryKeys.missions.detail(id),
+      queryFn: () => operationsApi.getMission(id),
+      staleTime: STALE_TIME.FAST,
+    });
     const [siteDetail, plots, flights] = await Promise.all([
       can(permissions, "sites.read")
-        ? surveyPlanningApi.getSite(detail.mission.site_id)
+        ? queryClient.fetchQuery({
+            queryKey: queryKeys.sites.detail(detail.mission.site_id),
+            queryFn: () => surveyPlanningApi.getSite(detail.mission.site_id),
+            staleTime: STALE_TIME.REFERENCE,
+          })
         : Promise.resolve({ site: { site_id: detail.mission.site_id } }),
       can(permissions, "sites.read")
-        ? surveyPlanningApi.listPlots(detail.mission.site_id)
+        ? queryClient.fetchQuery({
+            queryKey: queryKeys.sites.plots(detail.mission.site_id),
+            queryFn: () => surveyPlanningApi.listPlots(detail.mission.site_id),
+            staleTime: STALE_TIME.REFERENCE,
+          })
         : Promise.resolve([]),
       can(permissions, "flights.read")
-        ? operationsApi.listFlights(id, { per_page: 100 })
+        ? queryClient.fetchQuery({
+            queryKey: queryKeys.missions.flights(id),
+            queryFn: () => operationsApi.listFlights(id, { per_page: 100 }),
+            staleTime: STALE_TIME.FAST,
+          })
         : Promise.resolve([]),
     ]);
 

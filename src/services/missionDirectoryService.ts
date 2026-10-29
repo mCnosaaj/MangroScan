@@ -1,6 +1,8 @@
 import { operationsApi, type MissionResource } from "../api/operations";
 import { surveyPlanningApi } from "../api/surveyPlanning";
 import type { PermissionCode } from "../lib/authz";
+import { queryClient } from "../lib/queryClient";
+import { queryKeys, STALE_TIME } from "../lib/queryKeys";
 
 export interface MissionDirectoryRow extends MissionResource {
   site_name: string | null;
@@ -54,6 +56,14 @@ export function createMissionDirectoryLoader(dependencies: MissionDirectoryDepen
 }
 
 export const loadMissionDirectory = createMissionDirectoryLoader({
-  listMissions: () => operationsApi.listMissions({ per_page: 100 }),
-  listSites: () => surveyPlanningApi.listSites({ per_page: 100 }),
+  listMissions: () => queryClient.fetchQuery({
+    queryKey: queryKeys.missions.list({ per_page: 100 }),
+    queryFn: () => operationsApi.listMissions({ per_page: 100 }),
+    staleTime: STALE_TIME.STANDARD,
+  }),
+  listSites: () => queryClient.fetchQuery({
+    queryKey: queryKeys.sites.list({ per_page: 100 }),
+    queryFn: () => surveyPlanningApi.listSites({ per_page: 100 }),
+    staleTime: STALE_TIME.REFERENCE,
+  }),
 });

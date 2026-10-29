@@ -41,6 +41,14 @@ export const profilesService = {
       adminAccessApi.listOrganizations({ per_page: 100 }),
     ]);
     const organizationById = new Map(organizations.map((item) => [item.organization_id, item]));
+    const hasEmbeddedRoles = users.some((u) => Array.isArray(u.roles));
+    if (hasEmbeddedRoles) {
+      return users.map((user) => toProfile(
+        user,
+        organizationById.get(user.organization_id),
+        user.roles ?? [],
+      ));
+    }
     const details = await Promise.all(users.map((user) =>
       adminAccessApi.getUser(user.user_id).catch((): UserDetail => ({ user, roles: [] })),
     ));

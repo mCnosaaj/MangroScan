@@ -19,9 +19,8 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import type { DashboardOverviewResource } from "../../api/dashboard";
 import {
   operationsApi,
   type FlightResource,
@@ -36,16 +35,39 @@ import { StatusBadge } from "../../components/common/StatusBadge";
 import { RichTextEditor, MarkdownContent } from "../../components/common/RichTextEditor";
 import { useAuth } from "../../context/AuthContext";
 import { APP_ROLE } from "../../lib/authz";
-import { getRoleDashboardSummary } from "../../services/dashboardSummaryService";
+import { useDashboardOverview } from "../../hooks/queries/useDashboardQueries";
+import { useMissions } from "../../hooks/queries/useMissionQueries";
+import { queryClient } from "../../lib/queryClient";
+import { queryKeys } from "../../lib/queryKeys";
 import { formatDateTime } from "../../utils/date";
 
 export function RoleDashboardPage() {
   const { profile } = useAuth();
-  const [data, setData] = useState<DashboardOverviewResource | null>(null);
-  const [recentMissions, setRecentMissions] = useState<MissionResource[]>([]);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [approvalMissions, setApprovalMissions] = useState<MissionResource[]>([]);
+  const { data, isLoading: dataLoading, error: dataError, refetch: refetchData } = useDashboardOverview(profile?.role);
+  const { data: rawMissions = [], isLoading: missionsLoading, error: missionsError, refetch: refetchMissions } = useMissions({ per_page: 8 });
+
+  const loading = (dataLoading || missionsLoading) && !data;
+  const error = dataError
+    ? (dataError instanceof Error ? dataError.message : "Dashboard data is unavailable.")
+    : (missionsError ? (missionsError instanceof Error ? missionsError.message : "Failed to load missions.") : "");
+
+  const recentMissions = useMemo(() => {
+    return rawMissions.map((m) => {
+      const isApproved = Boolean(m.approved_by) && m.status === "planned";
+      return {
+        ...m,
+        status: (isApproved ? "approved" : m.status) as MissionResource["status"],
+      };
+    });
+  }, [rawMissions]);
+
+  const approvalMissions = useMemo(() => {
+    if (profile?.role === APP_ROLE.environmentalSpecialist && profile.permissions.includes("missions.approve")) {
+      return rawMissions.filter((m) => m.status === "planned" && !m.approved_by);
+    }
+    return [];
+  }, [rawMissions, profile]);
+
   const [approvalBusy, setApprovalBusy] = useState("");
 
   // Inspection modal state
@@ -58,31 +80,8 @@ export function RoleDashboardPage() {
   const [showRejectForm, setShowRejectForm] = useState(false);
 
   const load = useCallback(async () => {
-    setLoading(true); setError("");
-    try {
-      const [summary, missionsList] = await Promise.all([
-        getRoleDashboardSummary(),
-        operationsApi.listMissions({ per_page: 8 }),
-      ]);
-      setData(summary);
-      const mappedMissions = missionsList.map((m) => {
-        const isApproved = Boolean(m.approved_by) && m.status === "planned";
-        return {
-          ...m,
-          status: (isApproved ? "approved" : m.status) as MissionResource["status"],
-        };
-      });
-      setRecentMissions(mappedMissions);
-      if (profile?.role === APP_ROLE.environmentalSpecialist && profile.permissions.includes("missions.approve")) {
-        setApprovalMissions(missionsList.filter((m) => m.status === "planned" && !m.approved_by));
-      } else {
-        setApprovalMissions([]);
-      }
-    }
-    catch (failure) { setError(failure instanceof Error ? failure.message : "Dashboard data is unavailable."); }
-    finally { setLoading(false); }
-  }, [profile]);
-  useEffect(() => { void load(); }, [load]);
+    await Promise.all([refetchData(), refetchMissions()]);
+  }, [refetchData, refetchMissions]);
 
   const openInspectModal = async (mission: MissionResource) => {
     const isApprovedMission = Boolean(mission.approved_by) && mission.status === "planned";
@@ -138,17 +137,10 @@ export function RoleDashboardPage() {
     try {
       const finalNotes = notes ?? (decision === "rejected" ? window.prompt("Rejection notes / reason:") || undefined : undefined);
       await operationsApi.approveMission(missionId, decision, finalNotes);
-      setApprovalMissions((current) => current.filter((mission) => mission.mission_id !== missionId));
-      setRecentMissions((current) => current.map((m) => {
-        if (m.mission_id === missionId) {
-          return {
-            ...m,
-            status: (decision === "approved" ? "approved" : "cancelled") as MissionResource["status"],
-            approved_by: decision === "approved" ? (profile?.id ?? "approved") : null,
-          };
-        }
-        return m;
-      }));
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: queryKeys.missions.all }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all }),
+      ]);
       if (inspectMission?.mission_id === missionId) {
         closeInspectModal();
       }

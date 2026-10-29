@@ -402,7 +402,7 @@ function CapturedAssetDirectory() {
                   <FileImage aria-hidden="true" size={36} />
                 )}
                 <span style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                  {asset.metadata?.has_srt_telemetry && <Compass size={11} />}
+                  {Boolean(asset.metadata?.has_srt_telemetry) && <Compass size={11} />}
                   {asset.mediaType.replaceAll("_", " ")}
                 </span>
               </div>

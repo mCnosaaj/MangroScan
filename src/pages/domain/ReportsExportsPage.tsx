@@ -1,6 +1,6 @@
 import { Download, FileOutput, FileText, Plus, RefreshCw } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { governanceApi, type ExportedFileResource, type ReportResource, type ReportSourceSummary } from "../../api/governance";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { governanceApi, type ExportedFileResource, type ReportResource } from "../../api/governance";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { LoadingState } from "../../components/common/LoadingState";
@@ -10,19 +10,26 @@ import { StatusBadge } from "../../components/common/StatusBadge";
 import { useApp } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
 
+import { useExportedFiles, useMissions, useReport, useReports } from "../../hooks/queries";
+
 type ReportType = ReportResource["report_type"];
 const keyFor = (reportId: string, action: string) => `web-${reportId}-${action}-${globalThis.crypto?.randomUUID?.() ?? Date.now()}`.slice(0, 100);
 const metric = (value: string | null, percentage = false) => value === null ? "Not evaluated" : percentage ? `${(Number(value) * 100).toFixed(1)}%` : Number(value).toFixed(2);
 
 export function ReportsExportsPage() {
-  const { missions, showToast } = useApp();
+  const { showToast } = useApp();
   const { profile } = useAuth();
   const permissions = profile?.permissions ?? [];
-  const [reports, setReports] = useState<ReportResource[]>([]);
+
+  const { data: missionsList = [] } = useMissions({ per_page: 100 });
+  const { data: reports = [], isLoading: reportsLoading, error: reportsQueryError, refetch: refetchReports } = useReports();
   const [selectedId, setSelectedId] = useState("");
-  const [detail, setDetail] = useState<{ report: ReportResource; source_summary: ReportSourceSummary } | null>(null);
-  const [exports, setExports] = useState<ExportedFileResource[]>([]);
-  const [loading, setLoading] = useState(true);
+  const activeId = selectedId || (reports[0]?.report_id ?? "");
+
+  const { data: detail = null, isLoading: detailLoading, error: detailQueryError, refetch: refetchDetail } = useReport(activeId);
+  const canDownload = permissions.includes("exports.download");
+  const { data: exports = [] } = useExportedFiles(activeId, canDownload);
+
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -41,43 +48,42 @@ export function ReportsExportsPage() {
   const canGenerate = permissions.includes("reports.generate");
   const canApprove = permissions.includes("reports.approve");
   const canExport = permissions.includes("results.export") && canGenerate;
-  const canDownload = permissions.includes("exports.download");
-  const selectedMission = useMemo(() => missions.find((item) => item.id === missionId), [missionId, missions]);
 
-  const loadList = useCallback(async () => {
-    setLoading(true); setError("");
-    try {
-      const items = await governanceApi.listReports({ per_page: 100, page: 1 });
-      setReports(items);
-      setSelectedId((current) => current && items.some((item) => item.report_id === current) ? current : items[0]?.report_id ?? "");
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "Reports are unavailable."); }
-    finally { setLoading(false); }
-  }, []);
+  const selectedMission = useMemo(() => {
+    return missionsList.find((item) => (item.mission_id ?? (item as unknown as { id: string }).id) === missionId);
+  }, [missionId, missionsList]);
 
-  const loadDetail = useCallback(async (id: string) => {
-    if (!id) { setDetail(null); setExports([]); return; }
-    setBusy("detail"); setError("");
-    try {
-      const [nextDetail, nextExports] = await Promise.all([governanceApi.getReport(id), canDownload ? governanceApi.listExportedFiles({ report_id: id, page: 1 }) : Promise.resolve([])]);
-      setDetail(nextDetail); setExports(nextExports);
-      setTitle(nextDetail.report.report_title); setType(nextDetail.report.report_type); setAudience(nextDetail.report.audience ?? ""); setSummary(nextDetail.report.summary ?? ""); setInterpretation(nextDetail.report.interpretation ?? ""); setLimitations(nextDetail.report.limitations ?? ""); setRecommendations(nextDetail.report.recommendations ?? "");
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "Report detail is unavailable."); }
-    finally { setBusy(""); }
-  }, [canDownload]);
+  // Sync draft form fields when detail changes
+  useEffect(() => {
+    if (detail) {
+      setTitle(detail.report.report_title);
+      setType(detail.report.report_type);
+      setAudience(detail.report.audience ?? "");
+      setSummary(detail.report.summary ?? "");
+      setInterpretation(detail.report.interpretation ?? "");
+      setLimitations(detail.report.limitations ?? "");
+      setRecommendations(detail.report.recommendations ?? "");
+    }
+  }, [detail]);
 
-  useEffect(() => { void loadList(); }, [loadList]);
-  useEffect(() => { void loadDetail(selectedId); }, [loadDetail, selectedId]);
+  const loading = reportsLoading || (detailLoading && !detail);
+  const combinedError = error || (reportsQueryError instanceof Error ? reportsQueryError.message : "") || (detailQueryError instanceof Error ? detailQueryError.message : "");
 
-  const refresh = async () => { await loadList(); if (selectedId) await loadDetail(selectedId); };
+  const refresh = async () => {
+    await refetchReports();
+    if (activeId) await refetchDetail();
+  };
   const openCreate = () => { setMissionId(""); setTitle(""); setType("monitoring_summary"); setAudience(""); setSummary(""); setInterpretation(""); setLimitations(""); setRecommendations(""); setCreateOpen(true); };
-  const closeCreate = () => { setCreateOpen(false); if (selectedId) void loadDetail(selectedId); };
+  const closeCreate = () => { setCreateOpen(false); };
   const createDraft = async (event: FormEvent) => {
     event.preventDefault();
-    if (!selectedMission?.siteId) { setError("Select a mission with a current survey site."); return; }
+    const siteId = selectedMission?.site_id ?? (selectedMission as unknown as { siteId?: string })?.siteId;
+    const targetMissionId = selectedMission?.mission_id ?? (selectedMission as unknown as { id?: string })?.id;
+    if (!siteId || !targetMissionId) { setError("Select a mission with a current survey site."); return; }
     setBusy("create"); setError("");
     try {
-      const created = await governanceApi.createReport({ mission_id: selectedMission.id, site_id: selectedMission.siteId, report_title: title.trim(), report_type: type, audience: audience.trim() || null, summary: summary.trim() || null });
-      setCreateOpen(false); setSelectedId(created.report_id); await loadList(); showToast("Report draft created from canonical mission evidence.");
+      const created = await governanceApi.createReport({ mission_id: targetMissionId, site_id: siteId, report_title: title.trim(), report_type: type, audience: audience.trim() || null, summary: summary.trim() || null });
+      setCreateOpen(false); setSelectedId(created.report_id); await refresh(); showToast("Report draft created from canonical mission evidence.");
     } catch (failure) { setError(failure instanceof Error ? failure.message : "The report draft could not be created."); }
     finally { setBusy(""); }
   };
@@ -129,10 +135,10 @@ export function ReportsExportsPage() {
   const report = detail?.report;
   return <div className="page reports-workflow-page">
     <PageHeader eyebrow="Reports & Evidence" title="Evidence reports" description="Author mission-scoped reports, verify their source evidence, generate private artifacts, and retrieve audited exports." actions={<div className="flex flex-wrap gap-2"><Button disabled={loading} icon={<RefreshCw size={16}/>} onClick={() => void refresh()} variant="outline">Refresh</Button>{canCreate ? <Button icon={<Plus size={16}/>} onClick={openCreate}>New draft</Button> : null}</div>}/>
-    {error ? <section className="enterprise-error" role="alert"><div><strong>Report workflow needs attention</strong><p>{error}</p></div></section> : null}
+    {combinedError ? <section className="enterprise-error" role="alert"><div><strong>Report workflow needs attention</strong><p>{combinedError}</p></div></section> : null}
     {notice ? <section className="enterprise-success" role="status">{notice}</section> : null}
     {createOpen ? <section className="panel"><div className="panel__header"><div><h2>Prepare report draft</h2><p>The selected mission determines the site and canonical source lineage.</p></div></div><form className="form-grid" onSubmit={createDraft}>
-      <div className="form-group"><label htmlFor="report-mission">Mission</label><select id="report-mission" onChange={(event) => setMissionId(event.target.value)} required value={missionId}><option value="">Select mission</option>{missions.map((item) => <option key={item.id} value={item.id}>{item.code} · {item.title}</option>)}</select></div>
+      <div className="form-group"><label htmlFor="report-mission">Mission</label><select id="report-mission" onChange={(event) => setMissionId(event.target.value)} required value={missionId}><option value="">Select mission</option>{missionsList.map((item) => <option key={item.mission_id} value={item.mission_id}>{item.mission_code} · {item.mission_title}</option>)}</select></div>
       <div className="form-group"><label htmlFor="report-type">Report type</label><select id="report-type" onChange={(event) => setType(event.target.value as ReportType)} value={type}><option value="monitoring_summary">Monitoring summary</option><option value="validation_report">Validation report</option><option value="species_report">Species report</option></select></div>
       <div className="form-group form-group--full"><label htmlFor="report-title">Title</label><input id="report-title" maxLength={200} onChange={(event) => setTitle(event.target.value)} required value={title}/></div>
       <div className="form-group"><label htmlFor="report-audience">Audience</label><input id="report-audience" maxLength={2000} onChange={(event) => setAudience(event.target.value)} value={audience}/></div>

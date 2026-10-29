@@ -1,6 +1,8 @@
 import { surveyPlanningApi, type SiteResource } from "../api/surveyPlanning";
 import type { SurveySite } from "../types";
 import type { Actor } from "./crudService";
+import { queryClient } from "../lib/queryClient";
+import { queryKeys, STALE_TIME } from "../lib/queryKeys";
 
 function entity(site: SiteResource, boundaryCount = 0, plotCount = 0): SurveySite {
   return {
@@ -25,14 +27,12 @@ function entity(site: SiteResource, boundaryCount = 0, plotCount = 0): SurveySit
 
 export const surveySitesService = {
   async list(): Promise<SurveySite[]> {
-    const sites = await surveyPlanningApi.listSites({ per_page: 100 });
-    return Promise.all(sites.map(async (site) => {
-      const [boundaries, plots] = await Promise.all([
-        surveyPlanningApi.listBoundaries(site.site_id),
-        surveyPlanningApi.listPlots(site.site_id),
-      ]);
-      return entity(site, boundaries.length, plots.length);
-    }));
+    const sites = await queryClient.fetchQuery({
+      queryKey: queryKeys.sites.list({ per_page: 100 }),
+      queryFn: () => surveyPlanningApi.listSites({ per_page: 100 }),
+      staleTime: STALE_TIME.REFERENCE,
+    });
+    return sites.map((site) => entity(site, 0, 0));
   },
   async create(site: SurveySite, actor: Actor): Promise<void> {
     if (!actor.id) throw new Error("An authenticated user is required.");
@@ -50,6 +50,7 @@ export const surveySitesService = {
         ? { type: "Point", coordinates: [site.longitude, site.latitude] }
         : undefined,
     });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.sites.all });
   },
   async update(site: SurveySite, actor: Actor): Promise<void> {
     if (!actor.id) throw new Error("An authenticated user is required.");
@@ -66,8 +67,10 @@ export const surveySitesService = {
         ? { type: "Point", coordinates: [site.longitude, site.latitude] }
         : undefined,
     });
+    await queryClient.invalidateQueries({ queryKey: queryKeys.sites.all });
   },
   async remove(id: string): Promise<void> {
     await surveyPlanningApi.deleteSite(id);
+    await queryClient.invalidateQueries({ queryKey: queryKeys.sites.all });
   },
 };

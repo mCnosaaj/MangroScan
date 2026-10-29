@@ -4,6 +4,8 @@ import { authApi } from "../api/auth";
 import { hardwareApi } from "../api/hardware";
 import { operationsApi } from "../api/operations";
 import { ApiError } from "../api/client";
+import { queryClient } from "../lib/queryClient";
+import { STALE_TIME } from "../lib/queryKeys";
 
 export type Coordinate = [longitude: number, latitude: number];
 
@@ -167,96 +169,95 @@ export function polygonFromCoordinates(coordinates: Coordinate[]): Polygon {
 
 export const researcherWorkflowService = {
   async planningOptions(siteId?: string): Promise<MissionPlanningOptions> {
-    const sites = await surveyPlanningApi.listSites({ per_page: 100 });
-    const selected = siteId ? sites.filter((site) => site.site_id === siteId) : sites;
-    const planningSites = await Promise.all(selected.map(async (site): Promise<PlanningSite> => {
-      const [boundaries, plots] = await Promise.all([
-        surveyPlanningApi.listBoundaries(site.site_id),
-        surveyPlanningApi.listPlots(site.site_id),
-      ]);
-      return {
-        site_id: site.site_id,
-        site_code: site.site_code,
-        name: site.site_name,
-        area_hectares: site.area_hectares ?? null,
-        location: [site.barangay, site.city_municipality, site.province].filter(Boolean).join(", "),
-        access_notes: site.access_notes ?? "",
-        center: site.center_point ?? { type: "Point", coordinates: [0, 0] },
-        boundaries: boundaries.map((boundary) => ({
-          boundary_id: boundary.boundary_id,
-          name: boundary.boundary_name,
-          boundary_type: boundary.boundary_type === "survey_area"
-            ? "main"
-            : boundary.boundary_type === "restoration_area" ? "restoration" : "exclusion",
-          geometry: boundary.boundary_geom,
-        })),
-        plots: plots.map((plot) => ({
-          plot_id: plot.plot_id,
-          plot_code: plot.plot_code,
-          name: plot.plot_name ?? plot.plot_code,
-          area_square_meters: plot.area_square_meters ?? null,
-          geometry: plot.plot_geom,
-        })),
-        latest_mission: null,
-      };
-    }));
-    const [identity, drones, candidates, batteries] = await Promise.all([
-      authApi.me(),
-      hardwareApi.listDrones({ per_page: 100 }),
-      surveyPlanningApi.listMissionTeamCandidates(),
-      hardwareApi.listBatteries({ per_page: 100 }).catch(() => []),
-    ]);
-    const droneDetails = await Promise.all(drones.map((drone) => hardwareApi.getDrone(drone.drone_id)));
-    const people: PlanningPerson[] = candidates.map((candidate) => ({
-      user_id: candidate.user_id,
-      name: candidate.name,
-      email: candidate.email,
-      role_code: candidate.roles[0]?.code ?? "observer",
-      role_name: candidate.roles[0]?.name ?? "Organization member",
-      role_codes: candidate.user_id === identity.user.user_id
-        ? [...new Set([...candidate.roles.map((role) => role.code), "researcher"])]
-        : candidate.roles.map((role) => role.code),
-    }));
-    if (!people.some((person) => person.user_id === identity.user.user_id)) {
-      people.unshift({
-        user_id: identity.user.user_id,
-        name: [identity.user.first_name, identity.user.last_name].filter(Boolean).join(" ") || identity.user.email,
-        email: identity.user.email,
-        role_code: "researcher",
-        role_name: "Researcher (myself)",
-        role_codes: ["researcher"],
-      });
-    }
-    return {
-      sites: planningSites,
-      people,
-      drones: drones.map((drone) => ({
-        drone_id: drone.drone_id,
-        asset_code: drone.drone_id,
-        name: drone.drone_name,
-        manufacturer: null,
-        model: drone.model ?? null,
-        status: drone.status,
-      })),
-      sensors: droneDetails.flatMap((detail) => detail.sensors.map((sensor) => ({
-        sensor_id: sensor.sensor_id,
-        drone_id: sensor.drone_id,
-        asset_code: sensor.sensor_id,
-        name: sensor.sensor_name,
-        sensor_type: sensor.sensor_type,
-        model: sensor.model ?? null,
-        status: sensor.status,
-        calibration: null,
-      }))),
-      batteries: batteries.map((b) => ({
-        battery_id: b.battery_id,
-        asset_code: b.battery_code,
-        serial_number: b.battery_code,
-        health_percent: 100,
-        cycle_count: 0,
-        status: b.status,
-      })),
-    };
+    return queryClient.fetchQuery({
+      queryKey: ["planningOptions", siteId ?? "all"],
+      staleTime: STALE_TIME.REFERENCE,
+      queryFn: async () => {
+        const sites = await surveyPlanningApi.listSites({ per_page: 100 });
+        const targetSiteId = siteId || sites[0]?.site_id;
+        const planningSites = await Promise.all(sites.map(async (site): Promise<PlanningSite> => {
+          const isTarget = site.site_id === targetSiteId;
+          const [boundaries, plots] = isTarget
+            ? await Promise.all([
+                surveyPlanningApi.listBoundaries(site.site_id).catch(() => []),
+                surveyPlanningApi.listPlots(site.site_id).catch(() => []),
+              ])
+            : [[], []];
+          return {
+            site_id: site.site_id,
+            site_code: site.site_code,
+            name: site.site_name,
+            area_hectares: site.area_hectares ?? null,
+            location: [site.barangay, site.city_municipality, site.province].filter(Boolean).join(", "),
+            access_notes: site.access_notes ?? "",
+            center: site.center_point ?? { type: "Point", coordinates: [0, 0] },
+            boundaries: boundaries.map((boundary) => ({
+              boundary_id: boundary.boundary_id,
+              name: boundary.boundary_name,
+              boundary_type: boundary.boundary_type === "survey_area"
+                ? "main"
+                : boundary.boundary_type === "restoration_area" ? "restoration" : "exclusion",
+              geometry: boundary.boundary_geom,
+            })),
+            plots: plots.map((plot) => ({
+              plot_id: plot.plot_id,
+              plot_code: plot.plot_code,
+              name: plot.plot_name ?? plot.plot_code,
+              area_square_meters: plot.area_square_meters ?? null,
+              geometry: plot.plot_geom,
+            })),
+            latest_mission: null,
+          };
+        }));
+        const [identity, drones, candidates, batteries] = await Promise.all([
+          authApi.me(),
+          hardwareApi.listDrones({ per_page: 100 }).catch(() => []),
+          surveyPlanningApi.listMissionTeamCandidates().catch(() => []),
+          hardwareApi.listBatteries({ per_page: 100 }).catch(() => []),
+        ]);
+        const people: PlanningPerson[] = candidates.map((candidate) => ({
+          user_id: candidate.user_id,
+          name: candidate.name,
+          email: candidate.email,
+          role_code: candidate.roles[0]?.code ?? "observer",
+          role_name: candidate.roles[0]?.name ?? "Organization member",
+          role_codes: candidate.user_id === identity.user.user_id
+            ? [...new Set([...candidate.roles.map((role) => role.code), "researcher"])]
+            : candidate.roles.map((role) => role.code),
+        }));
+        if (!people.some((person) => person.user_id === identity.user.user_id)) {
+          people.unshift({
+            user_id: identity.user.user_id,
+            name: [identity.user.first_name, identity.user.last_name].filter(Boolean).join(" ") || identity.user.email,
+            email: identity.user.email,
+            role_code: "researcher",
+            role_name: "Researcher (myself)",
+            role_codes: ["researcher"],
+          });
+        }
+        return {
+          sites: planningSites,
+          people,
+          drones: drones.map((drone) => ({
+            drone_id: drone.drone_id,
+            asset_code: drone.drone_id,
+            name: drone.drone_name,
+            manufacturer: null,
+            model: drone.model ?? null,
+            status: drone.status,
+          })),
+          sensors: [],
+          batteries: batteries.map((b) => ({
+            battery_id: b.battery_id,
+            asset_code: b.battery_code,
+            serial_number: b.battery_code,
+            health_percent: 100,
+            cycle_count: 0,
+            status: b.status,
+          })),
+        };
+      },
+    });
   },
 
   async createSite(input: SurveySiteInput): Promise<{ site_id: string; site_code: string; name: string }> {
