@@ -144,7 +144,7 @@ export function TreeResultDetailPage() {
         { key: "assumptions", label: "Assumptions" },
       ]}/></section>}
 
-      {activeTab === "validation" && <section className="panel tree-detail-section"><div className="panel__header"><div><span className="section-kicker">CONF / VAL / MATCH</span><h2>Validation matches</h2></div></div><div className="contextual-empty"><strong>Under Construction</strong><p>The Laravel confidence, validation-session, ground-truth, and matching endpoints are unavailable. Original AI predictions remain visible and unchanged.</p></div></section>}
+      {activeTab === "validation" && <section className="panel tree-detail-section"><div className="panel__header"><div><h2>Validation matches</h2></div></div><div className="contextual-empty"><strong>Under Construction</strong><p>Validation sessions, ground-truth records, and matching workflows are currently being integrated. Original AI predictions remain visible and unchanged.</p></div></section>}
     </>}
   </div>;
 }

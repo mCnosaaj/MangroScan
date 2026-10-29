@@ -49,7 +49,20 @@ import type {
 import { useAuth } from "./AuthContext";
 
 interface ToastMessage { id: number; message: string; type: "success" | "error" | "info"; }
-interface StartUploadInput { file: File; flightCode: string; entity: CapturedAsset["entity"]; fileType: string; location: string; altitude?: number; resolution?: string; sensorId?: string; datasetType?: "lidar_point_cloud" | "depth_map" | "gps_log" | "imu_log"; }
+export interface StartUploadInput {
+  file: File;
+  flightCode: string;
+  flightSessionId?: string;
+  entity: CapturedAsset["entity"];
+  fileType: string;
+  location: string;
+  altitude?: number;
+  resolution?: string;
+  sensorId?: string;
+  datasetType?: "lidar_point_cloud" | "depth_map" | "gps_log" | "imu_log";
+  srtFile?: File;
+  onProgress?: (percent: number) => void;
+}
 interface AnnotationImageUploadInput { file: File; flightCode: string; fileType: string; location: string; resolution: string; altitude?: number; }
 type NewAnnotationProject = Omit<AnnotationProject, "id" | "createdBy">;
 type NewAnnotationItem = Omit<AnnotationItem, "id" | "createdBy">;

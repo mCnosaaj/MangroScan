@@ -8,12 +8,14 @@ import {
   Layers,
   LayoutGrid,
   List,
+  Pencil,
   Plus,
   RefreshCw,
   Rocket,
   ScanLine,
   Server,
   Sparkles,
+  Trash2,
   Trees,
   Zap,
 } from "lucide-react";
@@ -64,6 +66,13 @@ export function AIServiceManagementPage() {
   const [deployTarget, setDeployTarget] = useState<AiModelResource>();
   const [deployVersionId, setDeployVersionId] = useState("");
   const [releaseNotes, setReleaseNotes] = useState("");
+  const [editingModel, setEditingModel] = useState<AiModelResource>();
+  const [editModelName, setEditModelName] = useState("");
+  const [editModelType, setEditModelType] = useState("tree_detector");
+  const [editFramework, setEditFramework] = useState("");
+  const [editDescription, setEditDescription] = useState("");
+  const [deletingModel, setDeletingModel] = useState<AiModelResource>();
+  const [deletingService, setDeletingService] = useState<AiServiceResource>();
   const [form, setForm] = useState(initialForm);
   const [loading, setLoading] = useState(true);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
@@ -164,6 +173,65 @@ export function AIServiceManagementPage() {
     }
   };
 
+  const openEditModel = (model: AiModelResource) => {
+    setEditingModel(model);
+    setEditModelName(model.model_name);
+    setEditModelType(model.model_type);
+    setEditFramework(model.framework ?? "");
+    setEditDescription(model.description ?? "");
+  };
+
+  const saveEditModel = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!editingModel) return;
+    setBusy("edit-model");
+    setError("");
+    try {
+      await aiApi.updateModel(editingModel.model_id, {
+        model_name: editModelName.trim(),
+        model_type: editModelType,
+        framework: editFramework.trim() || undefined,
+        description: editDescription.trim() || undefined,
+      });
+      setEditingModel(undefined);
+      await load();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Failed to update AI model.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const confirmDeleteModel = async () => {
+    if (!deletingModel) return;
+    setBusy("delete-model");
+    setError("");
+    try {
+      await aiApi.deleteModel(deletingModel.model_id);
+      setDeletingModel(undefined);
+      await load();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Failed to delete AI model.");
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const confirmDeleteService = async () => {
+    if (!deletingService) return;
+    setBusy("delete-service");
+    setError("");
+    try {
+      await aiApi.deleteService(deletingService.ai_service_id);
+      setDeletingService(undefined);
+      await load();
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Failed to deregister AI service.");
+    } finally {
+      setBusy("");
+    }
+  };
+
   return (
     <div className="page ai-registry-page">
       <PageHeader
@@ -202,7 +270,7 @@ export function AIServiceManagementPage() {
           <div className="admin-stat-card__metric">{overview?.services.length ?? 0}</div>
           <footer className="admin-stat-card__footer">
             <span className="admin-stat-tag admin-stat-tag--positive">FastAPI Backends</span>
-            <span className="admin-stat-subtext">Laravel orchestrated</span>
+            <span className="admin-stat-subtext">System orchestrated</span>
           </footer>
         </article>
 
@@ -284,9 +352,28 @@ export function AIServiceManagementPage() {
             {overview?.services.map((service) => {
               const probe = healthByService[service.ai_service_id];
               const loadedModels = probe?.models_loaded ?? {};
-              const hasDetection = loadedModels.detection !== undefined ? loadedModels.detection : true;
-              const hasClassification = loadedModels.classification !== undefined ? loadedModels.classification : true;
+              const hasExplicitProbeDetection = loadedModels.detection !== undefined ? Boolean(loadedModels.detection) : undefined;
+              const hasExplicitProbeClassification = loadedModels.classification !== undefined ? Boolean(loadedModels.classification) : undefined;
+
+              const capabilitiesObj = (service.capabilities && typeof service.capabilities === "object" && !Array.isArray(service.capabilities))
+                ? (service.capabilities as Record<string, unknown>)
+                : undefined;
+
               const serviceModels = models.filter((m) => m.ai_service_id === service.ai_service_id);
+              const detectorModel = serviceModels.find((m) => m.model_type.includes("detector") || m.model_type === "tree_detector");
+              const classifierModel = serviceModels.find((m) => m.model_type.includes("classifier") || m.model_type === "species_classifier");
+
+              const hasDetection = hasExplicitProbeDetection !== undefined
+                ? hasExplicitProbeDetection
+                : capabilitiesObj?.detection !== undefined
+                ? Boolean(capabilitiesObj.detection)
+                : Boolean(detectorModel) || true;
+
+              const hasClassification = hasExplicitProbeClassification !== undefined
+                ? hasExplicitProbeClassification
+                : capabilitiesObj?.classification !== undefined
+                ? Boolean(capabilitiesObj.classification)
+                : Boolean(classifierModel);
 
               return (
                 <article key={service.ai_service_id} className="ai-service-node-card">
@@ -335,13 +422,13 @@ export function AIServiceManagementPage() {
                       </span>
                       <h4 className="ai-offered-heading">Offered AI Models & Inference Engines</h4>
                       <p className="ai-offered-subtext">
-                        This service hosts state-of-the-art computer vision models specialized for drone mangrove forestry.
+                        Inference capabilities dynamically resolved from this backend node's loaded checkpoints.
                       </p>
                     </div>
 
                     <div className="ai-engines-cards-grid">
                       {/* Engine 1: Tree Crown Detection */}
-                      <div className={`ai-engine-card ai-engine-card--detection ${hasDetection ? "ai-engine-card--loaded" : ""}`}>
+                      <div className={`ai-engine-card ai-engine-card--detection ${hasDetection ? "ai-engine-card--loaded" : "ai-engine-card--disabled"}`}>
                         <div className="ai-engine-card__accent-bar" />
                         <div className="ai-engine-card__body">
                           <div className="ai-engine-card__top-row">
@@ -349,18 +436,18 @@ export function AIServiceManagementPage() {
                               <ScanLine size={20} />
                             </div>
                             <span className="ai-engine-badge ai-engine-badge--detection">
-                              YOLOv8 Aerial Detection
+                              {detectorModel?.framework ?? "YOLO Detection Engine"}
                             </span>
                           </div>
 
-                          <h5 className="ai-engine-name">Tree Crown Detection & Localization</h5>
+                          <h5 className="ai-engine-name">{detectorModel?.model_name ?? "Mangrove Tree Detection & Counting"}</h5>
                           <p className="ai-engine-desc">
-                            High-resolution spatial model locating individual mangrove tree crowns, calculating crown canopy bounds, centroids, and area density.
+                            {detectorModel?.description ?? "High-resolution spatial model locating individual mangrove tree canopies and performing automated canopy tree counts."}
                           </p>
 
                           <div className="ai-engine-feature-tags">
+                            <span className="ai-engine-feature-tag">Canopy Counting</span>
                             <span className="ai-engine-feature-tag">Bounding Boxes</span>
-                            <span className="ai-engine-feature-tag">Canopy Centroids</span>
                             <span className="ai-engine-feature-tag">UAV Orthomosaics</span>
                           </div>
 
@@ -385,28 +472,42 @@ export function AIServiceManagementPage() {
                       </div>
 
                       {/* Engine 2: Species Taxonomic Classification */}
-                      <div className={`ai-engine-card ai-engine-card--classification ${hasClassification ? "ai-engine-card--loaded" : ""}`}>
+                      <div className={`ai-engine-card ai-engine-card--classification ${hasClassification ? "ai-engine-card--loaded" : "ai-engine-card--disabled"}`}>
                         <div className="ai-engine-card__accent-bar" />
                         <div className="ai-engine-card__body">
                           <div className="ai-engine-card__top-row">
-                            <div className="ai-engine-icon-box ai-engine-icon-box--classification">
+                            <div className={`ai-engine-icon-box ${hasClassification ? "ai-engine-icon-box--classification" : "ai-engine-icon-box--disabled"}`}>
                               <Trees size={20} />
                             </div>
-                            <span className="ai-engine-badge ai-engine-badge--classification">
-                              Taxa Deep Classifier
+                            <span className={`ai-engine-badge ${hasClassification ? "ai-engine-badge--classification" : "ai-engine-badge--disabled"}`}>
+                              {hasClassification ? (classifierModel?.framework ?? "Taxonomic Classifier") : "Disabled / Inactive"}
                             </span>
                           </div>
 
-                          <h5 className="ai-engine-name">Mangrove Species Classification</h5>
+                          <h5 className="ai-engine-name">
+                            {hasClassification
+                              ? (classifierModel?.model_name ?? "Mangrove Species Classification")
+                              : "Species Classification (Not Configured)"}
+                          </h5>
                           <p className="ai-engine-desc">
-                            Fine-grained deep taxonomic classifier discerning Rhizophora, Avicennia, Sonneratia, Bruguiera, and Ceriops with probabilistic confidence.
+                            {hasClassification
+                              ? (classifierModel?.description ?? "Fine-grained deep taxonomic classifier discerning Rhizophora, Avicennia, Sonneratia, Bruguiera, and Ceriops with probabilistic confidence.")
+                              : "Species classification is not configured in the active checkpoint. This inference node operates in dedicated tree detection & canopy counting mode."}
                           </p>
 
                           <div className="ai-engine-feature-tags">
-                            <span className="ai-engine-feature-tag">Rhizophora</span>
-                            <span className="ai-engine-feature-tag">Avicennia</span>
-                            <span className="ai-engine-feature-tag">Sonneratia</span>
-                            <span className="ai-engine-feature-tag">Top-1 Confidence</span>
+                            {hasClassification ? (
+                              <>
+                                <span className="ai-engine-feature-tag">Rhizophora</span>
+                                <span className="ai-engine-feature-tag">Avicennia</span>
+                                <span className="ai-engine-feature-tag">Top-1 Confidence</span>
+                              </>
+                            ) : (
+                              <>
+                                <span className="ai-engine-feature-tag">Tree Counting Active</span>
+                                <span className="ai-engine-feature-tag">Classifier Offline</span>
+                              </>
+                            )}
                           </div>
 
                           <div className="ai-engine-card__footer">
@@ -416,14 +517,20 @@ export function AIServiceManagementPage() {
                                   <CheckCircle2 size={13} /> Active & Inference Ready
                                 </span>
                               ) : (
-                                <span className="ai-engine-live-state ai-engine-live-state--offline">
-                                  <CircleAlert size={13} /> Model Unloaded
+                                <span className="ai-engine-live-state ai-engine-live-state--disabled">
+                                  <CircleAlert size={13} /> Disabled (Tree-Detection Only)
                                 </span>
                               )
                             ) : (
-                              <span className="ai-engine-live-state ai-engine-live-state--standby">
-                                <CheckCircle2 size={13} /> Classification Engine Supported
-                              </span>
+                              hasClassification ? (
+                                <span className="ai-engine-live-state ai-engine-live-state--standby">
+                                  <CheckCircle2 size={13} /> Classification Engine Supported
+                                </span>
+                              ) : (
+                                <span className="ai-engine-live-state ai-engine-live-state--disabled">
+                                  <CircleAlert size={13} /> Disabled (Tree-Detection Mode)
+                                </span>
+                              )
                             )}
                           </div>
                         </div>
@@ -474,17 +581,27 @@ export function AIServiceManagementPage() {
                         Synchronize
                       </Button>
                       {profile?.permissions.includes("ai_services.manage") ? (
-                        <Button
-                          icon={<KeyRound size={14} />}
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => {
-                            setCredentialTarget(service);
-                            setRotatedKey("");
-                          }}
-                        >
-                          Rotate Key
-                        </Button>
+                        <>
+                          <Button
+                            icon={<KeyRound size={14} />}
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => {
+                              setCredentialTarget(service);
+                              setRotatedKey("");
+                            }}
+                          >
+                            Rotate Key
+                          </Button>
+                          <Button
+                            icon={<Trash2 size={14} />}
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setDeletingService(service)}
+                          >
+                            Deregister
+                          </Button>
+                        </>
                       ) : null}
                     </div>
                   </div>
@@ -495,7 +612,7 @@ export function AIServiceManagementPage() {
             {!loading && !overview?.services.length ? (
               <EmptyState
                 compact
-                description="Register the backend URL and credential through Laravel."
+                description="Register the backend URL and credential securely."
                 icon={Server}
                 title="No AI service is registered"
               />
@@ -519,8 +636,30 @@ export function AIServiceManagementPage() {
               <tbody>
                 {overview?.services.map((service) => {
                   const probe = healthByService[service.ai_service_id];
-                  const hasDetection = probe?.models_loaded?.detection !== false;
-                  const hasClassification = probe?.models_loaded?.classification !== false;
+                  const loadedModels = probe?.models_loaded ?? {};
+                  const hasExplicitProbeDetection = loadedModels.detection !== undefined ? Boolean(loadedModels.detection) : undefined;
+                  const hasExplicitProbeClassification = loadedModels.classification !== undefined ? Boolean(loadedModels.classification) : undefined;
+
+                  const capabilitiesObj = (service.capabilities && typeof service.capabilities === "object" && !Array.isArray(service.capabilities))
+                    ? (service.capabilities as Record<string, unknown>)
+                    : undefined;
+
+                  const serviceModels = models.filter((m) => m.ai_service_id === service.ai_service_id);
+                  const detectorModel = serviceModels.find((m) => m.model_type.includes("detector") || m.model_type === "tree_detector");
+                  const classifierModel = serviceModels.find((m) => m.model_type.includes("classifier") || m.model_type === "species_classifier");
+
+                  const hasDetection = hasExplicitProbeDetection !== undefined
+                    ? hasExplicitProbeDetection
+                    : capabilitiesObj?.detection !== undefined
+                    ? Boolean(capabilitiesObj.detection)
+                    : Boolean(detectorModel) || true;
+
+                  const hasClassification = hasExplicitProbeClassification !== undefined
+                    ? hasExplicitProbeClassification
+                    : capabilitiesObj?.classification !== undefined
+                    ? Boolean(capabilitiesObj.classification)
+                    : Boolean(classifierModel);
+
                   return (
                     <tr key={service.ai_service_id}>
                       <td>
@@ -552,15 +691,15 @@ export function AIServiceManagementPage() {
                       </td>
                       <td>
                         <div className="ai-model-list-rich">
-                          <span className="ai-model-chip-rich ai-model-chip-rich--detection">
+                          <span className={`ai-model-chip-rich ai-model-chip-rich--detection ${hasDetection ? "" : "ai-model-chip-rich--disabled"}`}>
                             <ScanLine size={13} />
-                            <strong>Detection & Crown Localization</strong>
-                            <small>{hasDetection ? "Active (YOLOv8)" : "Standby"}</small>
+                            <strong>Detection & Counting</strong>
+                            <small>{hasDetection ? (detectorModel?.framework ?? "Active") : "Offline"}</small>
                           </span>
-                          <span className="ai-model-chip-rich ai-model-chip-rich--classification">
+                          <span className={`ai-model-chip-rich ai-model-chip-rich--classification ${hasClassification ? "" : "ai-model-chip-rich--disabled"}`}>
                             <Trees size={13} />
                             <strong>Species Classification</strong>
-                            <small>{hasClassification ? "Active (Taxa)" : "Standby"}</small>
+                            <small>{hasClassification ? (classifierModel?.framework ?? "Active") : "Disabled"}</small>
                           </span>
                         </div>
                       </td>
@@ -594,17 +733,27 @@ export function AIServiceManagementPage() {
                             <RefreshCw size={14} /> Sync
                           </Button>
                           {profile?.permissions.includes("ai_services.manage") ? (
-                            <Button
-                              icon={<KeyRound size={14} />}
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => {
-                                setCredentialTarget(service);
-                                setRotatedKey("");
-                              }}
-                            >
-                              Key
-                            </Button>
+                            <>
+                              <Button
+                                icon={<KeyRound size={14} />}
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  setCredentialTarget(service);
+                                  setRotatedKey("");
+                                }}
+                              >
+                                Key
+                              </Button>
+                              <Button
+                                icon={<Trash2 size={14} />}
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => setDeletingService(service)}
+                              >
+                                Deregister
+                              </Button>
+                            </>
                           ) : null}
                         </div>
                       </td>
@@ -616,7 +765,7 @@ export function AIServiceManagementPage() {
                     <td colSpan={7}>
                       <EmptyState
                         compact
-                        description="Register the backend URL and credential through Laravel."
+                        description="Register the backend URL and credential securely."
                         title="No AI service is registered"
                       />
                     </td>
@@ -649,7 +798,7 @@ export function AIServiceManagementPage() {
                 <th>Versions</th>
                 <th>Deployment Status</th>
                 <th>Created</th>
-                <th>Action</th>
+                <th>Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -693,15 +842,35 @@ export function AIServiceManagementPage() {
                     </td>
                     <td>
                       {profile?.permissions.includes("ai_models.manage") ? (
-                        <Button
-                          disabled={!versions.length}
-                          icon={<Rocket size={14} />}
-                          onClick={() => openDeploy(model)}
-                          size="sm"
-                          variant="outline"
-                        >
-                          Deploy Version
-                        </Button>
+                        <div className="admin-table-actions-row">
+                          <Button
+                            disabled={!versions.length}
+                            icon={<Rocket size={14} />}
+                            onClick={() => openDeploy(model)}
+                            size="sm"
+                            variant="outline"
+                          >
+                            Deploy
+                          </Button>
+                          <Button
+                            icon={<Pencil size={14} />}
+                            onClick={() => openEditModel(model)}
+                            size="sm"
+                            variant="ghost"
+                            title="Edit model details"
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            icon={<Trash2 size={14} />}
+                            onClick={() => setDeletingModel(model)}
+                            size="sm"
+                            variant="ghost"
+                            title="Delete model"
+                          >
+                            Delete
+                          </Button>
+                        </div>
                       ) : (
                         "Read only"
                       )}
@@ -720,37 +889,244 @@ export function AIServiceManagementPage() {
           </table>
         </div>
       </section>
-    <Modal open={registering} onClose={() => { if (!busy) setRegistering(false); }} title="Register trusted AI service" description="The API key is sent once to Laravel for encrypted storage and is never returned.">
-      <form className="form-grid" onSubmit={register}>
-        <AppFormField htmlFor="ai-service-name" label="Service name"><AppInput required id="ai-service-name" value={form.service_name} onChange={(event) => setForm({ ...form, service_name: event.target.value })} /></AppFormField>
-        <AppFormField htmlFor="ai-service-url" label="Base URL"><AppInput required id="ai-service-url" type="url" value={form.base_url} onChange={(event) => setForm({ ...form, base_url: event.target.value })} /></AppFormField>
-        <AppFormField htmlFor="ai-service-env" label="Environment"><AppSelect required id="ai-service-env" value={form.environment} onChange={(event) => setForm({ ...form, environment: event.target.value })}><option value="development">Development</option><option value="staging">Staging</option><option value="production">Production</option></AppSelect></AppFormField>
-        <AppFormField htmlFor="ai-service-key" label="API key"><AppInput required autoComplete="new-password" id="ai-service-key" type="password" value={form.api_key} onChange={(event) => setForm({ ...form, api_key: event.target.value })} /></AppFormField>
-        <div className="modal-actions field--wide"><Button type="button" variant="ghost" onClick={() => setRegistering(false)}>Cancel</Button><Button loading={busy === "register"} type="submit">Register service</Button></div>
-      </form>
-    </Modal>
-    <Modal open={Boolean(credentialTarget)} onClose={() => { if (!busy) { setCredentialTarget(undefined); setRotatedKey(""); } }} title="Rotate service credential" description={`Replace the encrypted key for ${credentialTarget?.service_name ?? "this service"}. The existing key remains active if this request fails.`}>
-      <form className="form-grid" onSubmit={rotateCredential}>
-        <AppFormField className="field--wide" htmlFor="rotated-service-key" label="New API key" helperText="Sent once to Laravel for encrypted storage; it is never returned to this browser."><AppInput autoComplete="new-password" id="rotated-service-key" minLength={8} onChange={(event) => setRotatedKey(event.target.value)} required type="password" value={rotatedKey}/></AppFormField>
-        <div className="modal-actions field--wide"><Button onClick={() => { setCredentialTarget(undefined); setRotatedKey(""); }} type="button" variant="ghost">Cancel</Button><Button icon={<KeyRound size={16}/>} loading={busy === "credential"} type="submit">Rotate credential</Button></div>
-      </form>
-    </Modal>
-    <Modal open={Boolean(deployTarget)} onClose={() => { if (!busy) { setDeployTarget(undefined); setDeployVersionId(""); setReleaseNotes(""); } }} title="Deploy model version" description={`Promote one validated ${deployTarget?.model_name ?? "model"} version. Existing result provenance remains unchanged.`}>
-      <form className="form-grid" onSubmit={deploy}>
-        <AppFormField className="field--wide" htmlFor="deploy-release-notes" label="Release notes" optional helperText="Record the validation or operational reason for this promotion.">
-          <AppRichTextEditor
-            ariaLabel="Release notes"
-            compact
-            id="deploy-release-notes"
-            maxLength={10_000}
-            onChange={setReleaseNotes}
-            placeholder="Record changes, dataset version, validation accuracy, and deployment notes…"
-            value={releaseNotes}
-          />
-        </AppFormField>
-        <div className="modal-actions field--wide"><Button onClick={() => { setDeployTarget(undefined); setDeployVersionId(""); setReleaseNotes(""); }} type="button" variant="ghost">Cancel</Button><Button disabled={!deployVersionId} icon={<Rocket size={16}/>} loading={busy === "deploy"} type="submit">Deploy selected version</Button></div>
-      </form>
-    </Modal>
-  </div>
+
+      {/* Register Service Modal */}
+      <Modal
+        open={registering}
+        onClose={() => { if (!busy) setRegistering(false); }}
+        title="Register trusted AI service"
+        description="The API key is sent once for encrypted storage and is never returned."
+      >
+        <form className="form-grid" onSubmit={register}>
+          <AppFormField htmlFor="ai-service-name" label="Service name">
+            <AppInput
+              required
+              id="ai-service-name"
+              value={form.service_name}
+              onChange={(event) => setForm({ ...form, service_name: event.target.value })}
+            />
+          </AppFormField>
+          <AppFormField htmlFor="ai-service-url" label="Base URL">
+            <AppInput
+              required
+              id="ai-service-url"
+              type="url"
+              value={form.base_url}
+              onChange={(event) => setForm({ ...form, base_url: event.target.value })}
+            />
+          </AppFormField>
+          <AppFormField htmlFor="ai-service-env" label="Environment">
+            <AppSelect
+              required
+              id="ai-service-env"
+              value={form.environment}
+              onChange={(event) => setForm({ ...form, environment: event.target.value })}
+            >
+              <option value="development">Development</option>
+              <option value="staging">Staging</option>
+              <option value="production">Production</option>
+            </AppSelect>
+          </AppFormField>
+          <AppFormField htmlFor="ai-service-key" label="API key">
+            <AppInput
+              required
+              autoComplete="new-password"
+              id="ai-service-key"
+              type="password"
+              value={form.api_key}
+              onChange={(event) => setForm({ ...form, api_key: event.target.value })}
+            />
+          </AppFormField>
+          <div className="modal-actions field--wide">
+            <Button type="button" variant="ghost" onClick={() => setRegistering(false)}>
+              Cancel
+            </Button>
+            <Button loading={busy === "register"} type="submit">
+              Register service
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Rotate Credential Modal */}
+      <Modal
+        open={Boolean(credentialTarget)}
+        onClose={() => { if (!busy) { setCredentialTarget(undefined); setRotatedKey(""); } }}
+        title="Rotate service credential"
+        description={`Replace the encrypted key for ${credentialTarget?.service_name ?? "this service"}. The existing key remains active if this request fails.`}
+      >
+        <form className="form-grid" onSubmit={rotateCredential}>
+          <AppFormField
+            className="field--wide"
+            htmlFor="rotated-service-key"
+            label="New API key"
+            helperText="Sent once for encrypted storage; it is never returned to this browser."
+          >
+            <AppInput
+              autoComplete="new-password"
+              id="rotated-service-key"
+              minLength={8}
+              onChange={(event) => setRotatedKey(event.target.value)}
+              required
+              type="password"
+              value={rotatedKey}
+            />
+          </AppFormField>
+          <div className="modal-actions field--wide">
+            <Button onClick={() => { setCredentialTarget(undefined); setRotatedKey(""); }} type="button" variant="ghost">
+              Cancel
+            </Button>
+            <Button icon={<KeyRound size={16} />} loading={busy === "credential"} type="submit">
+              Rotate credential
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Deploy Model Version Modal */}
+      <Modal
+        open={Boolean(deployTarget)}
+        onClose={() => { if (!busy) { setDeployTarget(undefined); setDeployVersionId(""); setReleaseNotes(""); } }}
+        title="Deploy model version"
+        description={`Promote one validated ${deployTarget?.model_name ?? "model"} version. Existing result provenance remains unchanged.`}
+      >
+        <form className="form-grid" onSubmit={deploy}>
+          <AppFormField
+            className="field--wide"
+            htmlFor="deploy-release-notes"
+            label="Release notes"
+            optional
+            helperText="Record the validation or operational reason for this promotion."
+          >
+            <AppRichTextEditor
+              ariaLabel="Release notes"
+              compact
+              id="deploy-release-notes"
+              maxLength={10_000}
+              onChange={setReleaseNotes}
+              placeholder="Record changes, dataset version, validation accuracy, and deployment notes…"
+              value={releaseNotes}
+            />
+          </AppFormField>
+          <div className="modal-actions field--wide">
+            <Button onClick={() => { setDeployTarget(undefined); setDeployVersionId(""); setReleaseNotes(""); }} type="button" variant="ghost">
+              Cancel
+            </Button>
+            <Button disabled={!deployVersionId} icon={<Rocket size={16} />} loading={busy === "deploy"} type="submit">
+              Deploy selected version
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Edit Model Modal */}
+      <Modal
+        open={Boolean(editingModel)}
+        onClose={() => { if (!busy) setEditingModel(undefined); }}
+        title="Edit AI Model"
+        description={`Update model metadata and configuration for ${editingModel?.model_name ?? "this model"}.`}
+      >
+        <form className="form-grid" onSubmit={saveEditModel}>
+          <AppFormField htmlFor="edit-model-name" label="Model name">
+            <AppInput
+              required
+              id="edit-model-name"
+              value={editModelName}
+              onChange={(event) => setEditModelName(event.target.value)}
+            />
+          </AppFormField>
+          <AppFormField htmlFor="edit-model-type" label="Task type">
+            <AppSelect
+              required
+              id="edit-model-type"
+              value={editModelType}
+              onChange={(event) => setEditModelType(event.target.value)}
+            >
+              <option value="tree_detector">Tree Detector (YOLO)</option>
+              <option value="species_classifier">Species Classifier</option>
+              <option value="canopy_segmentation">Canopy Segmentation</option>
+            </AppSelect>
+          </AppFormField>
+          <AppFormField htmlFor="edit-model-framework" label="Framework" optional>
+            <AppInput
+              id="edit-model-framework"
+              value={editFramework}
+              placeholder="e.g. PyTorch, YOLOv8, ONNX"
+              onChange={(event) => setEditFramework(event.target.value)}
+            />
+          </AppFormField>
+          <AppFormField className="field--wide" htmlFor="edit-model-desc" label="Description" optional>
+            <AppInput
+              id="edit-model-desc"
+              value={editDescription}
+              placeholder="Describe the architectural capabilities, checkpoint provenance..."
+              onChange={(event) => setEditDescription(event.target.value)}
+            />
+          </AppFormField>
+          <div className="modal-actions field--wide">
+            <Button type="button" variant="ghost" onClick={() => setEditingModel(undefined)}>
+              Cancel
+            </Button>
+            <Button loading={busy === "edit-model"} type="submit">
+              Save Changes
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Delete Model Confirmation Modal */}
+      <Modal
+        open={Boolean(deletingModel)}
+        onClose={() => { if (!busy) setDeletingModel(undefined); }}
+        title="Delete AI Model"
+        description={`Are you sure you want to delete "${deletingModel?.model_name}"?`}
+      >
+        <div className="form-grid">
+          <p className="field--wide" style={{ color: "var(--color-text-secondary, #94a3b8)", margin: 0, fontSize: "0.875rem", lineHeight: 1.5 }}>
+            This will archive the model entry and its registered versions. Historical survey and tree detections will retain their provenance records, but this model will no longer be available for new deployments.
+          </p>
+          <div className="modal-actions field--wide">
+            <Button type="button" variant="ghost" onClick={() => setDeletingModel(undefined)}>
+              Cancel
+            </Button>
+            <Button
+              loading={busy === "delete-model"}
+              variant="danger"
+              icon={<Trash2 size={15} />}
+              onClick={() => void confirmDeleteModel()}
+            >
+              Delete Model
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Deregister Service Confirmation Modal */}
+      <Modal
+        open={Boolean(deletingService)}
+        onClose={() => { if (!busy) setDeletingService(undefined); }}
+        title="Deregister AI Service"
+        description={`Are you sure you want to deregister "${deletingService?.service_name}" (${deletingService?.base_url})?`}
+      >
+        <div className="form-grid">
+          <p className="field--wide" style={{ color: "var(--color-text-secondary, #94a3b8)", margin: 0, fontSize: "0.875rem", lineHeight: 1.5 }}>
+            This removes the backend inference node registration, encrypted API credential, and runtime probe records. Synchronized models in the registry will be retained.
+          </p>
+          <div className="modal-actions field--wide">
+            <Button type="button" variant="ghost" onClick={() => setDeletingService(undefined)}>
+              Cancel
+            </Button>
+            <Button
+              loading={busy === "delete-service"}
+              variant="danger"
+              icon={<Trash2 size={15} />}
+              onClick={() => void confirmDeleteService()}
+            >
+              Deregister Service
+            </Button>
+          </div>
+        </div>
+      </Modal>
+    </div>
   );
 }

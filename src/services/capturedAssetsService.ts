@@ -3,6 +3,7 @@ import { mediaApi, type MediaResource, type SensorDatasetResource } from "../api
 import { operationsApi, type FlightResource } from "../api/operations";
 import type { CapturedAsset } from "../types";
 import { formatLatLng, parseLatLng } from "../utils/geo";
+import { isVideoFile, parseSrtContent } from "../utils/srtParser";
 import type { Actor } from "./crudService";
 
 type DatasetType = SensorDatasetResource["dataset_type"];
@@ -10,6 +11,7 @@ type DatasetType = SensorDatasetResource["dataset_type"];
 export interface CapturedUploadInput {
   file: File;
   flightCode: string;
+  flightSessionId?: string;
   entity: CapturedAsset["entity"];
   fileType: string;
   location: string;
@@ -17,6 +19,8 @@ export interface CapturedUploadInput {
   resolution?: string;
   sensorId?: string;
   datasetType?: DatasetType;
+  srtFile?: File;
+  onProgress?: (percent: number) => void;
 }
 
 const finalizedSensorDatasets = new Map<string, CapturedAsset>();
@@ -53,7 +57,11 @@ function mediaEntity(item: MediaResource, flightCode: string): CapturedAsset {
     location: formatLatLng(latitude, longitude),
     latitude,
     longitude,
-    altitude: typeof item.metadata?.altitude_m === "number" ? item.metadata.altitude_m : undefined,
+    altitude: typeof item.metadata?.altitude_m === "number"
+      ? item.metadata.altitude_m
+      : typeof item.metadata?.altitude_meters === "number"
+      ? item.metadata.altitude_meters
+      : undefined,
     resolution: typeof item.metadata?.resolution === "string" ? item.metadata.resolution : undefined,
     qualityStatus: item.quality_status,
     createdBy: item.uploaded_by_user_id ?? undefined,
@@ -86,14 +94,94 @@ async function findFlightByCode(code: string): Promise<FlightResource> {
   return flight;
 }
 
-async function uploadBytes(uploadUrl: string | undefined, file: File): Promise<void> {
-  if (!uploadUrl) throw new Error("The storage service did not issue a direct upload URL. Multipart upload sessions are not exposed by the current response.");
-  const response = await fetch(uploadUrl, {
-    method: "PUT",
-    body: file,
-    headers: file.type ? { "Content-Type": file.type } : undefined,
+async function resolveFlight(flightCode: string, flightSessionId?: string): Promise<FlightResource> {
+  if (flightSessionId) {
+    try {
+      const detail = await operationsApi.getFlight(flightSessionId);
+      if (detail?.flight) return detail.flight;
+    } catch {
+      // Fallback to code search
+    }
+  }
+  return findFlightByCode(flightCode);
+}
+
+function normalizeUploadUrl(uploadUrl: string): string {
+  try {
+    const parsed = new URL(uploadUrl);
+    // If uploadUrl contains a LAN IP or localhost, ensure it targets the same host as the API client
+    const configuredApi = (import.meta.env?.VITE_API_BASE_URL ?? "").trim();
+    if (configuredApi) {
+      const parsedApi = new URL(configuredApi);
+      if (parsedApi.hostname === "127.0.0.1" || parsedApi.hostname === "localhost") {
+        parsed.protocol = parsedApi.protocol;
+        parsed.hostname = parsedApi.hostname;
+        parsed.port = parsedApi.port;
+        return parsed.toString();
+      }
+    }
+  } catch {
+    // If URL parsing fails, return uploadUrl as-is
+  }
+  return uploadUrl;
+}
+
+async function uploadBytes(
+  rawUploadUrl: string | undefined,
+  file: File,
+  onProgress?: (percent: number) => void
+): Promise<void> {
+  if (!rawUploadUrl) {
+    throw new Error(
+      "The storage service did not issue a direct upload URL. Multipart upload sessions are not exposed by the current response."
+    );
+  }
+  const uploadUrl = normalizeUploadUrl(rawUploadUrl);
+
+  return new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", uploadUrl);
+    if (file.type) {
+      xhr.setRequestHeader("Content-Type", file.type);
+    }
+
+    if (xhr.upload && onProgress) {
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable && event.total > 0) {
+          const percent = Math.min(
+            99,
+            Math.max(0, Math.round((event.loaded / event.total) * 100))
+          );
+          onProgress(percent);
+        }
+      };
+    }
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onProgress?.(100);
+        resolve();
+      } else {
+        reject(
+          new Error(
+            `Private storage rejected the file upload (HTTP ${xhr.status})${
+              xhr.responseText ? `: ${xhr.responseText}` : ""
+            }`
+          )
+        );
+      }
+    };
+
+    xhr.onerror = () => {
+      reject(new Error("Network error during file upload to storage target."));
+    };
+
+    xhr.ontimeout = () => {
+      reject(new Error("File upload to storage target timed out."));
+    };
+
+    xhr.send(file);
   });
-  if (!response.ok) throw new Error(`Private storage rejected the file upload (HTTP ${response.status}).`);
 }
 
 function fileFormat(file: File): string {
@@ -112,28 +200,72 @@ export const capturedAssetsService = {
   },
 
   async upload(input: CapturedUploadInput, _actor?: Actor): Promise<{ id: string; failed: boolean; asset: CapturedAsset }> {
-    const flight = await findFlightByCode(input.flightCode);
+    const flight = await resolveFlight(input.flightCode, input.flightSessionId);
     if (input.entity === "photogrammetry_products") {
       throw new Error("Photogrammetry-product upload is not exposed by the Laravel API.");
     }
 
     if (input.entity === "media_assets") {
-      const supportedMimeTypes = ["image/jpeg", "image/png", "image/tiff", "image/webp"];
-      if (!supportedMimeTypes.includes(input.file.type)) {
-        throw new Error("MEDIA-02 accepts JPEG, PNG, TIFF, or WebP files.");
+      const isVideo = isVideoFile(input.file.name, input.file.type);
+      const supportedImageMimes = ["image/jpeg", "image/png", "image/tiff", "image/webp"];
+      const supportedVideoExts = [".mp4", ".mov", ".avi", ".webm", ".mkv", ".m4v"];
+
+      const isRecognizedVideo =
+        isVideo ||
+        supportedVideoExts.some((ext) => input.file.name.toLowerCase().endsWith(ext));
+      const isRecognizedImage =
+        supportedImageMimes.includes(input.file.type) ||
+        [".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"].some((ext) =>
+          input.file.name.toLowerCase().endsWith(ext)
+        );
+
+      if (!isRecognizedVideo && !isRecognizedImage) {
+        throw new Error("MEDIA-02 accepts JPEG, PNG, TIFF, WebP images, or MP4, MOV, WebM, AVI videos.");
       }
+
+      let metadata: Record<string, unknown> = {
+        ...(input.altitude !== undefined ? { altitude_m: input.altitude } : {}),
+        ...(input.resolution ? { resolution: input.resolution } : {}),
+      };
+
+      let captureLocation = pointFromLocation(input.location);
+
+      if (isRecognizedVideo && input.srtFile) {
+        const srtText = await input.srtFile.text();
+        const srtParsed = parseSrtContent(srtText);
+        if (srtParsed.valid && srtParsed.centerCoordinates) {
+          if (!captureLocation) {
+            captureLocation = {
+              type: "Point",
+              coordinates: [
+                srtParsed.centerCoordinates.longitude,
+                srtParsed.centerCoordinates.latitude,
+              ],
+            };
+          }
+          metadata = {
+            ...metadata,
+            srt_file_name: input.srtFile.name,
+            has_srt_telemetry: true,
+            telemetry_points_count: srtParsed.pointsCount,
+            altitude_meters: srtParsed.centerCoordinates.altitude ?? input.altitude,
+            telemetry_summary: srtParsed.summary,
+          };
+        }
+      }
+
+      const fileType = isRecognizedVideo ? "video" : "image";
+      const mimeType = input.file.type || (isRecognizedVideo ? "video/mp4" : "image/jpeg");
+
       const session = await mediaApi.initiateMediaUpload(flight.flight_session_id, {
         file_name: input.file.name,
-        file_type: "image",
-        mime_type: input.file.type,
+        file_type: fileType,
+        mime_type: mimeType,
         file_size_bytes: input.file.size,
-        capture_location: pointFromLocation(input.location),
-        metadata: {
-          ...(input.altitude !== undefined ? { altitude_m: input.altitude } : {}),
-          ...(input.resolution ? { resolution: input.resolution } : {}),
-        },
+        capture_location: captureLocation,
+        metadata,
       }, crypto.randomUUID());
-      await uploadBytes(session.upload_url, input.file);
+      await uploadBytes(session.upload_url, input.file, input.onProgress);
       const finalized = await mediaApi.finalizeMediaUpload(session.upload_id, {}, crypto.randomUUID());
       const asset = mediaEntity(finalized, flight.flight_code);
       return { id: asset.id, failed: false, asset };

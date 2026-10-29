@@ -16,7 +16,7 @@ function entity(item: ProcessingJobResource, missionCode: string): ProcessingJob
     jobType: item.job_type,
     status,
     runType: runType(item.job_type),
-    modelVersion: "Laravel-orchestrated",
+    modelVersion: "System-orchestrated",
     progress: status === "completed" ? 100 : status === "running" ? 50 : 0,
     inputSummary: JSON.stringify(item.input_summary ?? {}),
     outputSummary: JSON.stringify(item.output_summary ?? {}),
@@ -24,7 +24,7 @@ function entity(item: ProcessingJobResource, missionCode: string): ProcessingJob
     completedAt: item.completed_at ?? undefined,
     errorMessage: item.error_message ?? undefined,
     parameters: "",
-    provider: "MangroScan Laravel API",
+    provider: "MangroScan Core API",
     candidateSummary: [],
   };
 }

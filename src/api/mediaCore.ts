@@ -67,6 +67,29 @@ export interface SensorUploadWrite {
   metadata?: Record<string, unknown>;
 }
 
+export function normalizeStorageUrl(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    const configuredApi = (import.meta.env?.VITE_API_BASE_URL ?? "").trim();
+    if (configuredApi) {
+      const parsedApi = new URL(configuredApi);
+      if (
+        parsedApi.hostname === "127.0.0.1" ||
+        parsedApi.hostname === "localhost" ||
+        (typeof window !== "undefined" && (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"))
+      ) {
+        parsed.protocol = parsedApi.protocol;
+        parsed.hostname = parsedApi.hostname;
+        parsed.port = parsedApi.port;
+        return parsed.toString();
+      }
+    }
+  } catch {
+    // fallback
+  }
+  return rawUrl;
+}
+
 export function createMediaApi(client: ApiClient) {
   const unwrap = async <T,>(request: Promise<Envelope<T>>) => (await request).data;
   return {
@@ -74,6 +97,7 @@ export function createMediaApi(client: ApiClient) {
     initiateMediaUpload: (flightId: string, body: MediaUploadWrite, idempotencyKey: string) => unwrap(client.request<Envelope<UploadSession>>(`/flights/${flightId}/media/uploads`, { method: "POST", body, idempotencyKey })),
     finalizeMediaUpload: (uploadId: string, body: { parts?: Array<{ part_number: number; etag: string }>; checksum_sha256?: string }, idempotencyKey: string) => unwrap(client.request<Envelope<MediaResource>>(`/media/uploads/${uploadId}/complete`, { method: "POST", body, idempotencyKey })),
     getMedia: (id: string) => unwrap(client.request<Envelope<MediaResource>>(`/media/${id}`)),
+    getDownloadUrl: (id: string) => unwrap(client.request<Envelope<{ url: string; expires_at: string }>>(`/media/${id}/download`, { method: "POST" })),
     updateMediaQuality: (id: string, body: { quality_score?: number; quality_status: MediaResource["quality_status"]; notes?: string }) => unwrap(client.request<Envelope<MediaResource>>(`/media/${id}/quality`, { method: "PATCH", body })),
     deleteMedia: (id: string) => client.request<void>(`/media/${id}`, { method: "DELETE" }),
     initiateSensorUpload: (flightId: string, body: SensorUploadWrite, idempotencyKey: string) => unwrap(client.request<Envelope<UploadSession>>(`/flights/${flightId}/sensor-datasets/uploads`, { method: "POST", body, idempotencyKey })),

@@ -39,7 +39,7 @@ export function AuditLogsPage() {
     <div className="page">
       <PageHeader
         description="Search the immutable audit trail and inspect server-recorded before-and-after evidence without changing it."
-        eyebrow="AUD-01 · Laravel API"
+        eyebrow="System Audit"
         title="Audit Logs & System Activity"
       />
       {error ? <section className="panel"><div className="empty-state">{error}</div></section> : null}
@@ -80,7 +80,7 @@ export function AuditLogsPage() {
         <TablePagination page={pagination.page} pageSize={pagination.pageSize} total={rows.length} onPageChange={pagination.setPage} onPageSizeChange={pagination.setPageSize} />
         <Empty show={!loading && !rows.length} />
       </section>
-      <Modal open={Boolean(detail)} onClose={() => { if (!detailLoading) setDetail(undefined); }} size="lg" title="Audit event detail" description="Immutable request context and field snapshots recorded by Laravel.">
+      <Modal open={Boolean(detail)} onClose={() => { if (!detailLoading) setDetail(undefined); }} size="lg" title="Audit event detail" description="Immutable request context and field snapshots recorded by the audit system.">
         {detail ? <div className="audit-detail"><dl className="resource-summary-list"><div><dt>Event ID</dt><dd>{detail.audit_log_id}</dd></div><div><dt>Timestamp</dt><dd>{formatDateTime(detail.created_at ?? "")}</dd></div><div><dt>Actor</dt><dd>{detail.user_id ?? "System"}</dd></div><div><dt>Action</dt><dd>{detail.action}</dd></div><div><dt>Record</dt><dd>{detail.table_name} · {detail.record_id ?? "Not recorded"}</dd></div><div><dt>Request</dt><dd>{detail.request_id ?? "Not recorded"}</dd></div><div><dt>IP address</dt><dd>{detail.ip_address ?? "Not recorded"}</dd></div><div><dt>User agent</dt><dd>{detail.user_agent ?? "Not recorded"}</dd></div></dl><div className="audit-snapshot-grid"><section><h3>Before</h3><pre className="code-block"><code>{JSON.stringify(detail.old_values ?? {}, null, 2)}</code></pre></section><section><h3>After</h3><pre className="code-block"><code>{JSON.stringify(detail.new_values ?? {}, null, 2)}</code></pre></section></div></div> : null}
       </Modal>
     </div>

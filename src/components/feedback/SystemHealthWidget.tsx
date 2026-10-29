@@ -96,7 +96,7 @@ export function SystemHealthWidget({ compact = false, className = "" }: SystemHe
   const serviceItems = [
     {
       name: "Core API",
-      desc: "Laravel v11 Framework",
+      desc: "Core API Engine v11",
       icon: Server,
       status: serviceStatus.api,
     },

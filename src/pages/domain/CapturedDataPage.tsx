@@ -16,6 +16,7 @@ import { ConfirmDeleteModal } from "../../components/common/ConfirmDeleteModal";
 import { formatLatLng } from "../../utils/geo";
 
 const CATEGORIES: { label: string; entity: CapturedAsset["entity"] }[] = [
+  { label: "Drone video (.srt)", entity: "media_assets" },
   { label: "RGB images", entity: "media_assets" },
   { label: "LiDAR / depth", entity: "sensor_datasets" },
   { label: "GPS / IMU logs", entity: "sensor_datasets" },
@@ -155,7 +156,7 @@ export function CapturedDataPage() {
       </section>
       <section className="contextual-empty">
         <strong>Private downloads and sensor-dataset history are unavailable</strong>
-        <p>MEDIA-05 and MEDIA-07 are under construction, and the current Laravel contract has no sensor-dataset list endpoint. This view never fabricates signed URLs or historical sensor rows.</p>
+        <p>Sensor datasets are under construction. This view never fabricates unverified signed URLs or historical sensor rows.</p>
       </section>
       <StartUploadModal defaultEntity={defaultEntity} open={uploading} onClose={() => setUploading(false)} />
       <ConfirmDeleteModal
