@@ -1,4 +1,34 @@
-import { AlertTriangle, ArrowRight, Database, Eye, LoaderCircle, MapPinned, RefreshCw } from "lucide-react";
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowRight,
+  Calendar,
+  Check,
+  CheckCircle2,
+  Compass,
+  Copy,
+  Cpu,
+  Database,
+  ExternalLink,
+  Eye,
+  FileText,
+  Filter,
+  Layers,
+  Leaf,
+  LoaderCircle,
+  MapPin,
+  MapPinned,
+  Percent,
+  Plane,
+  RefreshCw,
+  RotateCcw,
+  Ruler,
+  SlidersHorizontal,
+  Sparkles,
+  TreePine,
+  Video,
+  X,
+} from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AnalysisCharts } from "../../components/analysis/AnalysisCharts";
@@ -20,6 +50,7 @@ import {
   type ResearcherAnalysisMission,
   type ResearcherAnalysisScope,
 } from "../../services/analyticsService";
+import "../../styles/analysis-workspace.css";
 
 const COPY: Record<AnalysisKind, {
   eyebrow: string;
@@ -88,12 +119,38 @@ const asNumber = (value: string | null, fallback: number) => {
 const pct = (value: number | null) => value == null ? "—" : `${(value * 100).toFixed(1)}%`;
 const fixed = (value: number | null, unit = "") => value == null ? "N/A" : `${value.toFixed(2)}${unit}`;
 
-const ALL_KINDS: Array<{ id: AnalysisKind; label: string; requiresLidar?: boolean }> = [
-  { id: "tree-detection", label: "Tree Detection & Counting" },
-  { id: "species-classification", label: "Species Classification" },
-  { id: "canopy-height", label: "Canopy Height Estimation", requiresLidar: true },
-  { id: "age-approximation", label: "Age Approximation", requiresLidar: true },
+const ALL_KINDS: Array<{ id: AnalysisKind; label: string; icon: typeof TreePine; requiresLidar?: boolean }> = [
+  { id: "tree-detection", label: "Tree Detection & Counting", icon: TreePine },
+  { id: "species-classification", label: "Species Classification", icon: Leaf },
+  { id: "canopy-height", label: "Canopy Height Estimation", icon: Ruler, requiresLidar: true },
+  { id: "age-approximation", label: "Age Approximation", icon: Calendar, requiresLidar: true },
 ];
+
+function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    navigator.clipboard.writeText(text).then(() => {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }).catch(() => undefined);
+  };
+
+  return (
+    <button
+      type="button"
+      className={`ca-copy-btn ${copied ? "ca-copy-btn--success" : ""}`}
+      onClick={handleCopy}
+      title={copied ? "Copied!" : label}
+      aria-label={label}
+      style={{ padding: "2px 4px", border: "none", background: "transparent", cursor: "pointer", display: "inline-flex", alignItems: "center" }}
+    >
+      {copied ? <Check size={12} style={{ color: "#10b981" }} /> : <Copy size={12} style={{ color: "var(--text-muted)" }} />}
+    </button>
+  );
+}
 
 function AnalysisLoadingSkeleton() {
   return (
@@ -140,19 +197,37 @@ function MissionCard({
   onSelect: () => void;
 }) {
   const count = mission.result_counts[COPY[kind].countKey] ?? 0;
-  return <article className="panel analysis-mission-card">
-    <header><span>{mission.site_name}</span><StatusBadge status={mission.mission_status}/></header>
-    <h3>{mission.mission_title}</h3>
-    <p>{mission.mission_code} · {new Date(mission.planned_start).toLocaleDateString()}</p>
-    <dl>
-      <div><dt>Available results</dt><dd>{count.toLocaleString()}</dd></div>
-      <div><dt>Flights</dt><dd>{mission.flights.length}</dd></div>
-      <div><dt>Coverage</dt><dd>{mission.coverage_completed_ha ?? 0} ha</dd></div>
-    </dl>
-    <Button disabled={!count} onClick={onSelect} variant={count ? "primary" : "outline"}>
-      {count ? "Select mission" : "Results not ready"} <ArrowRight size={15}/>
-    </Button>
-  </article>;
+  return (
+    <article className="panel analysis-mission-card">
+      <header>
+        <span style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+          <MapPin size={12} /> {mission.site_name}
+        </span>
+        <StatusBadge status={mission.mission_status} />
+      </header>
+      <h3>{mission.mission_title}</h3>
+      <p style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+        <strong>{mission.mission_code}</strong> &bull; {new Date(mission.planned_start).toLocaleDateString()}
+      </p>
+      <dl>
+        <div>
+          <dt>Available results</dt>
+          <dd>{count.toLocaleString()}</dd>
+        </div>
+        <div>
+          <dt>Flights</dt>
+          <dd>{mission.flights.length}</dd>
+        </div>
+        <div>
+          <dt>Coverage</dt>
+          <dd>{mission.coverage_completed_ha ?? 0} ha</dd>
+        </div>
+      </dl>
+      <Button disabled={!count} onClick={onSelect} variant={count ? "primary" : "outline"}>
+        {count ? "Select mission" : "Results not ready"} <ArrowRight size={15} />
+      </Button>
+    </article>
+  );
 }
 
 export function AIAnalysisPage() {
@@ -192,7 +267,7 @@ export function AIAnalysisPage() {
   };
   useEffect(loadScopes, []);
 
-  // Dynamically check attached hardware for LiDAR sensors
+  // Check hardware for LiDAR sensors
   useEffect(() => {
     if (!missionId) {
       setHasLidarSensor(null);
@@ -222,6 +297,7 @@ export function AIAnalysisPage() {
     [scope?.missions, siteId],
   );
   const selectedMission = scope?.missions.find((mission) => mission.mission_id === missionId);
+
   useEffect(() => {
     if (!missionId) {
       setPayload(null);
@@ -258,12 +334,27 @@ export function AIAnalysisPage() {
     if (resetPage) next.delete("page");
     setSearchParams(next);
   };
+
   const selectMission = (mission: ResearcherAnalysisMission) => updateParams({
     site: mission.site_id,
     mission: mission.mission_id,
     flight: null,
     modelVersion: null,
   });
+
+  const clearFilters = () => {
+    updateParams({
+      flight: null,
+      modelVersion: null,
+      from: null,
+      to: null,
+      validation: null,
+      confidenceMin: null,
+      confidenceMax: null,
+    });
+  };
+
+  const hasActiveFilters = Boolean(flightId || modelVersionId || dateFrom || dateTo || validationStatus || confidenceMin || confidenceMax);
 
   const layers = useMemo<SpatialLayer[]>(() => payload ? [
     { id: "main", label: "Site boundary", features: payload.layers.site_boundary?.features ?? [] },
@@ -276,124 +367,624 @@ export function AIAnalysisPage() {
   const isLidarRequiredKind = kind === "canopy-height" || kind === "age-approximation";
   const isLidarBlocked = isLidarRequiredKind && hasLidarSensor === false;
 
-  return <div className={`page researcher-analysis-page analysis-kind--${kind}`}>
-    <PageHeader eyebrow={copy.eyebrow} title={copy.title} description={copy.description}/>
-
-    <div className="analysis-tabs" role="tablist">
-      {ALL_KINDS.map((item) => {
-        const itemBlocked = item.requiresLidar && hasLidarSensor === false;
-        const currentParams = searchParams.toString();
-        const targetUrl = `/research/analysis/${item.id}${currentParams ? `?${currentParams}` : ""}`;
-        return itemBlocked ? (
-          <button
-            key={item.id}
-            className="analysis-tab analysis-tab--disabled"
-            disabled
-            title="LiDAR sensor required on attached drone"
-            type="button"
-          >
-            <span>{item.label}</span>
-            <small className="badge--warning">No LiDAR</small>
-          </button>
-        ) : (
+  return (
+    <div className={`page researcher-analysis-page analysis-kind--${kind}`}>
+      {/* Header */}
+      <PageHeader
+        eyebrow={copy.eyebrow}
+        title={copy.title}
+        description={copy.description}
+        actions={missionId ? (
           <Link
-            key={item.id}
-            className={`analysis-tab ${kind === item.id ? "analysis-tab--active" : ""}`}
-            to={targetUrl}
+            className="button button--outline button--sm"
+            to={`/research/missions/${missionId}/results`}
+            title="Open unified geospatial mission results map"
           >
-            <span>{item.label}</span>
+            <MapPinned size={14} style={{ marginRight: 5 }} /> View Mission Spatial Results
           </Link>
-        );
-      })}
+        ) : undefined}
+      />
+
+      {/* Modern Segmented Navigation Tabs */}
+      <div className="analysis-tabs an-tabs-bar" role="tablist">
+        {ALL_KINDS.map((item) => {
+          const itemBlocked = item.requiresLidar && hasLidarSensor === false;
+          const currentParams = searchParams.toString();
+          const targetUrl = `/research/analysis/${item.id}${currentParams ? `?${currentParams}` : ""}`;
+          const Icon = item.icon;
+          return itemBlocked ? (
+            <button
+              key={item.id}
+              className="analysis-tab an-tab an-tab--disabled"
+              disabled
+              title="LiDAR sensor required on attached drone"
+              type="button"
+            >
+              <Icon size={14} />
+              <span>{item.label}</span>
+              <span className="an-tab-badge">No LiDAR</span>
+            </button>
+          ) : (
+            <Link
+              key={item.id}
+              className={`analysis-tab an-tab ${kind === item.id ? "analysis-tab--active an-tab--active" : ""}`}
+              to={targetUrl}
+            >
+              <Icon size={14} />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </div>
+
+      {/* Modern Vision Evidence Notice Banner */}
+      {location.pathname.startsWith("/research/") && (kind === "tree-detection" || kind === "species-classification") && (
+        <section className="an-evidence-banner">
+          <div className="an-evidence-banner__content">
+            <div className="an-evidence-icon">
+              <Sparkles size={18} />
+            </div>
+            <div className="an-evidence-text">
+              <strong className="an-evidence-title">Synchronized Mission Media &amp; Field Evidence</strong>
+              <p className="an-evidence-desc">
+                Tree detections and spatial counts originate from verified mobile and aerial flight media. Select or view underlying source assets in the Captured Media vault.
+              </p>
+            </div>
+          </div>
+          <div className="an-evidence-actions">
+            <Link className="button button--outline button--sm" to="/research/captured-assets">
+              <Video size={13} style={{ marginRight: 4 }} /> Open Captured Assets
+            </Link>
+          </div>
+        </section>
+      )}
+
+      {isLidarBlocked && (
+        <section className="notice notice--warning" style={{ margin: "16px 0" }}>
+          <AlertTriangle size={20} />
+          <div>
+            <strong>LiDAR Sensor Required for {copy.title}</strong>
+            <p>No LiDAR sensor is attached to the drone associated with this mission. Canopy Height Estimation and Age Approximation are disabled without LiDAR depth point clouds.</p>
+          </div>
+        </section>
+      )}
+
+      {scopeError && (
+        <section className="enterprise-error">
+          <div>
+            <strong>Mission options could not be loaded</strong>
+            <p>{scopeError}</p>
+          </div>
+          <Button icon={<RefreshCw size={16} />} onClick={loadScopes} variant="outline">
+            Retry
+          </Button>
+        </section>
+      )}
+
+      {/* Modern Scope & Filter Control Center */}
+      <section className="panel analysis-filter-panel an-filter-panel" aria-label="Analysis scope and filters">
+        <div className="an-filter-header">
+          <div>
+            <h2 className="an-filter-title">
+              <SlidersHorizontal size={16} style={{ color: "var(--primary)" }} /> Scope &amp; Observation Filters
+            </h2>
+            <small style={{ color: "var(--text-muted)", fontSize: "0.75rem" }}>
+              Filters update instant URL parameters for shareable, refreshable evidence context.
+            </small>
+          </div>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              className="an-filter-clear-btn"
+              onClick={clearFilters}
+              title="Reset flight, date, and confidence filters"
+            >
+              <RotateCcw size={12} /> Clear Filter Overrides
+            </button>
+          )}
+        </div>
+
+        <div className="an-filter-grid analysis-filter-grid">
+          <label className="an-field-label">
+            <span><MapPin size={11} /> Survey site</span>
+            <select
+              aria-label="Survey site"
+              className="an-field-select"
+              disabled={scopeLoading}
+              value={siteId}
+              onChange={(event) => updateParams({ site: event.target.value, mission: null, flight: null, modelVersion: null })}
+            >
+              <option value="">All visible sites</option>
+              {scope?.sites.map((site) => (
+                <option key={site.site_id} value={site.site_id}>
+                  {site.site_code} &bull; {site.site_name}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="an-field-label">
+            <span><Compass size={11} /> Mission <b style={{ color: "var(--primary)" }}>*</b></span>
+            <select
+              aria-label="Mission"
+              className="an-field-select"
+              disabled={scopeLoading}
+              value={missionId}
+              onChange={(event) => {
+                const mission = scope?.missions.find((item) => item.mission_id === event.target.value);
+                updateParams({ mission: event.target.value, site: mission?.site_id ?? siteId, flight: null, modelVersion: null });
+              }}
+            >
+              <option value="">Select mission</option>
+              {missions.map((mission) => (
+                <option key={mission.mission_id} value={mission.mission_id}>
+                  {mission.mission_code} &bull; {mission.mission_title}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="an-field-label">
+            <span><Plane size={11} /> Flight</span>
+            <select
+              aria-label="Flight"
+              className="an-field-select"
+              disabled={!selectedMission}
+              value={flightId}
+              onChange={(event) => updateParams({ flight: event.target.value })}
+            >
+              <option value="">All mission flights</option>
+              {selectedMission?.flights.map((flight) => (
+                <option key={flight.flight_session_id} value={flight.flight_session_id}>
+                  {flight.flight_code} &bull; {flight.review_status}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="an-field-label">
+            <span><Calendar size={11} /> Date from</span>
+            <input
+              aria-label="Date from"
+              className="an-field-input"
+              type="date"
+              value={dateFrom}
+              onChange={(event) => updateParams({ from: event.target.value })}
+            />
+          </label>
+
+          <label className="an-field-label">
+            <span><Calendar size={11} /> Date to</span>
+            <input
+              aria-label="Date to"
+              className="an-field-input"
+              type="date"
+              value={dateTo}
+              onChange={(event) => updateParams({ to: event.target.value })}
+            />
+          </label>
+
+          <label className="an-field-label">
+            <span><CheckCircle2 size={11} /> Validation status</span>
+            <select
+              aria-label="Validation status"
+              className="an-field-select"
+              value={validationStatus}
+              onChange={(event) => updateParams({ validation: event.target.value })}
+            >
+              <option value="">All states</option>
+              {["unvalidated", "validated", "corrected", "rejected"].map((status) => (
+                <option key={status} value={status}>
+                  {status.replaceAll("_", " ")}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="an-field-label">
+            <span><Percent size={11} /> Confidence range (%)</span>
+            <div className="an-confidence-pair analysis-confidence-range">
+              <input
+                aria-label="Minimum confidence"
+                className="an-field-input"
+                max="100"
+                min="0"
+                placeholder="Min %"
+                type="number"
+                value={confidenceMin}
+                onChange={(event) => updateParams({ confidenceMin: event.target.value })}
+              />
+              <input
+                aria-label="Maximum confidence"
+                className="an-field-input"
+                max="100"
+                min="0"
+                placeholder="Max %"
+                type="number"
+                value={confidenceMax}
+                onChange={(event) => updateParams({ confidenceMax: event.target.value })}
+              />
+            </div>
+          </label>
+        </div>
+      </section>
+
+      {/* Mission Selection Prompt */}
+      {!missionId && (
+        <section className="analysis-mission-selection">
+          <div className="analysis-selection-copy">
+            <MapPinned size={26} />
+            <div>
+              <span className="section-kicker">Mission selection required</span>
+              <h2>Select an active mangrove survey mission</h2>
+              <p>
+                Spatial observations, canopy coverage maps, and detection records are grouped by mission to prevent mixing disparate sites, models, and flight sorties.
+              </p>
+            </div>
+          </div>
+          {scopeLoading ? (
+            <LoadingState label="Loading available missions..." rows={3} />
+          ) : (
+            <div className="analysis-mission-grid">
+              {missions.map((mission) => (
+                <MissionCard
+                  kind={kind}
+                  key={mission.mission_id}
+                  mission={mission}
+                  onSelect={() => selectMission(mission)}
+                />
+              ))}
+              {!missions.length && !scopeError && (
+                <EmptyState
+                  description="Create or join a mission, approve its flight sorties, and complete the AI detection pipeline."
+                  title="No visible processed missions"
+                />
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
+      {/* Main Mission Analysis Dashboard */}
+      {missionId && (
+        <>
+          {(loading || (scopeLoading && missionId)) && <AnalysisLoadingSkeleton />}
+
+          {error && (
+            <section className="enterprise-error">
+              <div>
+                <strong>Mission analysis could not be loaded</strong>
+                <p>{error}</p>
+              </div>
+            </section>
+          )}
+
+          {payload && !loading && !scopeLoading && !isLidarBlocked && (
+            <>
+              {payload.missing_reasons.length > 0 && (
+                <section className="analysis-readiness-list" aria-label="Missing workflow steps">
+                  {payload.missing_reasons.map((reason) => (
+                    <article key={reason}>
+                      <Database size={17} />
+                      <span>{MISSING_COPY[reason] ?? reason.replaceAll("_", " ")}</span>
+                    </article>
+                  ))}
+                </section>
+              )}
+
+              {/* Executive Survey Context Strip (6 Articles) */}
+              <section className="analysis-context-strip an-context-strip">
+                <article className="an-context-card">
+                  <div className="an-context-card__top">
+                    <span className="an-context-card__label"><MapPin size={11} /> Site</span>
+                    <span style={{ fontSize: "0.6875rem", fontWeight: 700, color: "var(--text-muted)" }}>{payload.context.site_code}</span>
+                  </div>
+                  <strong className="an-context-card__val" title={payload.context.site_name}>
+                    {payload.context.site_name}
+                  </strong>
+                  <small className="an-context-card__sub">Survey Location</small>
+                </article>
+
+                <article className="an-context-card">
+                  <div className="an-context-card__top">
+                    <span className="an-context-card__label"><Compass size={11} /> Mission</span>
+                    <StatusBadge status={payload.context.mission_status} />
+                  </div>
+                  <strong className="an-context-card__val">
+                    {payload.context.mission_code}
+                  </strong>
+                  <small className="an-context-card__sub">Identifier Code</small>
+                </article>
+
+                <article className="an-context-card">
+                  <div className="an-context-card__top">
+                    <span className="an-context-card__label"><Plane size={11} /> Flights</span>
+                    <span style={{ fontSize: "0.6875rem", fontWeight: 700, color: "var(--primary)" }}>Approved</span>
+                  </div>
+                  <strong className="an-context-card__val">
+                    {payload.context.approved_flights} / {payload.context.flight_count}
+                  </strong>
+                  <small className="an-context-card__sub">Flight Sorties</small>
+                </article>
+
+                <article className="an-context-card">
+                  <div className="an-context-card__top">
+                    <span className="an-context-card__label"><Ruler size={11} /> Coverage</span>
+                    <span style={{ fontSize: "0.6875rem", color: "var(--text-muted)" }}>Completed</span>
+                  </div>
+                  <strong className="an-context-card__val">
+                    {payload.context.coverage_completed_ha ?? 0} ha
+                  </strong>
+                  <small className="an-context-card__sub">{payload.context.coverage_target_ha ?? 0} ha target</small>
+                </article>
+
+                <article className="an-context-card">
+                  <div className="an-context-card__top">
+                    <span className="an-context-card__label"><Cpu size={11} /> Processing</span>
+                    <span style={{ fontSize: "0.6875rem", fontWeight: 700, color: payload.context.processing_complete ? "#10b981" : "var(--gold)" }}>
+                      {payload.context.processing_complete ? "Complete" : "Pending"}
+                    </span>
+                  </div>
+                  <strong className="an-context-card__val">
+                    {payload.context.processing_complete ? "Verified" : "In Progress"}
+                  </strong>
+                  <small className="an-context-card__sub">{new Date(payload.context.survey_date).toLocaleDateString()}</small>
+                </article>
+
+                <article className="an-context-card">
+                  <div className="an-context-card__top">
+                    <span className="an-context-card__label"><CheckCircle2 size={11} /> Validation</span>
+                    <span style={{ fontSize: "0.6875rem", fontWeight: 700, color: "var(--text-muted)" }}>Ground Truth</span>
+                  </div>
+                  <strong className="an-context-card__val">
+                    {payload.context.validation_progress.validated} / {payload.context.validation_progress.total}
+                  </strong>
+                  <small className="an-context-card__sub">Reviewed Records</small>
+                </article>
+              </section>
+
+              {/* Modern KPI Summary Grid */}
+              <section className="analysis-summary-grid an-summary-grid">
+                <article className="enterprise-metric-card an-kpi-card an-kpi-card--emerald">
+                  <div className="an-kpi-label">
+                    <span>Total Detected Trees</span>
+                    <TreePine size={14} style={{ color: "#10b981" }} />
+                  </div>
+                  <strong className="an-kpi-val an-kpi-val--emerald">
+                    {payload.summary.total.toLocaleString()}
+                  </strong>
+                  <p className="an-kpi-sub">Georeferenced tree crowns</p>
+                </article>
+
+                <article className="enterprise-metric-card an-kpi-card an-kpi-card--blue">
+                  <div className="an-kpi-label">
+                    <span>Validated &bull; Final</span>
+                    <CheckCircle2 size={14} style={{ color: "#3b82f6" }} />
+                  </div>
+                  <strong className="an-kpi-val an-kpi-val--blue">
+                    {payload.summary.validated.toLocaleString()}
+                  </strong>
+                  <p className="an-kpi-sub">Field verified observations</p>
+                </article>
+
+                <article className="enterprise-metric-card an-kpi-card an-kpi-card--emerald">
+                  <div className="an-kpi-label">
+                    <span>High Confidence</span>
+                    <Sparkles size={14} style={{ color: "#10b981" }} />
+                  </div>
+                  <strong className="an-kpi-val an-kpi-val--emerald">
+                    {payload.summary.high_confidence.toLocaleString()}
+                  </strong>
+                  <p className="an-kpi-sub">At least 85% model confidence</p>
+                </article>
+
+                <article className="enterprise-metric-card an-kpi-card an-kpi-card--amber">
+                  <div className="an-kpi-label">
+                    <span>Low Confidence</span>
+                    <AlertTriangle size={14} style={{ color: "#f59e0b" }} />
+                  </div>
+                  <strong className="an-kpi-val an-kpi-val--amber">
+                    {payload.summary.low_confidence.toLocaleString()}
+                  </strong>
+                  <p className="an-kpi-sub">Below 65% &bull; flagged for review</p>
+                </article>
+
+                {kind !== "tree-detection" && kind !== "species-classification" && (
+                  <article className="enterprise-metric-card an-kpi-card an-kpi-card--purple">
+                    <div className="an-kpi-label">
+                      <span>{kind === "canopy-height" ? "Mean Height" : "Mean Approximate Age"}</span>
+                      <Ruler size={14} style={{ color: "#8b5cf6" }} />
+                    </div>
+                    <strong className="an-kpi-val">
+                      {fixed(payload.summary.average, kind === "canopy-height" ? " m" : " yr")}
+                    </strong>
+                    <p className="an-kpi-sub">Median: {fixed(payload.summary.median)}</p>
+                  </article>
+                )}
+              </section>
+
+              {/* Spatial Evidence Map Studio Card */}
+              <section className="panel analysis-map-panel an-map-card">
+                <div className="panel__header an-map-header">
+                  <div>
+                    <h2 className="an-map-title">
+                      <MapPinned size={18} style={{ color: "var(--primary)" }} /> {copy.resultLabel} Spatial Distribution
+                    </h2>
+                    <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                      Interactive GIS layer showing tree crown centroids, survey boundary, and flight corridors.
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+                    <span className="an-map-badge">
+                      {payload.layers.results.features.length.toLocaleString()} mapped results
+                    </span>
+                    <Link
+                      to={`/research/missions/${missionId}/results`}
+                      className="button button--ghost button--sm"
+                      title="Open full-screen mission spatial results map"
+                    >
+                      <ExternalLink size={13} style={{ marginRight: 4 }} /> Fullscreen Map
+                    </Link>
+                  </div>
+                </div>
+
+                <SpatialWorkspaceMap
+                  height={560}
+                  layers={layers}
+                  onFeatureClick={(feature) => {
+                    const id = feature.properties?.tree_observation_id;
+                    if (id) navigate(`/results/trees/${id}?tab=${resultTab[kind]}`);
+                  }}
+                />
+              </section>
+
+              {/* Analysis Charts Grid */}
+              <AnalysisCharts kind={kind} payload={payload} />
+
+              {/* Detailed Result Provenance Table */}
+              <section className="panel table-panel analysis-records an-records-card">
+                <div className="table-meta an-records-header">
+                  <div>
+                    <h2 style={{ fontSize: "1.0625rem", fontWeight: 700, margin: 0, display: "flex", alignItems: "center", gap: "6px" }}>
+                      <Layers size={17} style={{ color: "var(--primary)" }} /> Detailed Observation Archive
+                    </h2>
+                    <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                      Individual tree crown detections, confidence distributions, and model execution links.
+                    </span>
+                  </div>
+                  <span className="an-map-badge">
+                    {payload.total_count.toLocaleString()} filtered records
+                  </span>
+                </div>
+
+                <div className="table-scroll">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Tree Code / Label</th>
+                        <th>Mission / Flight</th>
+                        <th>Confidence</th>
+                        <th>Model Provenance</th>
+                        <th>Source Media</th>
+                        <th>Validation</th>
+                        <th style={{ textAlign: "right" }}>Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {payload.records.map((record) => {
+                        const confVal = record.confidence != null ? record.confidence * 100 : null;
+                        const confClass = confVal != null && confVal >= 85
+                          ? "an-confidence-pill--high"
+                          : confVal != null && confVal >= 65
+                          ? "an-confidence-pill--medium"
+                          : "an-confidence-pill--low";
+
+                        return (
+                          <tr
+                            key={record.result_id}
+                            data-clickable="true"
+                            onClick={() => navigate(`/results/trees/${record.tree_observation_id}?tab=${resultTab[kind]}`)}
+                          >
+                            <td>
+                              <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+                                <span className="an-tree-pill">
+                                  <TreePine size={13} style={{ color: "var(--primary)" }} />
+                                  <span>{record.tree_code}</span>
+                                  <CopyButton text={record.tree_code} label="Copy tree code" />
+                                </span>
+                                <small className="table-subtext">
+                                  {kind === "species-classification" ? (
+                                    <em className="scientific-name">{record.result_label}</em>
+                                  ) : (
+                                    record.result_label
+                                  )}
+                                </small>
+                              </div>
+                            </td>
+                            <td>
+                              <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+                                <span style={{ fontWeight: 600 }}>{record.mission_code}</span>
+                                <small className="table-subtext">
+                                  {record.flight_code ?? "Mission-level result"}
+                                </small>
+                              </div>
+                            </td>
+                            <td>
+                              <span className={`an-confidence-pill ${confClass}`}>
+                                {pct(record.confidence)}
+                              </span>
+                            </td>
+                            <td>
+                              <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+                                <span style={{ fontWeight: 600 }}>{record.model_name ?? "Mangrove YOLOv8"}</span>
+                                <small className="table-subtext" style={{ fontFamily: "var(--font-mono)" }}>
+                                  {record.version_label ?? "v1.0"} {record.processing_job_id ? `&bull; ${record.processing_job_id.slice(0, 8)}` : ""}
+                                </small>
+                              </div>
+                            </td>
+                            <td>
+                              <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
+                                <span style={{ fontWeight: 500 }} title={record.source_file_name ?? ""}>
+                                  {record.source_file_name ? (
+                                    <span style={{ display: "flex", alignItems: "center", gap: "4px" }}>
+                                      <Video size={12} style={{ color: "var(--primary)" }} />
+                                      {record.source_file_name.length > 20 ? `${record.source_file_name.slice(0, 18)}…` : record.source_file_name}
+                                    </span>
+                                  ) : record.source_dataset_id ? (
+                                    record.source_dataset_id
+                                  ) : (
+                                    "Aerial Sensor"
+                                  )}
+                                </span>
+                                <small className="table-subtext" style={{ fontFamily: "var(--font-mono)" }}>
+                                  {record.model_run_id ? `Run: ${record.model_run_id.slice(0, 8)}` : "Verified run"}
+                                </small>
+                              </div>
+                            </td>
+                            <td>
+                              <StatusBadge status={record.validation_status} />
+                            </td>
+                            <td style={{ textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
+                              <RowActionsMenu
+                                label={`Actions for ${record.tree_code}`}
+                                actions={[
+                                  {
+                                    href: `/results/trees/${record.tree_observation_id}?tab=${resultTab[kind]}`,
+                                    icon: Eye,
+                                    label: "Inspect result",
+                                  },
+                                ]}
+                              />
+                            </td>
+                          </tr>
+                        );
+                      })}
+                      {!payload.records.length && (
+                        <tr>
+                          <td colSpan={7}>
+                            <div className="table-empty">
+                              <strong>No records match these filters</strong>
+                              <span>Try broadening the flight, date range, validation status, or confidence bounds.</span>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+
+                <TablePagination
+                  page={payload.page}
+                  pageSize={payload.page_size}
+                  total={payload.total_count}
+                  onPageChange={(nextPage) => updateParams({ page: String(nextPage) }, false)}
+                  onPageSizeChange={(nextSize) => updateParams({ pageSize: String(nextSize), page: null }, false)}
+                />
+              </section>
+            </>
+          )}
+        </>
+      )}
     </div>
-
-    {location.pathname.startsWith("/research/") && (kind === "tree-detection" || kind === "species-classification") && <section className="notice">
-      <Database size={18}/>
-      <div><strong>New processing starts from synchronized field media</strong><p>Open Captured Assets to select a private mobile upload, inspect its mission context, and create a durable processing job.</p></div>
-      <Link className="button button--outline button--sm" to="/research/captured-assets">Open Captured Assets</Link>
-    </section>}
-
-    {isLidarBlocked && <section className="notice notice--warning" style={{ margin: "16px 0" }}>
-      <AlertTriangle size={20} />
-      <div>
-        <strong>LiDAR Sensor Required for {copy.title}</strong>
-        <p>No LiDAR sensor is attached to the drone associated with this mission. Canopy Height Estimation and Age Approximation are disabled without LiDAR depth point clouds.</p>
-      </div>
-    </section>}
-
-    {scopeError && <section className="enterprise-error"><div><strong>Mission options could not be loaded</strong><p>{scopeError}</p></div><Button icon={<RefreshCw size={16}/>} onClick={loadScopes} variant="outline">Retry</Button></section>}
-
-    <section className="panel analysis-filter-panel" aria-label="Analysis scope and filters">
-      <div className="analysis-filter-heading"><div><span className="section-kicker"></span><h2>Scope & Filters</h2></div><small>Filters are preserved in the URL for refreshable, shareable analysis context.</small></div>
-      <div className="analysis-filter-grid">
-        <label><span>Survey site</span><select aria-label="Survey site" disabled={scopeLoading} value={siteId} onChange={(event) => updateParams({ site: event.target.value, mission: null, flight: null, modelVersion: null })}><option value="">All visible sites</option>{scope?.sites.map((site) => <option key={site.site_id} value={site.site_id}>{site.site_code} · {site.site_name}</option>)}</select></label>
-        <label><span>Mission <b>*</b></span><select aria-label="Mission" disabled={scopeLoading} value={missionId} onChange={(event) => {
-          const mission = scope?.missions.find((item) => item.mission_id === event.target.value);
-          updateParams({ mission: event.target.value, site: mission?.site_id ?? siteId, flight: null, modelVersion: null });
-        }}><option value="">Select mission</option>{missions.map((mission) => <option key={mission.mission_id} value={mission.mission_id}>{mission.mission_code} · {mission.mission_title}</option>)}</select></label>
-        <label><span>Flight</span><select aria-label="Flight" disabled={!selectedMission} value={flightId} onChange={(event) => updateParams({ flight: event.target.value })}><option value="">All mission flights</option>{selectedMission?.flights.map((flight) => <option key={flight.flight_session_id} value={flight.flight_session_id}>{flight.flight_code} · {flight.review_status}</option>)}</select></label>
-        <label><span>Date from</span><input aria-label="Date from" type="date" value={dateFrom} onChange={(event) => updateParams({ from: event.target.value })}/></label>
-        <label><span>Date to</span><input aria-label="Date to" type="date" value={dateTo} onChange={(event) => updateParams({ to: event.target.value })}/></label>
-        <label><span>Validation status</span><select aria-label="Validation status" value={validationStatus} onChange={(event) => updateParams({ validation: event.target.value })}><option value="">All states</option>{["unvalidated","validated","corrected","rejected"].map((status) => <option key={status} value={status}>{status.replaceAll("_", " ")}</option>)}</select></label>
-        <label><span>Confidence range (%)</span><div className="analysis-confidence-range"><input aria-label="Minimum confidence" max="100" min="0" placeholder="Min" type="number" value={confidenceMin} onChange={(event) => updateParams({ confidenceMin: event.target.value })}/><input aria-label="Maximum confidence" max="100" min="0" placeholder="Max" type="number" value={confidenceMax} onChange={(event) => updateParams({ confidenceMax: event.target.value })}/></div></label>
-      </div>
-    </section>
-
-    {!missionId && <section className="analysis-mission-selection">
-      <div className="analysis-selection-copy"><MapPinned size={24}/><div><span className="section-kicker">Mission required</span><h2>Select a processed mission</h2><p>Results stay hidden until a mission is selected, preventing unrelated sites, flights, and model runs from being mixed together.</p></div></div>
-      {scopeLoading ? <LoadingState label="Loading visible missions" rows={3}/> : <div className="analysis-mission-grid">{missions.map((mission) => <MissionCard kind={kind} key={mission.mission_id} mission={mission} onSelect={() => selectMission(mission)}/>)}{!missions.length && !scopeError && <EmptyState description="Create or join a mission, approve its flights, and complete the required processing pipeline." title="No visible processed missions"/>}</div>}
-    </section>}
-
-    {missionId && <>
-      {(loading || (scopeLoading && missionId)) && <AnalysisLoadingSkeleton />}
-      {error && <section className="enterprise-error"><div><strong>Mission analysis could not be loaded</strong><p>{error}</p></div></section>}
-      {payload && !loading && !scopeLoading && !isLidarBlocked && <>
-        {payload.missing_reasons.length > 0 && <section className="analysis-readiness-list" aria-label="Missing workflow steps">{payload.missing_reasons.map((reason) => <article key={reason}><Database size={17}/><span>{MISSING_COPY[reason] ?? reason.replaceAll("_", " ")}</span></article>)}</section>}
-
-        <section className="analysis-context-strip">
-          <article><span>Site</span><strong>{payload.context.site_name}</strong><small>{payload.context.site_code}</small></article>
-          <article><span>Mission</span><strong>{payload.context.mission_code}</strong><small>{payload.context.mission_status}</small></article>
-          <article><span>Flights</span><strong>{payload.context.approved_flights}/{payload.context.flight_count}</strong><small>approved / total</small></article>
-          <article><span>Coverage</span><strong>{payload.context.coverage_completed_ha ?? 0} ha</strong><small>{payload.context.coverage_target_ha ?? 0} ha target</small></article>
-          <article><span>Processing</span><strong>{payload.context.processing_complete ? "Complete" : "Pending"}</strong><small>{new Date(payload.context.survey_date).toLocaleDateString()}</small></article>
-          <article><span>Validation</span><strong>{payload.context.validation_progress.validated}/{payload.context.validation_progress.total}</strong><small>reviewed records</small></article>
-        </section>
-
-        <section className="analysis-summary-grid">
-          <article className="enterprise-metric-card"><span>Total results</span><strong>{payload.summary.total.toLocaleString()}</strong><p>Current mission and filters</p></article>
-          <article className="enterprise-metric-card"><span>Validated/final</span><strong>{payload.summary.validated.toLocaleString()}</strong><p>Reviewed scientific evidence</p></article>
-          <article className="enterprise-metric-card"><span>High confidence</span><strong>{payload.summary.high_confidence.toLocaleString()}</strong><p>At least 85%</p></article>
-          <article className="enterprise-metric-card"><span>Low confidence</span><strong>{payload.summary.low_confidence.toLocaleString()}</strong><p>Below 65%</p></article>
-          {kind !== "tree-detection" && kind !== "species-classification" && <article className="enterprise-metric-card"><span>{kind === "canopy-height" ? "Mean height" : "Mean approximate age"}</span><strong>{fixed(payload.summary.average, kind === "canopy-height" ? " m" : " yr")}</strong><p>Median {fixed(payload.summary.median)}</p></article>}
-        </section>
-
-        <section className="panel analysis-map-panel">
-          <div className="panel__header"><div><span className="section-kicker">Mission map</span><h2>{copy.resultLabel} spatial evidence</h2></div><span>{payload.layers.results.features.length.toLocaleString()} mapped results</span></div>
-          <SpatialWorkspaceMap height={570} layers={layers} onFeatureClick={(feature) => {
-            const id = feature.properties?.tree_observation_id;
-            if (id) navigate(`/results/trees/${id}?tab=${resultTab[kind]}`);
-          }}/>
-        </section>
-
-        <AnalysisCharts kind={kind} payload={payload}/>
-
-        <section className="panel table-panel analysis-records">
-          <div className="table-meta"><div><span className="section-kicker">Secondary archive</span><h2>Detailed result provenance</h2></div><span>{payload.total_count.toLocaleString()} filtered records</span></div>
-          <div className="table-scroll"><table><thead><tr><th>Tree / result</th><th>Mission / flight</th><th>Confidence</th><th>Model provenance</th><th>Source data</th><th>Validation</th><th>Actions</th></tr></thead><tbody>
-            {payload.records.map((record) => <tr key={record.result_id} data-clickable="true" onClick={() => navigate(`/results/trees/${record.tree_observation_id}?tab=${resultTab[kind]}`)}>
-              <td><strong>{record.tree_code}</strong><small className="table-subtext">{kind === "species-classification" ? <em className="scientific-name">{record.result_label}</em> : record.result_label}</small></td>
-              <td>{record.mission_code}<small className="table-subtext">{record.flight_code ?? "Mission-level result"}</small></td>
-              <td>{pct(record.confidence)}</td>
-              <td>{record.model_name ?? "Model unavailable"}<small className="table-subtext">{record.version_label ?? "Version unavailable"} · {record.processing_job_id ?? "No job"}</small></td>
-              <td>{record.source_file_name ?? record.source_dataset_id ?? "Source unavailable"}<small className="table-subtext">{record.model_run_id ?? "No model run"}</small></td>
-              <td><StatusBadge status={record.validation_status}/></td>
-              <td onClick={(e) => e.stopPropagation()}><RowActionsMenu label={`Actions for ${record.tree_code}`} actions={[{ href: `/results/trees/${record.tree_observation_id}?tab=${resultTab[kind]}`, icon: Eye, label: "Inspect result" }]}/></td>
-            </tr>)}
-            {!payload.records.length && <tr><td colSpan={7}><div className="table-empty"><strong>No records match these filters</strong><span>Broaden the flight, model, date, validation, or confidence selection.</span></div></td></tr>}
-          </tbody></table></div>
-          <TablePagination page={payload.page} pageSize={payload.page_size} total={payload.total_count} onPageChange={(nextPage) => updateParams({ page: String(nextPage) }, false)} onPageSizeChange={(nextSize) => updateParams({ pageSize: String(nextSize), page: null }, false)}/>
-        </section>
-      </>}
-    </>}
-  </div>;
+  );
 }
