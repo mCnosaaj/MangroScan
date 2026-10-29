@@ -173,16 +173,24 @@ export const researcherWorkflowService = {
       queryKey: ["planningOptions", siteId ?? "all"],
       staleTime: STALE_TIME.REFERENCE,
       queryFn: async () => {
-        const sites = await surveyPlanningApi.listSites({ per_page: 100 });
-        const targetSiteId = siteId || sites[0]?.site_id;
-        const planningSites = await Promise.all(sites.map(async (site): Promise<PlanningSite> => {
-          const isTarget = site.site_id === targetSiteId;
-          const [boundaries, plots] = isTarget
-            ? await Promise.all([
-                surveyPlanningApi.listBoundaries(site.site_id).catch(() => []),
-                surveyPlanningApi.listPlots(site.site_id).catch(() => []),
-              ])
-            : [[], []];
+        // Try unified lookups endpoint first (1 request), fall back gracefully
+        const lookups = await surveyPlanningApi.getLookups().catch(() => null);
+
+        let rawSites: any[] = (lookups?.sites as any[]) ?? [];
+        if (!rawSites.length) {
+          rawSites = await surveyPlanningApi.listSites({ per_page: 100, include: "boundaries,plots" });
+        }
+
+        const targetSiteId = siteId || rawSites[0]?.site_id;
+        const planningSites = await Promise.all(rawSites.map(async (site): Promise<PlanningSite> => {
+          let boundaries = site.boundaries ?? [];
+          let plots = site.plots ?? [];
+          if (!boundaries.length && site.site_id === targetSiteId) {
+            boundaries = await surveyPlanningApi.listBoundaries(site.site_id).catch(() => []);
+          }
+          if (!plots.length && site.site_id === targetSiteId) {
+            plots = await surveyPlanningApi.listPlots(site.site_id).catch(() => []);
+          }
           return {
             site_id: site.site_id,
             site_code: site.site_code,
@@ -191,7 +199,7 @@ export const researcherWorkflowService = {
             location: [site.barangay, site.city_municipality, site.province].filter(Boolean).join(", "),
             access_notes: site.access_notes ?? "",
             center: site.center_point ?? { type: "Point", coordinates: [0, 0] },
-            boundaries: boundaries.map((boundary) => ({
+            boundaries: boundaries.map((boundary: any) => ({
               boundary_id: boundary.boundary_id,
               name: boundary.boundary_name,
               boundary_type: boundary.boundary_type === "survey_area"
@@ -199,7 +207,7 @@ export const researcherWorkflowService = {
                 : boundary.boundary_type === "restoration_area" ? "restoration" : "exclusion",
               geometry: boundary.boundary_geom,
             })),
-            plots: plots.map((plot) => ({
+            plots: plots.map((plot: any) => ({
               plot_id: plot.plot_id,
               plot_code: plot.plot_code,
               name: plot.plot_name ?? plot.plot_code,
@@ -209,12 +217,24 @@ export const researcherWorkflowService = {
             latest_mission: null,
           };
         }));
-        const [identity, drones, candidates, batteries] = await Promise.all([
-          authApi.me(),
-          hardwareApi.listDrones({ per_page: 100 }).catch(() => []),
-          surveyPlanningApi.listMissionTeamCandidates().catch(() => []),
-          hardwareApi.listBatteries({ per_page: 100 }).catch(() => []),
-        ]);
+
+        const identityPromise = authApi.me();
+        let drones = lookups?.drones;
+        let candidates = lookups?.team_candidates;
+        let batteries = lookups?.batteries;
+
+        if (!drones || !candidates || !batteries) {
+          const [d, c, b] = await Promise.all([
+            drones ? Promise.resolve(drones) : hardwareApi.listDrones({ per_page: 100 }).catch(() => []),
+            candidates ? Promise.resolve(candidates) : surveyPlanningApi.listMissionTeamCandidates().catch(() => []),
+            batteries ? Promise.resolve(batteries) : hardwareApi.listBatteries({ per_page: 100 }).catch(() => []),
+          ]);
+          drones = d;
+          candidates = c;
+          batteries = b;
+        }
+
+        const identity = await identityPromise;
         const people: PlanningPerson[] = candidates.map((candidate) => ({
           user_id: candidate.user_id,
           name: candidate.name,

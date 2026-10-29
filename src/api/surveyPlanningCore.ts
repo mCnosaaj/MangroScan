@@ -54,5 +54,15 @@ export function createSurveyPlanningApi(client: ApiClient) {
       unwrap(client.request<Envelope<PlotResource>>(`/plots/${id}`, { method: "PUT", body })),
     deletePlot: (id: string) => client.request<void>(`/plots/${id}`, { method: "DELETE" }),
     listMissionTeamCandidates: () => unwrap(client.request<Envelope<MissionTeamCandidate[]>>("/mission-team-candidates")),
+    getLookups: (query: ApiQuery = {}) => unwrap(client.request<Envelope<LookupsData>>("/lookups", { query })),
   };
+}
+
+export interface LookupsData {
+  sites?: SiteResource[];
+  drones?: any[];
+  sensors?: any[];
+  batteries?: any[];
+  ai_models?: any[];
+  team_candidates?: MissionTeamCandidate[];
 }

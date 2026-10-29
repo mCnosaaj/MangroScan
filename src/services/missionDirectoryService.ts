@@ -28,6 +28,16 @@ export function createMissionDirectoryLoader(dependencies: MissionDirectoryDepen
     if (existing) return existing;
 
     const request = dependencies.listMissions().then(async (missions) => {
+      if (missions.length > 0 && "site_name" in (missions[0] as object)) {
+        return {
+          rows: missions.map((mission) => ({
+            ...mission,
+            site_name: (mission as unknown as { site_name?: string }).site_name ?? null,
+          })),
+          siteLookup: "loaded" as const,
+        };
+      }
+
       if (!canReadSites) {
         return {
           rows: missions.map((mission) => ({ ...mission, site_name: null })),
@@ -57,8 +67,8 @@ export function createMissionDirectoryLoader(dependencies: MissionDirectoryDepen
 
 export const loadMissionDirectory = createMissionDirectoryLoader({
   listMissions: () => queryClient.fetchQuery({
-    queryKey: queryKeys.missions.list({ per_page: 100 }),
-    queryFn: () => operationsApi.listMissions({ per_page: 100 }),
+    queryKey: queryKeys.missions.list({ per_page: 100, include: "site" }),
+    queryFn: () => operationsApi.listMissions({ per_page: 100, include: "site" }),
     staleTime: STALE_TIME.STANDARD,
   }),
   listSites: () => queryClient.fetchQuery({
