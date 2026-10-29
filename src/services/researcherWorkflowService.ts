@@ -184,8 +184,9 @@ export const researcherWorkflowService = {
           staleTime: STALE_TIME.REFERENCE,
         });
 
-        const targetSiteId = siteId || rawSites[0]?.site_id;
-        const planningSites = await Promise.all(rawSites.map(async (site): Promise<PlanningSite> => {
+        const siteList = Array.isArray(rawSites) ? rawSites : ((rawSites as any)?.data ?? []);
+        const targetSiteId = siteId || siteList[0]?.site_id;
+        const planningSites = await Promise.all(siteList.map(async (site: SiteResource): Promise<PlanningSite> => {
           let boundaries = site.boundaries ?? [];
           let plots = site.plots ?? [];
           if (site.boundaries === undefined && site.site_id === targetSiteId) {

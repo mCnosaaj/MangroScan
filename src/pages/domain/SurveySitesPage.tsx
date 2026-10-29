@@ -40,7 +40,7 @@ export function SurveySitesPage() {
   const researcher = profile?.role === APP_ROLE.researcher;
 
   const { data: surveySites = [], isLoading } = useQuery({
-    queryKey: queryKeys.sites.list({ per_page: 100, include: "boundaries,plots" }),
+    queryKey: queryKeys.sites.entities({ per_page: 100, include: "boundaries,plots" }),
     queryFn: () => surveySitesService.list(),
     staleTime: STALE_TIME.REFERENCE,
   });
@@ -48,7 +48,7 @@ export function SurveySitesPage() {
   const deleteMutation = useMutation({
     mutationFn: (id: string) => surveySitesService.remove(id),
     onSuccess: (_, id) => {
-      const site = surveySites.find((s) => s.id === id);
+      const site = (Array.isArray(surveySites) ? surveySites : []).find((s) => s.id === id);
       showToast(`${site?.name ?? "Survey site"} removed successfully.`);
       void queryClient.invalidateQueries({ queryKey: queryKeys.sites.all });
     },
@@ -64,8 +64,9 @@ export function SurveySitesPage() {
   const [deletingSite, setDeletingSite] = useState<SurveySite | null>(null);
   const [view, setView] = useCollectionView("survey-sites");
 
-  const rows = surveySites.filter((site) =>
-    `${site.name} ${site.code} ${site.city} ${site.province}`.toLowerCase().includes(query.toLowerCase()),
+  const safeSites = Array.isArray(surveySites) ? surveySites : [];
+  const rows = safeSites.filter((site) =>
+    `${site.name ?? ""} ${site.code ?? ""} ${site.city ?? ""} ${site.province ?? ""}`.toLowerCase().includes(query.toLowerCase()),
   );
   const pagination = useTablePagination(rows);
 

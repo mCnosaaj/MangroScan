@@ -4,35 +4,44 @@ import type { Actor } from "./crudService";
 import { queryClient } from "../lib/queryClient";
 import { queryKeys, STALE_TIME } from "../lib/queryKeys";
 
-function entity(site: SiteResource, boundaryCount = 0, plotCount = 0): SurveySite {
+function isSurveySite(site: unknown): site is SurveySite {
+  return typeof site === "object" && site !== null && "id" in site && !("site_id" in site);
+}
+
+function entity(site: SiteResource | SurveySite, boundaryCount = 0, plotCount = 0): SurveySite {
+  if (isSurveySite(site)) {
+    return site;
+  }
+  const raw = site as SiteResource;
   return {
-    id: site.site_id,
-    code: site.site_code,
-    name: site.site_name,
-    barangay: site.barangay ?? "",
-    city: site.city_municipality,
-    province: site.province,
-    areaHectares: Number(site.area_hectares ?? 0),
-    environmentType: site.environment_type,
+    id: raw.site_id,
+    code: raw.site_code,
+    name: raw.site_name,
+    barangay: raw.barangay ?? "",
+    city: raw.city_municipality,
+    province: raw.province,
+    areaHectares: Number(raw.area_hectares ?? 0),
+    environmentType: raw.environment_type,
     boundaryDefined: boundaryCount > 0,
     monitoringPlots: plotCount,
-    accessNotes: site.access_notes ?? "",
+    accessNotes: raw.access_notes ?? "",
     accessPermission: "Not exposed by the current API",
-    status: site.status,
-    longitude: site.center_point?.coordinates[0],
-    latitude: site.center_point?.coordinates[1],
-    createdBy: site.created_by ?? undefined,
+    status: raw.status,
+    longitude: raw.center_point?.coordinates?.[0],
+    latitude: raw.center_point?.coordinates?.[1],
+    createdBy: raw.created_by ?? undefined,
   };
 }
 
 export const surveySitesService = {
   async list(): Promise<SurveySite[]> {
-    const sites = await queryClient.fetchQuery({
+    const rawSites = await queryClient.fetchQuery({
       queryKey: queryKeys.sites.list({ per_page: 100, include: "boundaries,plots" }),
       queryFn: () => surveyPlanningApi.listSites({ per_page: 100, include: "boundaries,plots" }),
       staleTime: STALE_TIME.REFERENCE,
     });
-    return sites.map((site) => entity(site, site.boundaries?.length ?? 0, site.plots?.length ?? 0));
+    const siteArray = Array.isArray(rawSites) ? rawSites : ((rawSites as any)?.data ?? []);
+    return siteArray.map((site: any) => entity(site, site.boundaries?.length ?? 0, site.plots?.length ?? 0));
   },
   async create(site: SurveySite, actor: Actor): Promise<void> {
     if (!actor.id) throw new Error("An authenticated user is required.");
