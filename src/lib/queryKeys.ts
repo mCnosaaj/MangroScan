@@ -24,6 +24,7 @@ export const queryKeys = {
     detail: (id: string) => [...queryKeys.sites.details(), id] as const,
     boundaries: (siteId: string) => [...queryKeys.sites.detail(siteId), "boundaries"] as const,
     plots: (siteId: string) => [...queryKeys.sites.detail(siteId), "plots"] as const,
+    map: (siteId: string) => [...queryKeys.sites.detail(siteId), "map"] as const,
   },
   drones: {
     all: ["drones"] as const,

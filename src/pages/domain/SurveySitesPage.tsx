@@ -1,5 +1,9 @@
 import { Link, useNavigate } from "react-router-dom";
 import { Edit3, Eye, Trash2 } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient } from "../../lib/queryClient";
+import { queryKeys, STALE_TIME } from "../../lib/queryKeys";
+import { surveySitesService } from "../../services/surveySitesService";
 import { APP_ROLE } from "../../lib/authz";
 import { TablePagination } from "../../components/common/TablePagination";
 import { RowActionsMenu } from "../../components/common/RowActionsMenu";
@@ -25,7 +29,7 @@ import {
 
 export function SurveySitesPage() {
   const navigate = useNavigate();
-  const { surveySites, deleteSite } = useApp();
+  const { showToast } = useApp();
   const { profile } = useAuth();
   const canEditSites = Boolean(profile?.permissions.includes("sites.manage") || canManageSitesMissions(profile?.role));
   const canDeleteSites = Boolean(
@@ -34,6 +38,24 @@ export function SurveySitesPage() {
     profile?.role === APP_ROLE.systemAdministrator
   );
   const researcher = profile?.role === APP_ROLE.researcher;
+
+  const { data: surveySites = [], isLoading } = useQuery({
+    queryKey: queryKeys.sites.list({ per_page: 100, include: "boundaries,plots" }),
+    queryFn: () => surveySitesService.list(),
+    staleTime: STALE_TIME.REFERENCE,
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id: string) => surveySitesService.remove(id),
+    onSuccess: (_, id) => {
+      const site = surveySites.find((s) => s.id === id);
+      showToast(`${site?.name ?? "Survey site"} removed successfully.`);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.sites.all });
+    },
+    onError: (failure: unknown) => {
+      showToast(failure instanceof Error ? failure.message : "Could not remove survey site.", "error");
+    },
+  });
 
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<SurveySite | null>(null);
@@ -152,7 +174,7 @@ export function SurveySitesPage() {
             pageSize={pagination.pageSize}
             total={rows.length}
           />
-          <Empty show={!rows.length}/>
+          <Empty show={!isLoading && !rows.length}/>
         </section>
       ) : pagination.visibleRows.length ? (
         <section className="collection-grid" aria-label="Survey sites grid">
@@ -231,7 +253,7 @@ export function SurveySitesPage() {
         onClose={() => setDeletingSite(null)}
         onConfirm={async () => {
           if (deletingSite) {
-            await deleteSite(deletingSite.id);
+            await deleteMutation.mutateAsync(deletingSite.id);
           }
         }}
         open={Boolean(deletingSite)}

@@ -17,7 +17,7 @@ export function MapSizeSynchronizer() {
 
   useEffect(() => {
     let frameId: number | null = null;
-    let container: HTMLElement | null = null;
+    let container: HTMLElement;
     try {
       container = map.getContainer();
     } catch {

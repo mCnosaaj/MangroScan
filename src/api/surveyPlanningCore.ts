@@ -1,5 +1,6 @@
 import type { Polygon, Point } from "geojson";
 import type { ApiClient, ApiQuery } from "./client";
+import type { DroneResource, BatteryResource, SensorResource } from "./hardwareCore";
 
 interface Envelope<T> { data: T; meta?: Record<string, unknown> }
 export interface SiteResource {
@@ -8,6 +9,8 @@ export interface SiteResource {
   center_point?: Point | null; area_hectares?: number | null; environment_type: string;
   access_notes?: string | null; status: "active" | "archived"; created_by?: string | null;
   created_at?: string; updated_at?: string;
+  boundaries?: BoundaryResource[];
+  plots?: PlotResource[];
 }
 export interface BoundaryResource {
   boundary_id: string; site_id: string; boundary_name: string;
@@ -31,7 +34,7 @@ export function createSurveyPlanningApi(client: ApiClient) {
   return {
     listSites: (query: ApiQuery = {}) => unwrap(client.request<Envelope<SiteResource[]>>("/sites", { query })),
     createSite: (body: SiteWrite) => unwrap(client.request<Envelope<SiteResource>>("/sites", { method: "POST", body })),
-    getSite: (id: string) => unwrap(client.request<Envelope<SiteDetail>>(`/sites/${id}`)),
+    getSite: (id: string, query: ApiQuery = {}) => unwrap(client.request<Envelope<SiteDetail>>(`/sites/${id}`, { query })),
     updateSite: (id: string, body: Partial<SiteWrite>) => unwrap(client.request<Envelope<SiteResource>>(`/sites/${id}`, { method: "PATCH", body })),
     replaceSite: (id: string, body: SiteWrite) => unwrap(client.request<Envelope<SiteResource>>(`/sites/${id}`, { method: "PUT", body })),
     deleteSite: (id: string) => client.request<void>(`/sites/${id}`, { method: "DELETE" }),
@@ -60,9 +63,9 @@ export function createSurveyPlanningApi(client: ApiClient) {
 
 export interface LookupsData {
   sites?: SiteResource[];
-  drones?: any[];
-  sensors?: any[];
-  batteries?: any[];
-  ai_models?: any[];
+  drones?: DroneResource[];
+  sensors?: SensorResource[];
+  batteries?: BatteryResource[];
+  ai_models?: Record<string, unknown>[];
   team_candidates?: MissionTeamCandidate[];
 }

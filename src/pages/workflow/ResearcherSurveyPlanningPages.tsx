@@ -133,7 +133,7 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
     setState((current) => ({ ...current, loading: true, error: "" }));
     try {
       const activeSiteId = preferredSiteId || siteId;
-      const data = await researcherWorkflowService.planningOptions(activeSiteId || undefined);
+      const data = await researcherWorkflowService.siteGeometryOptions(activeSiteId || undefined);
       const nextSite = activeSiteId || data.sites[0]?.site_id || "";
       setOptions(data);
       setSiteId(nextSite);
@@ -221,6 +221,7 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
       setDescription("");
       setEditingBoundaryId(null);
       await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["siteGeometryOptions"] }),
         queryClient.invalidateQueries({ queryKey: ["planningOptions"] }),
         queryClient.invalidateQueries({ queryKey: queryKeys.sites.all }),
       ]);

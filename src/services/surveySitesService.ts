@@ -28,11 +28,11 @@ function entity(site: SiteResource, boundaryCount = 0, plotCount = 0): SurveySit
 export const surveySitesService = {
   async list(): Promise<SurveySite[]> {
     const sites = await queryClient.fetchQuery({
-      queryKey: queryKeys.sites.list({ per_page: 100 }),
-      queryFn: () => surveyPlanningApi.listSites({ per_page: 100 }),
+      queryKey: queryKeys.sites.list({ per_page: 100, include: "boundaries,plots" }),
+      queryFn: () => surveyPlanningApi.listSites({ per_page: 100, include: "boundaries,plots" }),
       staleTime: STALE_TIME.REFERENCE,
     });
-    return sites.map((site) => entity(site, 0, 0));
+    return sites.map((site) => entity(site, site.boundaries?.length ?? 0, site.plots?.length ?? 0));
   },
   async create(site: SurveySite, actor: Actor): Promise<void> {
     if (!actor.id) throw new Error("An authenticated user is required.");

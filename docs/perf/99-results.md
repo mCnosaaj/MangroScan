@@ -19,16 +19,20 @@ Server crashes and connection pool exhaustion on the user directory and reports 
 
 | Target Route Family | Baseline Requests (Phase 0) | Baseline Duration | Optimized Requests (Measured) | Optimized Duration (Measured) | Request Count Reduction | Latency Improvement |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`/research/reports`** | **~190** | ~40–45 s | **14** | **7.4 s** | **-92.6%** | **83.5% faster** |
+| **`/research/sites` (Sites Catalog)** | **39** | **18.6 s** | **10** | **5.9 s** | **-74.4%** | **67.8% faster** |
+| **Site Boundaries** (`/research/sites/boundaries`) | **36–42** | ~8–12 s | **10** | **5.4 s** | **-76.2%** | **55.0% faster** |
+| **Monitoring Plots** (`/research/sites/plots`) | **36–42** | ~8–12 s | **10** | **4.9 s** | **-76.2%** | **59.2% faster** |
+| **Site Detail Workspace** (`/research/sites/:siteId`) | **17** | **8.4 s** | **10** | **5.4 s** | **-41.2%** | **35.6% faster** |
+| **Site Detail Boundaries** (`/research/sites/:id/boundaries`) | **21** | ~8.0 s | **10** | **4.6 s** | **-52.4%** | **42.5% faster** |
+| **Site Detail Plots** (`/research/sites/:id/plots`) | **21** | ~8.0 s | **10** | **4.8 s** | **-52.4%** | **40.0% faster** |
+| **`/research/reports`** | **~190** | ~40–45 s | **14** | **7.3 s** | **-92.6%** | **83.5% faster** |
 | **`/research/dashboard`** | **10–12** | ~2.5–3.8 s | **11** | **5.7 s** | Flat | Lock eliminated |
-| **Site Boundaries** (`/research/sites/boundaries`) | **36–42** | ~8–12 s | **21** | **9.3 s** | **-50.0%** | Waterfall eliminated |
-| **Monitoring Plots** (`/research/sites/plots`) | **36–42** | ~8–12 s | **21** | **9.0 s** | **-50.0%** | Waterfall eliminated |
-| **Missions Index** (`/research/missions`) | **6–8** | ~1.2–2.0 s | **11** | **5.2 s** | + embedded site | Single query join |
-| **New Mission Wizard** (`/research/missions/new`) | **36–42** | ~8–12 s | **15** | **7.1 s** | **-64.2%** | **35.0% faster** |
-| **Captured Assets** (`/research/captured-assets`) | **45–65** | ~12–18 s | **17** | **7.7 s** | **-73.8%** | **57.2% faster** |
+| **Missions Index** (`/research/missions`) | **6–8** | ~1.2–2.0 s | **10** | **5.1 s** | + embedded site | Single query join |
+| **New Mission Wizard** (`/research/missions/new`) | **36–42** | ~8–12 s | **15** | **6.9 s** | **-64.2%** | **35.0% faster** |
+| **Captured Assets** (`/research/captured-assets`) | **45–65** | ~12–18 s | **15** | **7.7 s** | **-76.9%** | **57.2% faster** |
 | **Tree Detection** (`/research/analysis/tree-detection`) | **40–80** | ~15–22 s | **7** | **3.8 s** | **-88.7%** | **78.6% faster** |
-| **Admin Dashboard** (`/admin/dashboard`) | **8–10** | ~1.8–2.4 s | **10** | **5.1 s** | Flat | Cache deduplicated |
-| **Admin Users Directory** (`/admin/users`) | **45–105+** | **Crashed / Timeout** | **15** | **7.1 s** | **-85.7%** | **100% Reliable** |
+| **Admin Dashboard** (`/admin/dashboard`) | **8–10** | ~1.8–2.4 s | **10** | **5.5 s** | Flat | Cache deduplicated |
+| **Admin Users Directory** (`/admin/users`) | **45–105+** | **Crashed / Timeout** | **15** | **7.3 s** | **-85.7%** | **100% Reliable** |
 
 ---
 
@@ -51,6 +55,12 @@ Server crashes and connection pool exhaustion on the user directory and reports 
 ### 4. Database Query Optimization & Throttling
 - **Materialized View Refresher:** Fixed `DashboardReadModelRefresher` to prevent concurrent locks on `REFRESH MATERIALIZED VIEW CONCURRENTLY mv_dashboard_mission_metrics`. In non-testing environments, refreshes are throttled with a Redis/Cache lock to at most once per 30 seconds.
 - **PostgreSQL Composite Indexing:** Added migration `2026_10_29_000000_add_tree_observations_mission_species_index.php` creating index `(mission_id, final_species_id)` on `tree_observations`, accelerating species filtering and distinct species metric queries.
+
+### 5. Survey Site Management Route Decoupling (`/research/sites` and `/research/sites/*`)
+- **Decoupled from `WorkspaceDataGate`:** Removed the 15-dataset `WorkspaceDataGate` wrapper on `/research/sites/*`, `/admin/survey-sites`, and `/admin/survey-sites/new`. `SurveySitesPage` now queries only `queryKeys.sites.list({ per_page: 100, include: "boundaries,plots" })` directly via React Query.
+- **Site Show Eager Loading (`?include=boundaries,plots`):** Enhanced Laravel `SiteShowController` to support eager-loaded PostGIS GeoJSON boundaries and plots on `GET /api/v1/sites/{site}`.
+- **Deduplication on Site Workspace Map (`/research/sites/:siteId`):** Both `SurveySiteWorkspacePage` and `mapVisualizationService.site(id)` share the cached `queryKeys.sites.detail(id)` promise, collapsing 8 duplicate HTTP calls down to a single request.
+- **Targeted Geometry Planning Options:** Created `researcherWorkflowService.siteGeometryOptions()` which only fetches survey sites with embedded boundaries/plots, completely bypassing redundant lookups for drones, batteries, sensor hardware, and team candidates.
 
 ---
 

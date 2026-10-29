@@ -5,19 +5,31 @@ import { Button } from "../../components/common/Button";
 import { PageHeader } from "../../components/common/PageHeader";
 import { RichTextEditor } from "../../components/common/RichTextEditor";
 import { SurveySiteMap } from "../../components/maps/DomainMaps";
+import { queryClient } from "../../lib/queryClient";
+import { queryKeys, STALE_TIME } from "../../lib/queryKeys";
 
 export function SurveySiteWorkspacePage() {
   const { siteId = "" } = useParams();
   const [site, setSite] = useState<SiteResource | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
-  useEffect(() => { void surveyPlanningApi.getSite(siteId).then((detail) => setSite(detail.site)).catch((failure) => setError(failure instanceof Error ? failure.message : "Site unavailable.")); }, [siteId]);
+
+  useEffect(() => {
+    queryClient.fetchQuery({
+      queryKey: queryKeys.sites.detail(siteId),
+      queryFn: () => surveyPlanningApi.getSite(siteId, { include: "boundaries,plots" }),
+      staleTime: STALE_TIME.STATIC,
+    })
+      .then((detail) => setSite(detail.site))
+      .catch((failure) => setError(failure instanceof Error ? failure.message : "Site unavailable."));
+  }, [siteId]);
+
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (!site) return;
     setSaving(true); setError("");
     try {
-      setSite(await surveyPlanningApi.updateSite(site.site_id, {
+      const updated = await surveyPlanningApi.updateSite(site.site_id, {
         site_name: site.site_name,
         site_code: site.site_code,
         description: site.description ?? undefined,
@@ -28,7 +40,9 @@ export function SurveySiteWorkspacePage() {
         area_hectares: site.area_hectares ?? undefined,
         environment_type: site.environment_type,
         access_notes: site.access_notes ?? undefined,
-      }));
+      });
+      setSite(updated);
+      await queryClient.invalidateQueries({ queryKey: queryKeys.sites.all });
     } catch (failure) { setError(failure instanceof Error ? failure.message : "Site update failed."); }
     finally { setSaving(false); }
   };

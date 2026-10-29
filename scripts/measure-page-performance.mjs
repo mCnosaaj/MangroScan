@@ -28,10 +28,14 @@ async function run() {
   await login("researcher@mangroscan.test", "MangroScan-Dev-2026!");
 
   const targetRoutes = [
-    { name: "Reports & Exports", path: "/research/reports" },
-    { name: "Researcher Dashboard", path: "/research/dashboard" },
+    { name: "Survey Sites Catalog", path: "/research/sites" },
     { name: "Site Boundaries", path: "/research/sites/boundaries" },
     { name: "Monitoring Plots", path: "/research/sites/plots" },
+    { name: "Survey Site Detail", path: "/research/sites/bf2a6760-5003-4a96-bcd7-34011b481a53" },
+    { name: "Site Detail Boundaries", path: "/research/sites/bf2a6760-5003-4a96-bcd7-34011b481a53/boundaries" },
+    { name: "Site Detail Plots", path: "/research/sites/bf2a6760-5003-4a96-bcd7-34011b481a53/plots" },
+    { name: "Reports & Exports", path: "/research/reports" },
+    { name: "Researcher Dashboard", path: "/research/dashboard" },
     { name: "Missions Index", path: "/research/missions" },
     { name: "New Mission Wizard", path: "/research/missions/new" },
     { name: "Captured Assets", path: "/research/captured-assets" },
