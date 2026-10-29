@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { PermissionRoute } from "../components/auth/PermissionRoute";
 import { ProtectedRoute } from "../components/auth/ProtectedRoute";
 import { RoleRoute } from "../components/auth/RoleRoute";
@@ -60,6 +60,11 @@ function HomeRedirect() {
 
 function Fallback() {
   return <div className="auth-loading" role="status"><strong>Loading workspace</strong></div>;
+}
+
+function ResearchTreesRedirect() {
+  const location = useLocation();
+  return <Navigate replace to={{ pathname: "/research/analysis/tree-detection", search: location.search }} />;
 }
 
 export function AppRoutes() {
@@ -175,6 +180,8 @@ export function AppRoutes() {
           <Route path="/environment/missions/:missionId" element={<MissionWorkspace/>}/>
         </Route>
         <Route element={<PermissionRoute required={["results.read"]}/>}>
+          <Route path="/research/trees" element={<ResearchTreesRedirect/>}/>
+          <Route path="/research/trees/:treeObservationId" element={<TreeResultDetail/>}/>
           <Route path="/research/confidence-review" element={<ConfidenceReview/>}/>
           <Route path="/research/confidence/*" element={<ConfidenceReview/>}/><Route path="/environment/confidence/*" element={<ConfidenceReview/>}/>
           <Route path="/results/trees/:treeObservationId" element={<TreeResultDetail/>}/>

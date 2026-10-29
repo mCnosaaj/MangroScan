@@ -210,7 +210,7 @@ export function UsersRolesPage() {
           ].flatMap((row) => row.map((cell, index) => <span key={`${row[0]}-${index}`}>{cell}</span>))}
         </div>
         <p className="prototype-note">
-          <ShieldCheck size={17} /> Accounts and effective permissions are enforced by Laravel authorization middleware.
+          <ShieldCheck size={17} /> Accounts and effective permissions are enforced by authorization policies.
         </p>
       </section>
       <InviteUserModal
@@ -219,7 +219,7 @@ export function UsersRolesPage() {
         onInvited={() => { void reload(); }}
         open={inviting}
       />
-      <Modal open={Boolean(editingUser)} onClose={() => setEditingUser(null)} title="Edit user" description="Update the Laravel-managed profile fields for this account.">
+      <Modal open={Boolean(editingUser)} onClose={() => setEditingUser(null)} title="Edit user" description="Update profile fields for this account.">
         {editingUser ? <form className="form-grid" onSubmit={saveUser}>
           <div className="field field--wide" style={{ display: "flex", justifyContent: "center", marginBottom: 8 }}>
             <ImageUploadField

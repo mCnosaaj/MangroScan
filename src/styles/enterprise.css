@@ -2516,6 +2516,37 @@ td > .app-empty-state { margin: -1px; }
 .ai-engine-live-state--standby {
   color: var(--brand-teal);
 }
+.ai-engine-live-state--disabled {
+  color: var(--text-muted);
+}
+.ai-engine-card--disabled {
+  opacity: 0.72;
+  border-style: dashed;
+}
+.ai-engine-card--disabled .ai-engine-card__accent-bar {
+  background: var(--border);
+}
+.ai-engine-icon-box--disabled {
+  background: var(--surface-muted);
+  color: var(--text-muted);
+}
+.ai-engine-badge--disabled {
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+.ai-model-chip-rich--disabled {
+  background: var(--surface-muted);
+  border-color: var(--border);
+  color: var(--text-muted);
+  opacity: 0.75;
+}
+.admin-table-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
 
 /* Synchronized Models Strip */
 .ai-service-synced-models-strip {

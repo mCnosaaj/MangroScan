@@ -14,7 +14,17 @@ export interface OrganizationRequestResource {
   contact_email: string;
   contact_phone?: string | null;
   address?: string | null;
+  website_url?: string | null;
+  institutional_background?: string | null;
   justification?: string | null;
+  registration_reason?: string | null;
+  land_access_type?: string | null;
+  target_site_area_hectares?: number | null;
+  intended_survey_frequency?: string | null;
+  target_coastal_region?: string | null;
+  personnel?: Array<{ role: string; name: string; email: string }> | null;
+  caap_compliance_acknowledged?: boolean;
+  data_sharing_agreed?: boolean;
   status: "pending" | "approved" | "rejected";
   rejection_reason?: string | null;
   reviewed_by?: string | null;
@@ -56,7 +66,17 @@ export function createAdminAccessApi(client: ApiClient) {
       contact_email: string;
       contact_phone?: string;
       address?: string;
+      website_url?: string;
+      institutional_background?: string;
       justification?: string;
+      registration_reason?: string;
+      land_access_type?: string;
+      target_site_area_hectares?: number;
+      intended_survey_frequency?: string;
+      target_coastal_region?: string;
+      personnel?: Array<{ role: string; name: string; email: string }>;
+      caap_compliance_acknowledged?: boolean;
+      data_sharing_agreed?: boolean;
     }) =>
       unwrap(client.request<Envelope<OrganizationRequestResource>>("/organization-requests", { method: "POST", body })),
     approveOrganizationRequest: (id: string) =>

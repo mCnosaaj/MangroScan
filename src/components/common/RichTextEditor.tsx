@@ -232,7 +232,7 @@ export function RichTextEditor({
     </div> : null}
     <EditorContent className="rich-text-editor__content" editor={editor}/>
     <div className="rich-text-editor__meta" id={descriptionId}>
-      <span>{error || limitMessage || "Markdown source is stored exactly by Laravel; raw HTML and embedded media are not supported."}</span>
+      <span>{error || limitMessage || "Markdown source is stored securely; raw HTML and embedded media are not supported."}</span>
       <span className={sourceLength > maxLength ? "is-over-limit" : ""}>{sourceLength.toLocaleString()} / {maxLength.toLocaleString()}</span>
     </div>
   </div>;

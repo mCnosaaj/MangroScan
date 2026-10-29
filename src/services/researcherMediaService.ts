@@ -1,4 +1,4 @@
-import { mediaApi, type MediaResource } from "../api/media";
+import { mediaApi, normalizeStorageUrl, type MediaResource } from "../api/media";
 import { operationsApi, type FlightResource, type MissionResource } from "../api/operations";
 import { surveyPlanningApi } from "../api/surveyPlanning";
 import type { AiCapability, AiInferenceResponse } from "./fastApiTypes";
@@ -77,9 +77,45 @@ export const researcherMediaService = {
 
   async detail(mediaId: string): Promise<CapturedAssetDetail> {
     const media = await mediaApi.getMedia(mediaId);
-    const context = (await contexts()).find((item) => item.media.media_asset_id === mediaId);
-    if (!context) throw new Error("The media metadata is not visible in its mission and flight context.");
-    return { asset: assetFromContext({ ...context, media }), jobs: [], previewUrl: null, services: [] };
+    let previewUrl: string | null = null;
+    try {
+      const download = await mediaApi.getDownloadUrl(mediaId);
+      previewUrl = normalizeStorageUrl(download.url);
+    } catch {
+      // previewUrl remains null if private download transport is unavailable
+    }
+
+    try {
+      const flightDetail = await operationsApi.getFlight(media.flight_session_id);
+      const missionDetail = await operationsApi.getMission(flightDetail.flight.mission_id);
+      let siteName = "Survey site";
+      try {
+        const siteDetail = await surveyPlanningApi.getSite(missionDetail.mission.site_id);
+        siteName = siteDetail.site.site_name;
+      } catch {
+        // fallback
+      }
+      const asset = assetFromContext({
+        media,
+        flight: flightDetail.flight,
+        mission: missionDetail.mission,
+        siteName,
+      });
+      asset.previewUrl = previewUrl;
+      return { asset, jobs: [], previewUrl, services: [] };
+    } catch {
+      // fallback to full contexts crawl only if direct lookup fails
+      const context = (await contexts()).find((item) => item.media.media_asset_id === mediaId);
+      if (!context) throw new Error("The media metadata is not visible in its mission and flight context.");
+      const asset = assetFromContext({ ...context, media });
+      asset.previewUrl = previewUrl;
+      return { asset, jobs: [], previewUrl, services: [] };
+    }
+  },
+
+  async getDownloadUrl(mediaId: string): Promise<string> {
+    const download = await mediaApi.getDownloadUrl(mediaId);
+    return normalizeStorageUrl(download.url);
   },
 
   async updateQuality(mediaId: string, qualityStatus: MediaResource["quality_status"], notes?: string): Promise<void> {

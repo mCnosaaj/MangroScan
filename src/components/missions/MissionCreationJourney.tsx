@@ -489,7 +489,7 @@ export function MissionCreationJourney({
             </div>
             <dl><div><dt>Coverage route</dt><dd>{coverage.length} vertices · {selectedPlots.length} contextual plots</dd></div><div><dt>Team</dt><dd>{2 + Number(Boolean(specialistId)) + supportIds.length} members</dd></div><div><dt>Aircraft</dt><dd>{selectedDrone?.name}</dd></div><div><dt>Sensors</dt><dd>{sensorIds.length}</dd></div><div><dt>Batteries</dt><dd>{batteryIds.length ? `${batteryIds.length} packs assigned` : "None assigned"}</dd></div><div><dt>Sorties</dt><dd>{sorties.length}</dd></div><div><dt>Initial status</dt><dd>Planned</dd></div></dl>
             <AppCallout
-              description="Creation writes the mission, team, sorties, and ordered route waypoints through Laravel. Unsupported coverage-resource links are not fabricated."
+              description="Creation saves the mission, team, sorties, and ordered route waypoints securely."
               icon={<ShieldCheck size={18} />}
               title="Documented operations are ready"
               tone="success"

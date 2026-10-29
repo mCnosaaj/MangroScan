@@ -60,7 +60,7 @@ export function InviteUserModal({ open, onClose, onInvited, assignableRoles }: I
 
   return (
     <Modal
-      description="Create a managed Laravel account. Enter the exact organization name and an available role."
+      description="Create a managed user account. Enter the exact organization name and an available role."
       onClose={close}
       open={open}
       title="Create user"

@@ -47,7 +47,7 @@ export function ForgotPasswordPage() {
   return <PasswordShell>
     <p className="eyebrow">Account recovery</p>
     <h1>Reset your password</h1>
-    <p className="auth-subtitle">Enter your account email and Laravel will send reset instructions.</p>
+    <p className="auth-subtitle">Enter your account email and we will send password reset instructions.</p>
     {error ? <p className="auth-error" role="alert">{error}</p> : null}
     {message ? <p className="success-message" role="status">{message}</p> : null}
     <form onSubmit={submit}>
@@ -172,7 +172,7 @@ export function ChangePasswordPage() {
       </section> : <section className="account-settings-content" aria-labelledby="account-security-title">
         <header className="account-settings-content__header">
           <span className="account-settings-content__icon"><ShieldCheck size={19}/></span>
-          <div><h2 id="account-security-title">Security</h2><p>Update your credentials without changing the existing Laravel account workflow.</p></div>
+          <div><h2 id="account-security-title">Security</h2><p>Update your credentials securely.</p></div>
         </header>
         <div className="account-security-notice"><KeyRound size={17}/><p>Changing your password revokes every active access token. You will sign in again when the change succeeds.</p></div>
         {error ? <p className="auth-error" role="alert">{error}</p> : null}

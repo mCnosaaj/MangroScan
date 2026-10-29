@@ -8,6 +8,7 @@ import { StatusBadge } from "../../components/common/StatusBadge";
 import { LoadingState } from "../../components/common/LoadingState";
 import { useApp } from "../../context/AppContext";
 import { AppToolbar } from "../../components/common/AppToolbar";
+import { MarkdownContent, RichTextEditor } from "../../components/common/RichTextEditor";
 import { TablePagination } from "../../components/common/TablePagination";
 
 function message(error: unknown) { return error instanceof Error ? error.message : "The request could not be completed."; }
@@ -38,6 +39,7 @@ export function OrganizationsDirectoryPage() {
     contact_email: "",
     contact_phone: "",
     address: "",
+    institutional_background: "",
     justification: "",
   });
   const [form, setForm] = useState(blankOrganization);
@@ -167,6 +169,7 @@ export function OrganizationsDirectoryPage() {
         contact_email: "",
         contact_phone: "",
         address: "",
+        institutional_background: "",
         justification: "",
       });
       await loadRequests();
@@ -325,46 +328,184 @@ export function OrganizationsDirectoryPage() {
     {/* Request Review Modal */}
     <Modal
       open={reviewingRequest !== null}
-      onClose={() => { setReviewingRequest(null); setIsRejecting(false); }}
-      title={`Review Request: ${reviewingRequest?.organization_name ?? ""}`}
-      description="Inspect registration justification and approve or reject institutional onboarding."
+      onClose={() => { setReviewingRequest(null); setIsRejecting(false); setRejectReason(""); }}
+      title={`Vetting Dossier: ${reviewingRequest?.organization_name ?? ""}`}
+      description="Review the full institutional profile, survey intent, personnel roster, and compliance attestations before making a decision."
     >
       {reviewingRequest && (
-        <div style={{ display: "grid", gap: "16px" }}>
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", background: "var(--surface-muted)", padding: "14px", borderRadius: "8px" }}>
-            <div><small style={{ color: "var(--text-muted)" }}>Type</small><div><strong>{reviewingRequest.organization_type.replaceAll("_", " ")}</strong></div></div>
-            <div><small style={{ color: "var(--text-muted)" }}>Status</small><div><StatusBadge status={reviewingRequest.status} /></div></div>
-            <div><small style={{ color: "var(--text-muted)" }}>Contact Name</small><div><strong>{reviewingRequest.contact_name}</strong></div></div>
-            <div><small style={{ color: "var(--text-muted)" }}>Contact Email</small><div><strong>{reviewingRequest.contact_email}</strong></div></div>
-            <div><small style={{ color: "var(--text-muted)" }}>Phone</small><div>{reviewingRequest.contact_phone || "—"}</div></div>
-            <div><small style={{ color: "var(--text-muted)" }}>Address</small><div>{reviewingRequest.address || "—"}</div></div>
-          </div>
+        <div style={{ display: "grid", gap: "20px" }}>
 
-          <div>
-            <label style={{ fontSize: "12px", fontWeight: 650, color: "var(--text)" }}>Justification & Mission Context</label>
-            <p style={{ margin: "4px 0 0", padding: "10px", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "6px", fontSize: "13px", lineHeight: "1.5" }}>
-              {reviewingRequest.justification || "No additional justification was provided."}
+          {/* ── Section 1: Institutional Profile ─────────────────────────── */}
+          <section>
+            <p style={{ margin: "0 0 10px", fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--text-muted)" }}>
+              § 1 — Institutional Profile
             </p>
-          </div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px 20px", background: "var(--surface-muted)", padding: "14px", borderRadius: "8px" }}>
+              <div style={{ gridColumn: "1 / -1" }}>
+                <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Organization Name</small>
+                <div style={{ fontWeight: 700, fontSize: "15px" }}>{reviewingRequest.organization_name}</div>
+              </div>
+              <div>
+                <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Institution Type</small>
+                <div style={{ fontWeight: 600, textTransform: "capitalize" }}>{reviewingRequest.organization_type.replaceAll("_", " ")}</div>
+              </div>
+              <div>
+                <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Review Status</small>
+                <div><StatusBadge status={reviewingRequest.status} /></div>
+              </div>
+              <div>
+                <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Primary Contact</small>
+                <div>{reviewingRequest.contact_name}</div>
+              </div>
+              <div>
+                <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Contact Email</small>
+                <div><a href={`mailto:${reviewingRequest.contact_email}`} style={{ color: "var(--accent-green, #16a34a)" }}>{reviewingRequest.contact_email}</a></div>
+              </div>
+              <div>
+                <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Phone</small>
+                <div>{reviewingRequest.contact_phone || "—"}</div>
+              </div>
+              <div>
+                <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Address</small>
+                <div>{reviewingRequest.address || "—"}</div>
+              </div>
+              {reviewingRequest.website_url && (
+                <div style={{ gridColumn: "1 / -1" }}>
+                  <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Official Website</small>
+                  <div><a href={reviewingRequest.website_url} target="_blank" rel="noopener noreferrer" style={{ color: "var(--accent-green, #16a34a)", wordBreak: "break-all" }}>{reviewingRequest.website_url}</a></div>
+                </div>
+              )}
+              <div>
+                <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Submitted</small>
+                <div>{reviewingRequest.created_at ? new Date(reviewingRequest.created_at).toLocaleString() : "—"}</div>
+              </div>
+              {reviewingRequest.reviewed_at && (
+                <div>
+                  <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Reviewed At</small>
+                  <div>{new Date(reviewingRequest.reviewed_at).toLocaleString()}</div>
+                </div>
+              )}
+            </div>
 
+            {reviewingRequest.institutional_background && (
+              <div style={{ marginTop: "12px" }}>
+                <small style={{ color: "var(--text-muted)", fontSize: "11px", fontWeight: 600 }}>Institutional Background</small>
+                <div style={{ margin: "6px 0 0", padding: "12px 14px", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "8px", fontSize: "13px", lineHeight: "1.6" }}>
+                  <MarkdownContent value={reviewingRequest.institutional_background} />
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* ── Section 2: Survey Intent & Land Access ────────────────────── */}
+          <section>
+            <p style={{ margin: "0 0 10px", fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--text-muted)" }}>
+              § 2 — Survey Intent & Land Access
+            </p>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px 20px", background: "var(--surface-muted)", padding: "14px", borderRadius: "8px" }}>
+              <div>
+                <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Target Coastal Region</small>
+                <div>{reviewingRequest.target_coastal_region || "—"}</div>
+              </div>
+              <div>
+                <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Land / Site Access Type</small>
+                <div style={{ textTransform: "capitalize" }}>{reviewingRequest.land_access_type?.replaceAll("_", " ") || "—"}</div>
+              </div>
+              <div>
+                <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Estimated Site Area</small>
+                <div>{reviewingRequest.target_site_area_hectares != null ? `${reviewingRequest.target_site_area_hectares} ha` : "—"}</div>
+              </div>
+              <div>
+                <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Survey Frequency</small>
+                <div style={{ textTransform: "capitalize" }}>{reviewingRequest.intended_survey_frequency?.replaceAll("_", " ") || "—"}</div>
+              </div>
+            </div>
+
+            {(reviewingRequest.registration_reason || reviewingRequest.justification) && (
+              <div style={{ marginTop: "12px" }}>
+                <small style={{ color: "var(--text-muted)", fontSize: "11px", fontWeight: 600 }}>Research Justification & Registration Reason</small>
+                <div style={{ margin: "6px 0 0", padding: "12px 14px", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "8px", fontSize: "13px", lineHeight: "1.6" }}>
+                  <MarkdownContent value={reviewingRequest.registration_reason || reviewingRequest.justification || "No justification provided."} />
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* ── Section 3: Personnel Roster ───────────────────────────────── */}
+          {reviewingRequest.personnel && reviewingRequest.personnel.length > 0 && (
+            <section>
+              <p style={{ margin: "0 0 10px", fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--text-muted)" }}>
+                § 3 — Designated Personnel ({reviewingRequest.personnel.length})
+              </p>
+              <div style={{ display: "grid", gap: "8px" }}>
+                {reviewingRequest.personnel.map((person, idx) => (
+                  <div key={idx} style={{ display: "grid", gridTemplateColumns: "160px 1fr 1fr", gap: "8px 16px", alignItems: "center", padding: "10px 14px", background: "var(--surface-muted)", borderRadius: "8px", border: "1px solid var(--border)" }}>
+                    <div>
+                      <span style={{ display: "inline-block", padding: "2px 8px", background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "4px", fontSize: "10px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.04em", color: "var(--text-muted)" }}>
+                        {person.role.replaceAll("_", " ")}
+                      </span>
+                    </div>
+                    <div style={{ fontWeight: 600, fontSize: "13px" }}>{person.name}</div>
+                    <div style={{ fontSize: "12px" }}>
+                      <a href={`mailto:${person.email}`} style={{ color: "var(--accent-green, #16a34a)" }}>{person.email}</a>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* ── Section 4: Compliance Attestations ───────────────────────── */}
+          <section>
+            <p style={{ margin: "0 0 10px", fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "var(--text-muted)" }}>
+              § 4 — Compliance Attestations
+            </p>
+            <div style={{ display: "grid", gap: "8px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 14px", background: reviewingRequest.caap_compliance_acknowledged ? "rgba(22, 163, 74, 0.07)" : "var(--surface-muted)", border: `1px solid ${reviewingRequest.caap_compliance_acknowledged ? "rgba(22, 163, 74, 0.25)" : "var(--border)"}`, borderRadius: "8px" }}>
+                <span style={{ fontSize: "16px" }}>{reviewingRequest.caap_compliance_acknowledged ? "✅" : "⬜"}</span>
+                <div>
+                  <div style={{ fontSize: "12px", fontWeight: 600 }}>CAAP & LGU Coastal Regulatory Acknowledgement</div>
+                  <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>
+                    {reviewingRequest.caap_compliance_acknowledged ? "Acknowledged — organization commits to CAAP, LGU, and DENR compliance." : "Not acknowledged."}
+                  </div>
+                </div>
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "10px 14px", background: reviewingRequest.data_sharing_agreed ? "rgba(22, 163, 74, 0.07)" : "var(--surface-muted)", border: `1px solid ${reviewingRequest.data_sharing_agreed ? "rgba(22, 163, 74, 0.25)" : "var(--border)"}`, borderRadius: "8px" }}>
+                <span style={{ fontSize: "16px" }}>{reviewingRequest.data_sharing_agreed ? "✅" : "⬜"}</span>
+                <div>
+                  <div style={{ fontSize: "12px", fontWeight: 600 }}>MangroScan Data Sharing & Research Use Agreement</div>
+                  <div style={{ fontSize: "11px", color: "var(--text-muted)" }}>
+                    {reviewingRequest.data_sharing_agreed ? "Agreed — organization consents to anonymized data aggregation for DENR & academic research." : "Not agreed."}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* ── Rejection Reason (if any) ─────────────────────────────────── */}
           {reviewingRequest.status === "rejected" && reviewingRequest.rejection_reason && (
-            <div style={{ padding: "10px", background: "rgba(220, 38, 38, 0.08)", border: "1px solid rgba(220, 38, 38, 0.2)", borderRadius: "6px" }}>
-              <strong style={{ color: "#ef4444", fontSize: "12px" }}>Rejection Reason:</strong>
-              <p style={{ margin: "2px 0 0", fontSize: "12px" }}>{reviewingRequest.rejection_reason}</p>
+            <div style={{ padding: "12px 14px", background: "rgba(220, 38, 38, 0.08)", border: "1px solid rgba(220, 38, 38, 0.2)", borderRadius: "8px" }}>
+              <strong style={{ color: "#ef4444", fontSize: "11px", textTransform: "uppercase", letterSpacing: "0.05em" }}>Rejection Reason</strong>
+              <div style={{ marginTop: "6px" }}>
+                <MarkdownContent value={reviewingRequest.rejection_reason} />
+              </div>
             </div>
           )}
 
+          {/* ── Decision Actions ──────────────────────────────────────────── */}
           {reviewingRequest.status === "pending" && (
             <>
               {isRejecting ? (
-                <div style={{ display: "grid", gap: "8px", borderTop: "1px solid var(--border)", paddingTop: "12px" }}>
-                  <label className="field" style={{ margin: 0 }}>
-                    <span>Reason for Rejection</span>
-                    <textarea
-                      placeholder="Specify rationale for rejecting this request..."
-                      rows={3}
+                <div style={{ display: "grid", gap: "10px", borderTop: "1px solid var(--border)", paddingTop: "14px" }}>
+                  <label className="field field--wide" style={{ margin: 0 }}>
+                    <span style={{ marginBottom: "6px", display: "block" }}>Reason for Rejection</span>
+                    <RichTextEditor
+                      ariaLabel="Rejection rationale"
+                      placeholder="Specify rationale for rejecting this request (supports bold, lists, links)..."
                       value={rejectReason}
-                      onChange={(e) => setRejectReason(e.target.value)}
+                      onChange={setRejectReason}
+                      maxLength={20_000}
+                      compact
                     />
                   </label>
                   <div style={{ display: "flex", gap: "8px", justifyContent: "flex-end" }}>
@@ -375,12 +516,12 @@ export function OrganizationsDirectoryPage() {
                   </div>
                 </div>
               ) : (
-                <div className="modal-actions" style={{ marginTop: "10px", display: "flex", justifyContent: "space-between" }}>
-                  <Button variant="danger" onClick={() => setIsRejecting(true)}>Reject</Button>
+                <div className="modal-actions" style={{ borderTop: "1px solid var(--border)", paddingTop: "14px", display: "flex", justifyContent: "space-between" }}>
+                  <Button variant="danger" onClick={() => setIsRejecting(true)}>Reject Request</Button>
                   <div style={{ display: "flex", gap: "8px" }}>
                     <Button variant="ghost" onClick={() => setReviewingRequest(null)}>Close</Button>
                     <Button disabled={saving} onClick={() => handleApproveRequest(reviewingRequest.request_id)}>
-                      Approve & Create Tenant
+                      {saving ? "Processing…" : "Approve & Create Tenant"}
                     </Button>
                   </div>
                 </div>
@@ -411,7 +552,26 @@ export function OrganizationsDirectoryPage() {
         <label className="field"><span>Contact Email</span><input required type="email" value={newRequestForm.contact_email} onChange={(e) => setNewRequestForm({...newRequestForm, contact_email: e.target.value})}/></label>
         <label className="field"><span>Contact Phone</span><input value={newRequestForm.contact_phone} onChange={(e) => setNewRequestForm({...newRequestForm, contact_phone: e.target.value})}/></label>
         <label className="field"><span>Address / LGU Area</span><input value={newRequestForm.address} onChange={(e) => setNewRequestForm({...newRequestForm, address: e.target.value})}/></label>
-        <label className="field field--wide"><span>Research & Conservation Justification</span><textarea rows={3} placeholder="Describe survey scope, coastal jurisdiction, and intended use..." value={newRequestForm.justification} onChange={(e) => setNewRequestForm({...newRequestForm, justification: e.target.value})}/></label>
+        <label className="field field--wide">
+          <span>Institutional Background & Mission Mandate</span>
+          <RichTextEditor
+            ariaLabel="Institutional background"
+            placeholder="Describe organization background, conservation history, and prior research activities..."
+            value={newRequestForm.institutional_background}
+            onChange={(val) => setNewRequestForm({ ...newRequestForm, institutional_background: val })}
+            maxLength={20_000}
+          />
+        </label>
+        <label className="field field--wide">
+          <span>Research & Conservation Justification</span>
+          <RichTextEditor
+            ariaLabel="Research and conservation justification"
+            placeholder="Describe survey scope, coastal jurisdiction, research goals, and intended use..."
+            value={newRequestForm.justification}
+            onChange={(val) => setNewRequestForm({ ...newRequestForm, justification: val })}
+            maxLength={20_000}
+          />
+        </label>
         <div className="modal-actions field--wide">
           <Button type="button" variant="ghost" onClick={() => setSubmittingNewRequest(false)}>Cancel</Button>
           <Button disabled={saving} type="submit">{saving ? "Submitting…" : "Submit Request"}</Button>
@@ -591,7 +751,7 @@ export function RolesDirectoryPage() {
               <ShieldCheck aria-hidden="true" size={18}/>
               <span><strong>{editedPermissionIds.size}</strong> of {availablePermissions.length} permissions {editingPermissions ? "selected in this draft" : "currently assigned"}.</span>
             </div>
-            {selectedRole?.is_system_role ? <div className="permissions-readonly-note"><ShieldCheck aria-hidden="true" size={18}/><div><h3>System role is read only</h3><p>Current assignments are visible, but Laravel protects system roles from permission replacement. Create or select an organization role to make changes.</p></div></div> : null}
+            {selectedRole?.is_system_role ? <div className="permissions-readonly-note"><ShieldCheck aria-hidden="true" size={18}/><div><h3>System role is read only</h3><p>Current assignments are visible, but the system protects default roles from permission replacement. Create or select an organization role to make changes.</p></div></div> : null}
             <div className="permission-groups" aria-label={`Permissions for ${selectedRole?.role_name}`}>
               {permissionGroups.map(([group, groupPermissions]) => {
                 const selectedCount = groupPermissions.filter((permission) => editedPermissionIds.has(permission.permission_id)).length;
@@ -613,7 +773,7 @@ export function RolesDirectoryPage() {
           </> : null}
       </div>
     </section>
-    <Modal description="Review the complete permission replacement before it is sent to Laravel." onClose={() => { if (!saving) setConfirming(false); }} open={confirming} size="lg" title={`Update permissions for ${selectedRole?.role_name ?? "role"}?`}>
+    <Modal description="Review the complete permission replacement before confirming changes." onClose={() => { if (!saving) setConfirming(false); }} open={confirming} size="lg" title={`Update permissions for ${selectedRole?.role_name ?? "role"}?`}>
       <div className="permission-change-summary">
         <section><h3>Added</h3>{changes.added.length ? <ul>{changes.added.map((permission) => <li key={permission.permission_id}><strong>{permission.permission_name}</strong><code>{permission.permission_code}</code></li>)}</ul> : <p>No permissions added.</p>}</section>
         <section><h3>Removed</h3>{changes.removed.length ? <ul>{changes.removed.map((permission) => <li key={permission.permission_id}><strong>{permission.permission_name}</strong><code>{permission.permission_code}</code></li>)}</ul> : <p>No permissions removed.</p>}</section>
@@ -635,7 +795,7 @@ export function PermissionsDirectoryPage() {
   );
   const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
   return <div className="page">
-    <PageHeader eyebrow="permissions" title="Permission catalog" description="Read-only permission definitions exposed by Laravel. Permission creation is not available in the API contract." />
+    <PageHeader eyebrow="Access control" title="Permission catalog" description="Read-only permission definitions catalog and authorization hierarchy." />
     <AppToolbar
       onSearchChange={(value) => { setQuery(value); setPage(1); }}
       searchPlaceholder="Search permissions by code or name"
