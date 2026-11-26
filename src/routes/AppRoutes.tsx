@@ -11,7 +11,8 @@ import { MainLayout } from "../layouts/MainLayout";
 import { AdminLoginPage } from "../pages/AdminLoginPage";
 import { LoginPage } from "../pages/LoginPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
-import { ForgotPasswordPage, ResetPasswordPage } from "../pages/PasswordPages";
+import { ActivateAccountPage, ForgotPasswordPage, ResetPasswordPage } from "../pages/PasswordPages";
+import { RegisterOrganizationPage } from "../pages/RegisterOrganizationPage";
 import { UnauthorizedPage } from "../pages/UnauthorizedPage";
 import { EndpointUnavailablePage } from "../pages/EndpointUnavailablePage";
 import { MissionStatusGuard } from "../components/missions/MissionStatusGuard";
@@ -70,9 +71,12 @@ function ResearchTreesRedirect() {
 export function AppRoutes() {
   return <Suspense fallback={<Fallback/>}><Routes>
     <Route path="/login" element={<LoginPage/>}/>
+    <Route path="/register" element={<RegisterOrganizationPage/>}/>
+    <Route path="/register-organization" element={<Navigate replace to="/register"/>}/>
     <Route path="/admin/login" element={<AdminLoginPage/>}/>
     <Route path="/forgot-password" element={<ForgotPasswordPage/>}/>
     <Route path="/reset-password" element={<ResetPasswordPage/>}/>
+    <Route path="/activate-account" element={<ActivateAccountPage/>}/>
     <Route path="/unauthorized" element={<UnauthorizedPage/>}/>
     <Route path="/share/:token" element={<PublicSharedMission/>}/>
     <Route element={<ProtectedRoute/>}>

@@ -105,6 +105,66 @@ export function ResetPasswordPage() {
   </PasswordShell>;
 }
 
+export function ActivateAccountPage() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get("token") ?? "";
+  const email = searchParams.get("email") ?? "";
+  const [password, setPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  if (!token || !email) {
+    return <PasswordShell>
+      <p className="eyebrow">Account activation</p>
+      <h1>Activation link incomplete</h1>
+      <p className="auth-subtitle">
+        Open the confirmation link from your MangroScan approval email, or ask a System Administrator to resend your setup invitation.
+      </p>
+      <p className="auth-card__footer"><Link to="/login">Return to sign in</Link></p>
+    </PasswordShell>;
+  }
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (password !== confirmation) {
+      setError("Passwords do not match.");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await authApi.activateAccount({ token, email, password, passwordConfirmation: confirmation });
+      navigate("/login", {
+        replace: true,
+        state: { message: "Email confirmed and password created. Sign in with your new credentials." },
+      });
+    } catch (failure) {
+      setError(errorMessage(failure, "The account could not be activated."));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return <PasswordShell>
+    <p className="eyebrow">Account activation</p>
+    <h1>Confirm email &amp; create password</h1>
+    <p className="auth-subtitle">
+      Setting up access for <strong>{email}</strong>. Use at least 12 characters with upper- and lowercase letters, a number, and a symbol.
+    </p>
+    {error ? <p className="auth-error" role="alert">{error}</p> : null}
+    <form onSubmit={submit}>
+      <PasswordField autoComplete="new-password" label="Create password" minLength={12} value={password} onChange={setPassword} />
+      <PasswordField autoComplete="new-password" label="Confirm password" minLength={12} value={confirmation} onChange={setConfirmation} />
+      <Button disabled={submitting} icon={<KeyRound size={16} />} type="submit">
+        {submitting ? "Activating…" : "Confirm email & activate account"}
+      </Button>
+    </form>
+    <p className="auth-card__footer"><Link to="/login">Return to sign in</Link></p>
+  </PasswordShell>;
+}
+
 export function ChangePasswordPage() {
   const navigate = useNavigate();
   const location = useLocation();

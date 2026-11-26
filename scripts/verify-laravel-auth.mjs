@@ -17,7 +17,10 @@ const responses = new Map([
     permissions: ["sites.read"],
   } }],
   ["/auth/password/forgot", { data: { message: "Password reset instructions have been queued." } }],
+  ["/auth/password/reset", null],
+  ["/auth/activate", null],
   ["/auth/permissions", { data: { roles: ["Researcher"], permissions: ["sites.read"] } }],
+  ["/organization-requests", { data: { request_id: "req-1", organization_name: "LGU Dumaguete", status: "pending" } }],
 ]);
 
 const client = {
@@ -94,10 +97,65 @@ assert.deepEqual(calls.at(-1), {
   },
 });
 
+await auth.activateAccount({
+  token: "activate-token",
+  email: "user@example.test",
+  password: "new-password",
+  passwordConfirmation: "new-password",
+});
+assert.deepEqual(calls.at(-1), {
+  path: "/auth/activate",
+  options: {
+    method: "POST",
+    auth: false,
+    body: {
+      token: "activate-token",
+      email: "user@example.test",
+      password: "new-password",
+      password_confirmation: "new-password",
+    },
+  },
+});
+
 assert.deepEqual(await auth.permissions(), {
   roles: ["Researcher"],
   permissions: ["sites.read"],
 });
 assert.deepEqual(calls.at(-1), { path: "/auth/permissions", options: {} });
+
+const registration = await auth.registerOrganization({
+  organization_name: "LGU Dumaguete",
+  organization_type: "lgu",
+  contact_name: "Maria Santos",
+  contact_email: "maria@dumaguete.gov.ph",
+  personnel: [
+    { role: "environmental_specialist", name: "Spec User", email: "spec@dumaguete.gov.ph" },
+    { role: "researcher", name: "Res User", email: "res@dumaguete.gov.ph" },
+    { role: "drone_operator", name: "Op User", email: "op@dumaguete.gov.ph" },
+  ],
+  caap_compliance_acknowledged: true,
+  data_sharing_agreed: true,
+});
+assert.equal(registration.request_id, "req-1");
+assert.deepEqual(calls.at(-1), {
+  path: "/organization-requests",
+  options: {
+    method: "POST",
+    auth: false,
+    body: {
+      organization_name: "LGU Dumaguete",
+      organization_type: "lgu",
+      contact_name: "Maria Santos",
+      contact_email: "maria@dumaguete.gov.ph",
+      personnel: [
+        { role: "environmental_specialist", name: "Spec User", email: "spec@dumaguete.gov.ph" },
+        { role: "researcher", name: "Res User", email: "res@dumaguete.gov.ph" },
+        { role: "drone_operator", name: "Op User", email: "op@dumaguete.gov.ph" },
+      ],
+      caap_compliance_acknowledged: true,
+      data_sharing_agreed: true,
+    },
+  },
+});
 
 console.log("Laravel authentication adapter verification passed.");
