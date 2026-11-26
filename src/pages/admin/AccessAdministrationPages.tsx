@@ -1,7 +1,9 @@
-import { Building2, Pencil, ShieldCheck } from "lucide-react";
+import { Building2, Pencil, ShieldCheck, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { adminAccessApi, type OrganizationRequestResource, type OrganizationResource, type PermissionResource, type RoleResource } from "../../api/adminAccess";
+import { ApiError } from "../../api/client";
 import { Button } from "../../components/common/Button";
+import { ConfirmDeleteModal } from "../../components/common/ConfirmDeleteModal";
 import { Modal } from "../../components/common/Modal";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
@@ -11,7 +13,24 @@ import { AppToolbar } from "../../components/common/AppToolbar";
 import { MarkdownContent, RichTextEditor } from "../../components/common/RichTextEditor";
 import { TablePagination } from "../../components/common/TablePagination";
 
-function message(error: unknown) { return error instanceof Error ? error.message : "The request could not be completed."; }
+function message(error: unknown) {
+  if (error instanceof ApiError) {
+    return Object.values(error.fieldErrors)[0]?.[0] ?? error.message;
+  }
+  return error instanceof Error ? error.message : "The request could not be completed.";
+}
+
+const ORGANIZATION_TYPE_OPTIONS = [
+  { value: "lgu", label: "Local Government Unit (LGU)" },
+  { value: "government_denr", label: "National Agency / DENR PENRO" },
+  { value: "denr", label: "DENR" },
+  { value: "academic", label: "University / Marine Research Lab" },
+  { value: "school", label: "School" },
+  { value: "ngo", label: "Conservation NGO / Foundation" },
+  { value: "private_research", label: "Private Ecological Research" },
+  { value: "research_group", label: "Research Group" },
+  { value: "community_cooperative", label: "Community Cooperative" },
+] as const;
 
 interface OrganizationForm {
   organization_name: string; organization_type: string; contact_email: string;
@@ -30,6 +49,7 @@ export function OrganizationsDirectoryPage() {
   const [requests, setRequests] = useState<OrganizationRequestResource[]>([]);
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState<OrganizationResource | null | undefined>(undefined);
+  const [deleting, setDeleting] = useState<OrganizationResource | null>(null);
   const [reviewingRequest, setReviewingRequest] = useState<OrganizationRequestResource | null>(null);
   const [submittingNewRequest, setSubmittingNewRequest] = useState(false);
   const [newRequestForm, setNewRequestForm] = useState({
@@ -124,11 +144,19 @@ export function OrganizationsDirectoryPage() {
     finally { setSaving(false); }
   };
 
+  const confirmDeleteOrganization = async () => {
+    if (!deleting) return;
+    await adminAccessApi.deleteOrganization(deleting.organization_id);
+    showToast(`Organization "${deleting.organization_name}" deleted.`, "success");
+    setDeleting(null);
+    await Promise.all([load(), loadRequests()]);
+  };
+
   const handleApproveRequest = async (requestId: string) => {
     setSaving(true);
     try {
       await adminAccessApi.approveOrganizationRequest(requestId);
-      showToast("Organization request approved and tenant created.", "success");
+      showToast("Organization approved. Tenant, staff accounts, and activation emails created.", "success");
       setReviewingRequest(null);
       await loadRequests();
       await load();
@@ -247,7 +275,18 @@ export function OrganizationsDirectoryPage() {
                       <td>{record.contact_email || "—"}</td>
                       <td><StatusBadge status={record.status}/></td>
                       <td onClick={(e) => e.stopPropagation()}>
-                        <Button size="sm" variant="outline" onClick={() => open(record)}>Edit</Button>
+                        <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                          <Button size="sm" variant="outline" onClick={() => open(record)}>Edit</Button>
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            icon={<Trash2 size={14} />}
+                            aria-label={`Delete ${record.organization_name}`}
+                            onClick={() => setDeleting(record)}
+                          >
+                            Delete
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -316,7 +355,7 @@ export function OrganizationsDirectoryPage() {
     <Modal open={editing !== undefined} onClose={() => setEditing(undefined)} title={`${editing ? "Edit" : "Create"} organization`} description="Organization records define tenant ownership and scope.">
       <form className="form-grid" onSubmit={submit}>
         <label className="field"><span>Name</span><input required value={form.organization_name} onChange={(event) => setForm({...form, organization_name:event.target.value})}/></label>
-        <label className="field"><span>Type</span><select value={form.organization_type} onChange={(event) => setForm({...form, organization_type:event.target.value})}>{["school","lgu","denr","ngo","research_group"].map((value)=><option key={value} value={value}>{value.replaceAll("_"," ")}</option>)}</select></label>
+        <label className="field"><span>Type</span><select value={form.organization_type} onChange={(event) => setForm({...form, organization_type:event.target.value})}>{ORGANIZATION_TYPE_OPTIONS.map((opt)=><option key={opt.value} value={opt.value}>{opt.label}</option>)}</select></label>
         <label className="field"><span>Contact email</span><input type="email" value={form.contact_email} onChange={(event) => setForm({...form, contact_email:event.target.value})}/></label>
         <label className="field"><span>Contact number</span><input value={form.contact_number} onChange={(event) => setForm({...form, contact_number:event.target.value})}/></label>
         <label className="field field--wide"><span>Address</span><textarea value={form.address} onChange={(event) => setForm({...form, address:event.target.value})}/></label>
@@ -324,6 +363,17 @@ export function OrganizationsDirectoryPage() {
         <div className="modal-actions field--wide"><Button type="button" variant="ghost" onClick={() => setEditing(undefined)}>Cancel</Button><Button disabled={saving} type="submit">{saving ? "Saving…" : "Save"}</Button></div>
       </form>
     </Modal>
+
+    {/* Organization Delete Confirmation Modal */}
+    <ConfirmDeleteModal
+      open={deleting !== null}
+      onClose={() => setDeleting(null)}
+      onConfirm={confirmDeleteOrganization}
+      title="Delete organization"
+      itemType="organization"
+      itemName={deleting?.organization_name}
+      warningMessage="This will soft-delete the organization and block workspace access for its members."
+    />
 
     {/* Request Review Modal */}
     <Modal

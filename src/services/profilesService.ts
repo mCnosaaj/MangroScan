@@ -4,6 +4,7 @@ import { normalizeRole, type AppRole, type PermissionCode } from "../lib/authz";
 export interface Profile {
   id: string; name: string; email: string; role: AppRole | null; permissions: PermissionCode[];
   organization: string; status: string; lastLogin: string;
+  activationPending?: boolean;
   avatar?: string | null; avatarUrl?: string | null;
 }
 export interface ProfileDirectoryEntry { id: string; name: string; role: string }
@@ -23,6 +24,7 @@ function toProfile(user: UserResource, organization?: OrganizationResource, role
     organization: organization?.organization_name ?? user.organization_id,
     status: user.is_active === false ? "inactive" : "active",
     lastLogin: "",
+    activationPending: user.activation_pending === true,
     avatar: user.avatar_path,
     avatarUrl: user.avatar_url,
   };
@@ -37,7 +39,7 @@ export const profilesService = {
   },
   async list(): Promise<Profile[]> {
     const [users, organizations] = await Promise.all([
-      adminAccessApi.listUsers({ per_page: 100, include: "roles,organization" }),
+      adminAccessApi.listUsers({ per_page: 100, include: "roles,organization", include_activation: 1 }),
       adminAccessApi.listOrganizations({ per_page: 100 }),
     ]);
     const organizationById = new Map(organizations.map((item) => [item.organization_id, item]));

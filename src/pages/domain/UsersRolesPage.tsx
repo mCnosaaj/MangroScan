@@ -17,6 +17,7 @@ import {
 } from "./shared";
 import type { FormEvent } from "react";
 import { adminAccessApi, type UserResource } from "../../api/adminAccess";
+import { useApp } from "../../context/AppContext";
 import { formatDateTime } from "../../utils/date";
 import { normalizeRole } from "../../lib/authz";
 import { TablePagination } from "../../components/common/TablePagination";
@@ -27,6 +28,7 @@ import { ImageUploadField } from "../../components/common/ImageUploadField";
 const ACCOUNT_STATUSES = ["active", "inactive"] as const;
 
 export function UsersRolesPage() {
+  const { showToast } = useApp();
   const { profile: currentProfile } = useAuth();
   const [records, setRecords] = useState<Profile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -38,6 +40,7 @@ export function UsersRolesPage() {
   const [assignableRoles, setAssignableRoles] = useState<string[]>([...ASSIGNABLE_ROLES]);
   const [editingUser, setEditingUser] = useState<UserResource | null>(null);
   const [savingUser, setSavingUser] = useState(false);
+  const [resendingUserId, setResendingUserId] = useState<string | null>(null);
   const isAdmin = canManageAccounts(currentProfile?.role);
   const filtered = records.filter((record) =>
     `${record.name} ${record.email} ${record.organization} ${record.role} ${record.status}`
@@ -86,6 +89,21 @@ export function UsersRolesPage() {
       setRecords(previous);
       setError("Could not update account status.");
     });
+  };
+
+  const resendActivation = async (user: Profile) => {
+    setResendingUserId(user.id);
+    setError(null);
+    try {
+      await adminAccessApi.resendUserActivation(user.id);
+      showToast(`Activation email sent to ${user.email}.`, "success");
+    } catch (failure) {
+      const msg = failure instanceof Error ? failure.message : "Could not resend activation email.";
+      setError(msg);
+      showToast(msg, "error");
+    } finally {
+      setResendingUserId(null);
+    }
   };
 
   const openUser = (userId: string) => {
@@ -159,7 +177,15 @@ export function UsersRolesPage() {
                     data-clickable={isAdmin ? "true" : undefined}
                     onClick={isAdmin ? () => openUser(user.id) : undefined}
                   >
-                    <td><strong>{user.name}</strong><small className="table-subtext">{user.email}</small></td>
+                    <td>
+                      <strong>{user.name}</strong>
+                      <small className="table-subtext">{user.email}</small>
+                      {user.activationPending ? (
+                        <small className="table-subtext" style={{ color: "var(--warning)" }}>
+                          Pending email confirmation
+                        </small>
+                      ) : null}
+                    </td>
                     <td>{user.organization || "Not specified"}</td>
                     <td onClick={(e) => e.stopPropagation()}>
                       {isAdmin ? (
@@ -182,7 +208,21 @@ export function UsersRolesPage() {
                       ) : <StatusBadge status={user.status} />}
                     </td>
                     <td>{user.lastLogin ? formatDateTime(user.lastLogin) : "Not yet signed in"}</td>
-                    <td onClick={(e) => e.stopPropagation()}><Button size="sm" variant="outline" onClick={() => openUser(user.id)}>Edit details</Button></td>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+                        <Button size="sm" variant="outline" onClick={() => openUser(user.id)}>Edit details</Button>
+                        {isAdmin && user.activationPending ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={resendingUserId === user.id}
+                            onClick={() => void resendActivation(user)}
+                          >
+                            {resendingUserId === user.id ? "Sending…" : "Resend setup"}
+                          </Button>
+                        ) : null}
+                      </div>
+                    </td>
                   </tr>
                 );
               })}

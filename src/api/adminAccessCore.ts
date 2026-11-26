@@ -37,6 +37,7 @@ export interface UserResource {
   user_id: string; organization_id: string; first_name: string; middle_name?: string | null;
   last_name: string; position_title?: string | null; avatar_path?: string | null; avatar_url?: string | null;
   email: string; is_active?: boolean;
+  email_verified_at?: string | null; activation_pending?: boolean;
   roles?: RoleResource[];
   organization?: OrganizationResource;
   created_at?: string; updated_at?: string;
@@ -59,6 +60,8 @@ export function createAdminAccessApi(client: ApiClient) {
     getOrganization: (id: string) => unwrap(client.request<Envelope<OrganizationResource>>(`/organizations/${id}`)),
     updateOrganization: (id: string, body: Omit<OrganizationResource, "organization_id" | "created_at" | "updated_at">) =>
       unwrap(client.request<Envelope<OrganizationResource>>(`/organizations/${id}`, { method: "PATCH", body })),
+    deleteOrganization: (id: string) =>
+      client.request<null>(`/organizations/${id}`, { method: "DELETE" }),
     listOrganizationRequests: (query: ApiQuery = {}) =>
       unwrap(client.request<Envelope<OrganizationRequestResource[]>>("/organization-requests", { query })),
     createOrganizationRequest: (body: {
@@ -100,6 +103,10 @@ export function createAdminAccessApi(client: ApiClient) {
     setUserActivation: (id: string, isActive: boolean, reason?: string) =>
       unwrap(client.request<Envelope<UserResource>>(`/users/${id}/activation`, {
         method: "POST", body: { is_active: isActive, ...(reason ? { reason } : {}) },
+      })),
+    resendUserActivation: (id: string) =>
+      unwrap(client.request<Envelope<{ message: string; user_id: string }>>(`/users/${id}/activation/resend`, {
+        method: "POST",
       })),
     listRoles: () => unwrap(client.request<Envelope<RoleResource[]>>("/roles")),
     listPermissions: () => unwrap(client.request<Envelope<PermissionResource[]>>("/permissions")),
