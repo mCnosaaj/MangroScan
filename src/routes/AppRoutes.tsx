@@ -10,6 +10,7 @@ import { resolveDefaultRoute } from "../lib/defaultRoute";
 import { MainLayout } from "../layouts/MainLayout";
 import { AdminLoginPage } from "../pages/AdminLoginPage";
 import { LoginPage } from "../pages/LoginPage";
+import { MobileOnlyOperatorPage } from "../pages/MobileOnlyOperatorPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { ActivateAccountPage, ForgotPasswordPage, ResetPasswordPage } from "../pages/PasswordPages";
 import { RegisterOrganizationPage } from "../pages/RegisterOrganizationPage";
@@ -80,6 +81,7 @@ export function AppRoutes() {
     <Route path="/unauthorized" element={<UnauthorizedPage/>}/>
     <Route path="/share/:token" element={<PublicSharedMission/>}/>
     <Route element={<ProtectedRoute/>}>
+      <Route path="/mobile-only" element={<MobileOnlyOperatorPage/>}/>
       <Route path="/set-password" element={<Navigate replace to="/change-password"/>}/>
       <Route element={<MainLayout/>}>
         <Route path="/account" element={<AccountSettings/>}/>

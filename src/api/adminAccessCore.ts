@@ -100,6 +100,7 @@ export function createAdminAccessApi(client: ApiClient) {
     updateUser: (id: string, body: Pick<UserResource, "first_name" | "last_name" | "email"> & {
       middle_name?: string | null; position_title?: string | null; avatar_path?: string | null;
     }) => unwrap(client.request<Envelope<UserResource>>(`/users/${id}`, { method: "PATCH", body })),
+    deleteUser: (id: string) => client.request<void>(`/users/${id}`, { method: "DELETE" }),
     setUserActivation: (id: string, isActive: boolean, reason?: string) =>
       unwrap(client.request<Envelope<UserResource>>(`/users/${id}/activation`, {
         method: "POST", body: { is_active: isActive, ...(reason ? { reason } : {}) },

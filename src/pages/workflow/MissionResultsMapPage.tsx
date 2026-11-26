@@ -84,7 +84,7 @@ export function MissionResultsMapPage() {
         return <button className={mode === item.id ? "active" : ""} key={item.id} onClick={() => setMode(item.id)} style={{ "--mode-color": item.color } as CSSProperties} type="button"><Icon aria-hidden="true" size={16}/><span><strong>{item.label}</strong><small>{item.description}</small></span></button>;
       })}
     </nav>
-    {error ? <section className="enterprise-error"><div><strong>No AI results are available</strong><p>{error}. Confirm that an approved flight completed processing.</p></div></section> : null}
+    {error ? <section className="enterprise-error"><div><strong>No AI results are available</strong><p>{error.endsWith(".") ? error : `${error}.`} Confirm that an approved flight completed processing.</p></div></section> : null}
     {notice ? <section className="success-message" aria-live="polite">{notice}</section> : null}
     <section className="result-map-grid" style={{ "--mode-color": current.color } as CSSProperties}>
       <div className="panel result-map-surface"><div className="result-map-surface__heading"><div><span className="section-kicker">Spatial evidence</span><h2>{current.label}</h2></div><span>{current.description}</span></div>{loading ? <LoadingState label="Loading mission spatial results" rows={5}/> : <SpatialWorkspaceMap layers={layer} height={590}/>}</div>
