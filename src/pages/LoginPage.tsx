@@ -112,18 +112,18 @@ export function LoginPage() {
               </div>
             </div>
 
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+            <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-[var(--green)]">
               Welcome back
             </p>
 
             <h2
               id="login-heading"
-              className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white"
+              className="text-2xl font-bold tracking-tight text-[var(--text)]"
             >
               Sign in to Portal
             </h2>
 
-            <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+            <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-[var(--text-muted)]">
               Access aerial surveys, drone telemetry, and computer vision analytics.
             </p>
           </header>
@@ -131,7 +131,7 @@ export function LoginPage() {
           {error ? (
             <div
               aria-live="polite"
-              className="mb-5 rounded-xl border border-red-200 bg-red-50/90 px-4 py-3 text-sm leading-5 text-red-700 dark:border-red-900/50 dark:bg-red-950/60 dark:text-red-300"
+              className="mb-5 rounded-xl border border-[var(--error-border)] bg-[var(--error-soft)] px-4 py-3 text-sm font-medium leading-5 text-[var(--error-text)]"
               role="alert"
             >
               {error}
@@ -140,30 +140,12 @@ export function LoginPage() {
           {successMessage ? <div className="success-message" role="status">{successMessage}</div> : null}
 
           <form className="space-y-4" onSubmit={submit}>
-            <label className="block">
-              <span className="mb-2 block text-sm font-semibold text-slate-800 dark:text-slate-200">
-                Email address
-              </span>
-
+            <label className="field">
+              <span>Email address</span>
               <input
                 autoCapitalize="none"
                 autoComplete="email"
                 autoFocus
-                className="
-                  block h-12 w-full rounded-xl border border-slate-300/90
-                  bg-white/80 px-4 text-base text-slate-950 outline-none
-                  transition backdrop-blur-sm
-                  placeholder:text-slate-400
-                  hover:border-slate-400
-                  focus:border-emerald-600
-                  focus:ring-4
-                  focus:ring-emerald-500/20
-                  disabled:cursor-not-allowed
-                  disabled:bg-slate-100
-                  disabled:text-slate-500
-                  dark:border-white/15 dark:bg-black/30 dark:text-white
-                  dark:placeholder:text-slate-500
-                "
                 disabled={submitting}
                 inputMode="email"
                 name="email"
@@ -175,56 +157,10 @@ export function LoginPage() {
               />
             </label>
 
-            <div
-              className="
-                [&_label]:block
-                [&_label>span]:mb-2
-                [&_label>span]:block
-                [&_label>span]:text-sm
-                [&_label>span]:font-semibold
-                [&_label>span]:text-slate-800
-                dark:[&_label>span]:text-slate-200
-
-                [&_input]:h-12
-                [&_input]:w-full
-                [&_input]:rounded-xl
-                [&_input]:border
-                [&_input]:border-slate-300/90
-                [&_input]:bg-white/80
-                [&_input]:px-4
-                [&_input]:pr-12
-                [&_input]:text-base
-                [&_input]:text-slate-950
-                [&_input]:outline-none
-                [&_input]:transition
-                [&_input]:backdrop-blur-sm
-                [&_input]:placeholder:text-slate-400
-                [&_input:hover]:border-slate-400
-                [&_input:focus]:border-emerald-600
-                [&_input:focus]:ring-4
-                [&_input:focus]:ring-emerald-500/20
-                dark:[&_input]:border-white/15
-                dark:[&_input]:bg-black/30
-                dark:[&_input]:text-white
-                dark:[&_input]:placeholder:text-slate-500
-
-                [&_button]:rounded-lg
-                [&_button]:text-slate-500
-                [&_button:hover]:bg-slate-100
-                [&_button:hover]:text-slate-700
-                dark:[&_button]:text-slate-400
-                dark:[&_button:hover]:bg-white/10
-                dark:[&_button:hover]:text-white
-                [&_button:focus-visible]:outline-none
-                [&_button:focus-visible]:ring-2
-                [&_button:focus-visible]:ring-emerald-500
-              "
-            >
-              <PasswordField
-                value={password}
-                onChange={setPassword}
-              />
-            </div>
+            <PasswordField
+              value={password}
+              onChange={setPassword}
+            />
 
             <div className="pt-2">
               <Button
@@ -243,16 +179,25 @@ export function LoginPage() {
             </div>
           </form>
 
-          <footer className="mt-6 border-t border-slate-200/80 pt-4 text-center dark:border-white/10">
-            <p className="text-sm leading-6 text-slate-600 dark:text-slate-300">
-              <Link className="font-semibold text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-400" to="/forgot-password">
+          <footer className="mt-6 border-t border-[var(--border)] pt-4 text-center">
+            <p className="text-sm leading-6 text-[var(--text-muted)]">
+              <Link className="font-semibold text-[var(--primary)] underline-offset-4 hover:underline" to="/forgot-password">
                 Forgot your password?
               </Link>
             </p>
-            <p className="mt-2 text-xs leading-5 text-slate-500 dark:text-slate-400">
+            <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
+              New department or organization?{" "}
+              <Link
+                className="font-semibold text-[var(--primary)] underline-offset-4 hover:underline"
+                to="/register"
+              >
+                Register your organization
+              </Link>
+            </p>
+            <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
               Administrator?{" "}
               <Link
-                className="font-semibold text-emerald-700 underline-offset-4 hover:underline dark:text-emerald-400"
+                className="font-semibold text-[var(--primary)] underline-offset-4 hover:underline"
                 to="/admin/login"
               >
                 Sign in here

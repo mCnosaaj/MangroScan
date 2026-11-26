@@ -12,5 +12,8 @@ export type {
   AuthUser,
   CurrentIdentityResponse,
   LoginResponse,
+  OrganizationRegistrationPayload,
+  OrganizationRegistrationPersonnel,
+  OrganizationRegistrationResult,
   PasswordResetMessage,
 } from "./authCore";

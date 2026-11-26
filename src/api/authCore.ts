@@ -25,6 +25,34 @@ export interface CurrentIdentityResponse extends AuthAccess {
   organization: AuthOrganization | null;
 }
 export interface PasswordResetMessage { message: string }
+export interface OrganizationRegistrationPersonnel {
+  role: "environmental_specialist" | "researcher" | "drone_operator";
+  name: string;
+  email: string;
+}
+export interface OrganizationRegistrationPayload {
+  organization_name: string;
+  organization_type: string;
+  contact_name: string;
+  contact_email: string;
+  contact_phone?: string;
+  address?: string;
+  website_url?: string;
+  institutional_background?: string;
+  registration_reason?: string;
+  land_access_type?: string;
+  target_site_area_hectares?: number;
+  intended_survey_frequency?: string;
+  target_coastal_region?: string;
+  personnel: OrganizationRegistrationPersonnel[];
+  caap_compliance_acknowledged: boolean;
+  data_sharing_agreed: boolean;
+}
+export interface OrganizationRegistrationResult {
+  request_id: string;
+  organization_name: string;
+  status: "pending" | "approved" | "rejected";
+}
 export interface AuthApi {
   login(email: string, password: string): Promise<LoginResponse>;
   me(): Promise<CurrentIdentityResponse>;
@@ -32,7 +60,9 @@ export interface AuthApi {
   changePassword(input: { currentPassword: string; newPassword: string; newPasswordConfirmation: string }): Promise<null>;
   forgotPassword(email: string): Promise<PasswordResetMessage>;
   resetPassword(input: { token: string; email: string; password: string; passwordConfirmation: string }): Promise<null>;
+  activateAccount(input: { token: string; email: string; password: string; passwordConfirmation: string }): Promise<null>;
   permissions(): Promise<AuthAccess>;
+  registerOrganization(input: OrganizationRegistrationPayload): Promise<OrganizationRegistrationResult>;
 }
 
 export function createAuthApi(client: ApiClient): AuthApi {
@@ -70,8 +100,24 @@ export function createAuthApi(client: ApiClient): AuthApi {
         password_confirmation: input.passwordConfirmation,
       },
     }),
+    activateAccount: (input) => client.request<null>("/auth/activate", {
+      method: "POST",
+      auth: false,
+      body: {
+        token: input.token,
+        email: input.email,
+        password: input.password,
+        password_confirmation: input.passwordConfirmation,
+      },
+    }),
     async permissions() {
       return (await client.request<ApiEnvelope<AuthAccess>>("/auth/permissions")).data;
+    },
+    async registerOrganization(input) {
+      return (await client.request<ApiEnvelope<OrganizationRegistrationResult>>(
+        "/organization-requests",
+        { method: "POST", auth: false, body: input },
+      )).data;
     },
   };
 }
