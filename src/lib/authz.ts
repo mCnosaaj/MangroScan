@@ -40,12 +40,13 @@ const legacyRoleMap: Record<string, AppRole | undefined> = {
   Researcher: APP_ROLE.researcher,
   "Environmental Specialist": APP_ROLE.environmentalSpecialist,
   "Environmental Scientist": APP_ROLE.environmentalSpecialist,
+  "Drone Operator": APP_ROLE.droneOperator,
 };
 
 export function normalizeRole(value: string | null | undefined): AppRole | null {
   if (!value) return null;
   if ((Object.values(APP_ROLE) as string[]).includes(value)) return value as AppRole;
-  return legacyRoleMap[value] ?? value.trim().toLowerCase();
+  return legacyRoleMap[value] ?? value.trim().toLowerCase().replaceAll(/[\s-]+/g, "_");
 }
 
 export function hasRole(current: AppRole | null, role: AppRole): boolean {

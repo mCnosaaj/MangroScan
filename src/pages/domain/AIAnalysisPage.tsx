@@ -363,6 +363,8 @@ export function AIAnalysisPage() {
   const isLidarRequiredKind = kind === "canopy-height" || kind === "age-approximation";
   const isLidarBlocked = isLidarRequiredKind && hasLidarSensor === false;
 
+  const basePrefix = location.pathname.startsWith("/environment/") ? "/environment" : "/research";
+
   return (
     <div className={`page researcher-analysis-page analysis-kind--${kind}`}>
       {/* Header */}
@@ -373,7 +375,7 @@ export function AIAnalysisPage() {
         actions={missionId ? (
           <Link
             className="button button--outline button--sm"
-            to={`/research/missions/${missionId}/results`}
+            to={`${basePrefix}/missions/${missionId}/results`}
             title="Open unified geospatial mission results map"
           >
             <MapPinned size={14} style={{ marginRight: 5 }} /> View Mission Spatial Results
@@ -386,7 +388,7 @@ export function AIAnalysisPage() {
         {ALL_KINDS.map((item) => {
           const itemBlocked = item.requiresLidar && hasLidarSensor === false;
           const currentParams = searchParams.toString();
-          const targetUrl = `/research/analysis/${item.id}${currentParams ? `?${currentParams}` : ""}`;
+          const targetUrl = `${basePrefix}/analysis/${item.id}${currentParams ? `?${currentParams}` : ""}`;
           const Icon = item.icon;
           return itemBlocked ? (
             <button

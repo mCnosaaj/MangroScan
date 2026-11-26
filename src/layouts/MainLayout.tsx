@@ -11,6 +11,18 @@ export function MainLayout() {
   const [navigationCollapsed, setNavigationCollapsed] = useState(
     () => window.localStorage.getItem(SIDEBAR_KEY) === "true",
   );
+  const [isOffline, setIsOffline] = useState(() => !window.navigator.onLine);
+
+  useEffect(() => {
+    const goOffline = () => setIsOffline(true);
+    const goOnline = () => setIsOffline(false);
+    window.addEventListener("offline", goOffline);
+    window.addEventListener("online", goOnline);
+    return () => {
+      window.removeEventListener("offline", goOffline);
+      window.removeEventListener("online", goOnline);
+    };
+  }, []);
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 899px)");
@@ -46,6 +58,14 @@ export function MainLayout() {
           onNavigationToggle={toggleNavigation}
         />
         <main className="app-main">
+          {isOffline ? (
+            <section className="enterprise-error" role="alert" style={{ marginBottom: 16 }}>
+              <div>
+                <strong>Connection interrupted</strong>
+                <p>You appear to be offline. Any active upload or request may have been interrupted — please retry once connected.</p>
+              </div>
+            </section>
+          ) : null}
           <Outlet />
         </main>
       </div>

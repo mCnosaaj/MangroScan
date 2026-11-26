@@ -40,6 +40,8 @@ export function UsersRolesPage() {
   const [assignableRoles, setAssignableRoles] = useState<string[]>([...ASSIGNABLE_ROLES]);
   const [editingUser, setEditingUser] = useState<UserResource | null>(null);
   const [savingUser, setSavingUser] = useState(false);
+  const [deletingUser, setDeletingUser] = useState<Profile | null>(null);
+  const [deletingBusy, setDeletingBusy] = useState(false);
   const [resendingUserId, setResendingUserId] = useState<string | null>(null);
   const isAdmin = canManageAccounts(currentProfile?.role);
   const filtered = records.filter((record) =>
@@ -135,6 +137,24 @@ export function UsersRolesPage() {
     }
   };
 
+  const confirmDeleteUser = async () => {
+    if (!deletingUser) return;
+    setDeletingBusy(true);
+    setError(null);
+    try {
+      await adminAccessApi.deleteUser(deletingUser.id);
+      showToast(`Deleted user account ${deletingUser.email}.`, "success");
+      setDeletingUser(null);
+      await reload();
+    } catch (failure) {
+      const msg = failure instanceof Error ? failure.message : "Could not delete the user.";
+      setError(msg);
+      showToast(msg, "error");
+    } finally {
+      setDeletingBusy(false);
+    }
+  };
+
   return (
     <div className="page access-management-page">
       <PageHeader
@@ -221,6 +241,17 @@ export function UsersRolesPage() {
                             {resendingUserId === user.id ? "Sending…" : "Resend setup"}
                           </Button>
                         ) : null}
+                        {isAdmin ? (
+                          <Button
+                            size="sm"
+                            variant="danger"
+                            disabled={isSelf}
+                            title={isSelf ? "You cannot delete your own account while signed in." : undefined}
+                            onClick={() => setDeletingUser(user)}
+                          >
+                            Delete
+                          </Button>
+                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -280,6 +311,28 @@ export function UsersRolesPage() {
           <label className="field field--wide"><span>Email</span><input required type="email" value={editingUser.email} onChange={(event)=>setEditingUser({...editingUser,email:event.target.value})}/></label>
           <div className="modal-actions field--wide"><Button type="button" variant="ghost" onClick={()=>setEditingUser(null)}>Cancel</Button><Button disabled={savingUser} type="submit">{savingUser?"Saving…":"Save user"}</Button></div>
         </form> : null}
+      </Modal>
+      <Modal
+        open={Boolean(deletingUser)}
+        onClose={() => { if (!deletingBusy) setDeletingUser(null); }}
+        title="Delete user account"
+        description="Deleted users lose access immediately while mission and audit records keep historical attribution."
+      >
+        {deletingUser ? (
+          <div className="form-grid">
+            <p className="field field--wide">
+              Are you sure you want to delete <strong>{deletingUser.name}</strong> ({deletingUser.email})?
+            </p>
+            <div className="modal-actions field--wide">
+              <Button type="button" variant="ghost" disabled={deletingBusy} onClick={() => setDeletingUser(null)}>
+                Cancel
+              </Button>
+              <Button type="button" variant="danger" disabled={deletingBusy} onClick={() => void confirmDeleteUser()}>
+                {deletingBusy ? "Deleting…" : "Confirm delete"}
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </Modal>
     </div>
   );

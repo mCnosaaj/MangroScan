@@ -19,8 +19,7 @@ export function resolveDefaultRoute(
   }
 
   if (role === APP_ROLE.droneOperator) {
-    if (hasPermission(permissions, "missions.read")) return "/operator/missions";
-    if (hasPermission(permissions, "flights.create")) return "/operator/flights";
+    return "/mobile-only";
   }
 
   return "/unauthorized";
