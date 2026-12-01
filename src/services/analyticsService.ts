@@ -504,7 +504,7 @@ async function buildAnalysisPayload(kind: AnalysisKind, filters: AnalysisFilters
         : ["validated", "corrected"].includes(tree.validation_status)
         ? "Manually verified"
         : (tree.detection_confidence ?? 0) < confThreshold
-        ? "AI-generated - Unverified"
+        ? "AI-generated - Low Threshold"
         : "AI-generated"
     ),
     verified_by_name: tree.verified_by_name ?? null,
