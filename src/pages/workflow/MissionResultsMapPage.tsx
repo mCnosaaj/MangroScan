@@ -2,6 +2,7 @@ import { Hourglass, Layers3, Leaf, Ruler, ShieldCheck, TreePine, type LucideIcon
 import { useCallback, useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
 import { resultsApi, type LayerResource } from "../../api/results";
+import { validationApi } from "../../api/validation";
 import { AppCheckbox } from "../../components/common/AppForm";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
@@ -32,6 +33,7 @@ export function MissionResultsMapPage() {
   const { profile } = useAuth();
   const [mode, setMode] = useState<ResultMode>("tree");
   const [features, setFeatures] = useState<GeoJSON.Feature[]>([]);
+  const [speciesMap, setSpeciesMap] = useState<Record<string, string>>({});
   const [configuredLayers, setConfiguredLayers] = useState<LayerResource[]>([]);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -43,7 +45,14 @@ export function MissionResultsMapPage() {
     setLoading(true);
     setError("");
     try {
-      const [result, layers] = await Promise.all([mapVisualizationService.results(missionId), resultsApi.listLayers(missionId)]);
+      const [result, layers, scopes] = await Promise.all([
+        mapVisualizationService.results(missionId),
+        resultsApi.listLayers(missionId),
+        validationApi.scopes().catch(() => null),
+      ]);
+      if (scopes?.species) {
+        setSpeciesMap(Object.fromEntries(scopes.species.map((item) => [item.species_id, item.scientific_name])));
+      }
       setFeatures(result.features ?? []);
       setConfiguredLayers(layers);
     } catch (failure: unknown) { setError(failure instanceof Error ? failure.message : "AI results unavailable"); }
@@ -64,11 +73,25 @@ export function MissionResultsMapPage() {
     finally { setBuilding(false); }
   };
 
+  const enrichedFeatures = useMemo<GeoJSON.Feature[]>(() => features.map((feature) => {
+    const props = (feature.properties ?? {}) as Record<string, unknown>;
+    const spId = typeof props.final_species_id === "string" ? props.final_species_id : "";
+    const resolvedSpecies = (spId && speciesMap[spId]) || props.species || null;
+    return {
+      ...feature,
+      properties: {
+        ...props,
+        ...(resolvedSpecies ? { species: resolvedSpecies, species_name: resolvedSpecies } : {}),
+      },
+    };
+  }), [features, speciesMap]);
+
   const current = MODES.find((item) => item.id === mode)!;
-  const layer = useMemo<SpatialLayer[]>(() => [{ id: mode, label: current.label, color: current.color, features }], [current, features, mode]);
-  const lowConfidence = features.filter((feature) => Number(feature.properties?.detection_confidence ?? 1) < .65).length;
-  const validated = features.filter((feature) => ["validated", "corrected"].includes(String(feature.properties?.validation_status))).length;
-  const species = new Set(features.map((feature) => feature.properties?.species).filter(Boolean)).size;
+  const layer = useMemo<SpatialLayer[]>(() => [{ id: mode, label: current.label, color: current.color, features: enrichedFeatures }], [current, enrichedFeatures, mode]);
+  const lowConfidence = enrichedFeatures.filter((feature) => Number(feature.properties?.detection_confidence ?? 1) < .65).length;
+  const validated = enrichedFeatures.filter((feature) => ["validated", "corrected"].includes(String(feature.properties?.validation_status))).length;
+  const species = new Set(enrichedFeatures.map((feature) => feature.properties?.species ?? feature.properties?.final_species_id).filter(Boolean)).size;
+  const unvalidatedCount = Math.max(0, enrichedFeatures.length - validated);
   const missionPrefix = profile?.role === APP_ROLE.environmentalSpecialist ? "environment" : "research";
 
   return <div className="page mission-results-page">
@@ -90,10 +113,10 @@ export function MissionResultsMapPage() {
       <div className="panel result-map-surface"><div className="result-map-surface__heading"><div><span className="section-kicker">Spatial evidence</span><h2>{current.label}</h2></div><span>{current.description}</span></div>{loading ? <LoadingState label="Loading mission spatial results" rows={5}/> : <SpatialWorkspaceMap layers={layer} height={590}/>}</div>
       <aside className="panel result-insight">
         <span className="section-kicker">{current.label}</span>
-        <h2>{features.length.toLocaleString()} {mode === "tree" ? "trees" : "records"}</h2>
-        <div className="mini-donut" style={{ "--donut": `${features.length ? validated / features.length * 100 : 0}%`, "--donut-color": current.color } as CSSProperties}><strong>{features.length ? Math.round(validated / features.length * 100) : 0}%</strong><span>validated</span></div>
-        <dl><div><dt>Species represented</dt><dd>{species}</dd></div><div><dt>Low confidence</dt><dd>{lowConfidence}</dd></div><div><dt>Validated/corrected</dt><dd>{validated}</dd></div><div><dt>Approximation notice</dt><dd>{mode === "age" ? "Required" : "N/A"}</dd></div></dl>
-        <p>{mode === "age" ? "Age values are approximate ranges derived from species growth models and canopy-height prerequisites." : "Click a mapped tree to inspect mission, flight, processing job, model version, source media, and validation status."}</p>
+        <h2>{enrichedFeatures.length.toLocaleString()} {mode === "tree" ? "trees" : "records"}</h2>
+        <div className="mini-donut" style={{ "--donut": `${enrichedFeatures.length ? validated / enrichedFeatures.length * 100 : 0}%`, "--donut-color": current.color } as CSSProperties}><strong>{enrichedFeatures.length ? Math.round(validated / enrichedFeatures.length * 100) : 0}%</strong><span>{validated > 0 ? "Manually verified" : "validated"}</span></div>
+        <dl><div><dt>Species represented</dt><dd>{species}</dd></div><div><dt>Low confidence</dt><dd>{lowConfidence}</dd></div><div><dt>Validated/corrected</dt><dd>{validated}</dd></div><div><dt>Approximation notice</dt><dd>{mode === "age" ? "Required" : "N/A"}</dd></div><div><dt>Condition status</dt><dd>{unvalidatedCount > 0 ? "Not validated - field verification required" : enrichedFeatures.length > 0 ? "Manually verified" : "No detections"}</dd></div></dl>
+        <p>{mode === "age" ? "Age values are approximate ranges derived from species growth models and canopy-height prerequisites. Missing values indicate Age estimate not available." : "Click a mapped tree to inspect mission, flight, processing job, model version, source media, and validation status."}</p>
       </aside>
     </section>
     <section className="panel table-panel"><div className="panel__header"><div><span className="section-kicker">Map configuration</span><h2>Configured geospatial outputs</h2></div><span>{configuredLayers.length} layers</span></div><div className="table-scroll"><table><thead><tr><th>Layer</th><th>Type</th><th>Default visibility</th><th>Style configuration</th></tr></thead><tbody>{configuredLayers.map((item) => <tr key={item.layer_id}><td><strong>{item.layer_name}</strong></td><td>{item.layer_type.replaceAll("_", " ")}</td><td>{item.is_visible_default ? "Visible" : "Hidden"}</td><td>{item.style_config ? JSON.stringify(item.style_config) : "Default"}</td></tr>)}{!configuredLayers.length ? <tr><td colSpan={4}><EmptyState compact description="Generated layers will appear here when the backend exposes them." title="No configured output layers"/></td></tr> : null}</tbody></table></div></section>
