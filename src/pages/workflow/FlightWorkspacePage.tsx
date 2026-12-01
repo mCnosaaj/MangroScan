@@ -6,6 +6,7 @@ import { Button } from "../../components/common/Button";
 import { LoadingState } from "../../components/common/LoadingState";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
+import { FlightChecklistPanel, type ChecklistSubmissionPayload } from "../../components/flights/FlightChecklistPanel";
 import { FlightRouteMap } from "../../components/maps/DomainMaps";
 import { useAuth } from "../../context/AuthContext";
 import { workflowService, type FlightWorkspace } from "../../services/workflowService";
@@ -18,7 +19,6 @@ export function FlightWorkspacePage() {
   const { missionId = "", flightSessionId = "" } = useParams();
   const [state, setState] = useState<{ data?: FlightWorkspace; error?: string }>({});
   const [busy, setBusy] = useState("");
-  const [checks, setChecks] = useState({ battery_ok: false, weather_ok: false, gps_ok: false, camera_ok: false, lidar_depth_ok: false, storage_ok: false });
   const load = useCallback(() => workflowService.flight(flightSessionId, profile?.permissions ?? [])
     .then((data) => setState({ data }))
     .catch((error: unknown) => setState({ error: error instanceof Error ? error.message : "Flight unavailable" })), [flightSessionId, profile?.permissions]);
@@ -38,12 +38,11 @@ export function FlightWorkspacePage() {
             : review === "approved" ? 2
               : review === "pending_approval" ? 1 : 0;
 
-  const act = async (action: "checklist" | "start" | "complete" | "fail" | "edit") => {
+  const act = async (action: "start" | "complete" | "fail" | "edit") => {
     if (!data) return;
     setBusy(action);
     setState((current) => ({ ...current, error: undefined }));
     try {
-      if (action === "checklist") await operationsApi.submitChecklist(flightSessionId, { checklist_type: "pre_flight", ...checks, overall_status: Object.values(checks).every(Boolean) ? "passed" : "failed", remarks: "Submitted from the web flight workspace." });
       if (action === "start") await operationsApi.startFlight(flightSessionId, new Date().toISOString());
       if (action === "complete") await operationsApi.completeFlight(flightSessionId, { ended_at: new Date().toISOString() });
       if (action === "fail") await operationsApi.failFlight(flightSessionId, "aborted", window.prompt("Reason for aborting this flight") || "Flight aborted by operator.", new Date().toISOString());
@@ -60,6 +59,20 @@ export function FlightWorkspacePage() {
       await load();
     } catch (error) {
       setState((current) => ({ ...current, error: error instanceof Error ? error.message : "Flight action failed." }));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const submitChecklist = async (payload: ChecklistSubmissionPayload) => {
+    if (!data) return;
+    setBusy("checklist");
+    setState((current) => ({ ...current, error: undefined }));
+    try {
+      await operationsApi.submitChecklist(flightSessionId, payload);
+      await load();
+    } catch (error) {
+      setState((current) => ({ ...current, error: error instanceof Error ? error.message : "Checklist submission failed." }));
     } finally {
       setBusy("");
     }
@@ -87,7 +100,13 @@ export function FlightWorkspacePage() {
         </aside>
       </section>
 
-      {profile?.permissions.includes("checklists.submit") && status === "planned" && !preFlightPassed ? <section className="panel flight-checklist-panel"><div className="panel__header"><div><span className="section-kicker">Flight readiness</span><h2>Pre-flight checklist</h2></div><span>{Object.values(checks).filter(Boolean).length} of {Object.keys(checks).length} ready</span></div><div className="checklist-list">{Object.keys(checks).map((key) => <label key={key}><input checked={checks[key as keyof typeof checks]} type="checkbox" onChange={(event) => setChecks((current) => ({ ...current, [key]: event.target.checked }))}/><span>{key.replaceAll("_", " ")}</span></label>)}</div><div className="flight-checklist-actions"><Button loading={busy === "checklist"} onClick={() => void act("checklist")}>Submit checklist</Button></div></section> : null}
+      <FlightChecklistPanel
+        busy={busy === "checklist"}
+        canSubmit={Boolean(profile?.permissions.includes("checklists.submit"))}
+        checklists={data.checklists}
+        flightStatus={status}
+        onSubmitChecklist={submitChecklist}
+      />
 
       <section className="flight-evidence-grid" aria-label="Flight-linked record counts">
         {["checklists", "environment", "battery_usage", "media", "sensor_data", "processing_jobs"].map((key) => <article className="panel" key={key}><span className="section-kicker">{key.replaceAll("_", " ")}</span><strong>{(data[key as keyof FlightWorkspace] as unknown[] | undefined)?.length ?? 0}</strong><p>records linked to this flight</p></article>)}
