@@ -3,6 +3,7 @@ import { useParams, Link } from "react-router-dom";
 import { AlertCircle, Trees, ShieldCheck, Activity, MapPin, Calendar, Compass, LogIn } from "lucide-react";
 import { shareLinksService, type PublicSharedMission } from "../../services/shareLinksService";
 import { BrandLogo } from "../../components/common/BrandLogo";
+import { ExpandableText } from "../../components/common/ExpandableText";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { formatHectares } from "../../utils/geo";
 
@@ -111,15 +112,23 @@ export function PublicSharedMissionPage() {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: "12px" }}>
                 <div>
                   <span style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--primary)" }}>
-                    {data.mission.mission_code} · {data.mission.mission_type}
+                    {data.mission.mission_code}
+                    {data.mission.mission_type ? ` · ${data.mission.mission_type}` : ""}
                   </span>
                   <h1 style={{ fontSize: "24px", fontWeight: 750, margin: "4px 0 8px", color: "var(--text)" }}>
-                    {data.mission.mission_name}
+                    {data.share_info.title || data.mission.mission_name}
                   </h1>
                   {data.share_info.description && (
-                    <p style={{ color: "var(--text-muted)", fontSize: "14px", margin: 0, maxWidth: "700px" }}>
+                    <p style={{ color: "var(--text-muted)", fontSize: "14px", margin: "0 0 6px", maxWidth: "700px" }}>
                       {data.share_info.description}
                     </p>
+                  )}
+                  {data.mission.mission_objective && (
+                    <ExpandableText
+                      className="table-subtext"
+                      maxChars={220}
+                      text={data.mission.mission_objective}
+                    />
                   )}
                 </div>
                 <div>
@@ -150,7 +159,7 @@ export function PublicSharedMissionPage() {
                   <div>
                     <small style={{ color: "var(--text-muted)", display: "block", fontSize: "11px" }}>Survey Area</small>
                     <strong style={{ fontSize: "13px" }}>
-                      {data.mission.site_area_hectares != null ? `${formatHectares(data.mission.site_area_hectares)} ha` : "—"}
+                      {data.mission.site_area_hectares != null ? formatHectares(data.mission.site_area_hectares) : "—"}
                     </strong>
                   </div>
                 </div>
@@ -169,46 +178,94 @@ export function PublicSharedMissionPage() {
 
             {/* Analytics Summary */}
             {data.summary ? (
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "16px" }}>
-                <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "10px", padding: "18px" }}>
-                  <span style={{ color: "var(--text-muted)", fontSize: "12px", display: "flex", alignItems: "center", gap: "6px" }}>
-                    <Trees size={15} color="var(--primary)" /> Total Detected
-                  </span>
-                  <div style={{ fontSize: "28px", fontWeight: 800, marginTop: "6px", color: "var(--text)" }}>
-                    {data.summary.total_trees.toLocaleString()}
+              <div style={{ display: "grid", gap: "18px" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "16px" }}>
+                  <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "10px", padding: "18px" }}>
+                    <span style={{ color: "var(--text-muted)", fontSize: "12px", display: "flex", alignItems: "center", gap: "6px" }}>
+                      <Trees size={15} color="var(--primary)" /> Total Detected
+                    </span>
+                    <div style={{ fontSize: "28px", fontWeight: 800, marginTop: "6px", color: "var(--text)", fontVariantNumeric: "tabular-nums" }}>
+                      {(data.summary.total_trees ?? 0).toLocaleString()}
+                    </div>
+                    <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Crown observation targets</small>
                   </div>
-                  <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Crown observation targets</small>
+
+                  <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "10px", padding: "18px" }}>
+                    <span style={{ color: "var(--text-muted)", fontSize: "12px", display: "flex", alignItems: "center", gap: "6px" }}>
+                      <Activity size={15} color="#16a34a" /> Validation Status
+                    </span>
+                    <div style={{ fontSize: "28px", fontWeight: 800, marginTop: "6px", color: "var(--text)", fontVariantNumeric: "tabular-nums" }}>
+                      {(data.summary.validated_count ?? 0).toLocaleString()}
+                    </div>
+                    <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>
+                      Manually validated ({(data.summary.unvalidated_count ?? 0).toLocaleString()} unvalidated)
+                    </small>
+                  </div>
+
+                  <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "10px", padding: "18px" }}>
+                    <span style={{ color: "var(--text-muted)", fontSize: "12px", display: "flex", alignItems: "center", gap: "6px" }}>
+                      <Compass size={15} color="var(--primary)" /> Estimated Density
+                    </span>
+                    <div style={{ fontSize: "28px", fontWeight: 800, marginTop: "6px", color: "var(--text)", fontVariantNumeric: "tabular-nums" }}>
+                      {data.summary.estimated_density_per_hectare != null
+                        ? `${Number(data.summary.estimated_density_per_hectare).toFixed(1)}`
+                        : "—"}
+                    </div>
+                    <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Trees per hectare</small>
+                  </div>
+
+                  <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "10px", padding: "18px" }}>
+                    <span style={{ color: "var(--text-muted)", fontSize: "12px", display: "flex", alignItems: "center", gap: "6px" }}>
+                      <ShieldCheck size={15} color="var(--primary)" /> Average Confidence
+                    </span>
+                    <div style={{ fontSize: "28px", fontWeight: 800, marginTop: "6px", color: "var(--text)", fontVariantNumeric: "tabular-nums" }}>
+                      {(Number(data.summary.average_confidence ?? 0) * 100).toFixed(1)}%
+                    </div>
+                    <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Model prediction score</small>
+                  </div>
                 </div>
 
-                <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "10px", padding: "18px" }}>
-                  <span style={{ color: "var(--text-muted)", fontSize: "12px", display: "flex", alignItems: "center", gap: "6px" }}>
-                    <Activity size={15} color="#16a34a" /> Healthy Canopies
-                  </span>
-                  <div style={{ fontSize: "28px", fontWeight: 800, marginTop: "6px", color: "#16a34a" }}>
-                    {data.summary.healthy_count.toLocaleString()}
+                {data.summary.species_breakdown && data.summary.species_breakdown.length > 0 ? (
+                  <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "12px", overflow: "hidden" }}>
+                    <div style={{ borderBottom: "1px solid var(--border)", padding: "16px 20px", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
+                      <div>
+                        <h2 style={{ fontSize: "16px", fontWeight: 700, margin: 0 }}>Species Classification Summary</h2>
+                        <small style={{ color: "var(--text-muted)" }}>Observed canopy detections grouped by predicted species</small>
+                      </div>
+                      <span className="status-badge status-badge--ai">AI generated</span>
+                    </div>
+                    <div className="table-scroll">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th>Species</th>
+                            <th style={{ textAlign: "right" }}>Observations</th>
+                            <th>Validation</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {data.summary.species_breakdown.map((row) => (
+                            <tr key={row.species_name}>
+                              <td>
+                                <em className="scientific-name" style={{ fontWeight: 600 }}>{row.species_name}</em>
+                                {row.common_name ? <small className="table-subtext">{row.common_name}</small> : null}
+                              </td>
+                              <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>
+                                {row.count.toLocaleString()}
+                              </td>
+                              <td>
+                                <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>
+                                  <span className="status-badge status-badge--ai">AI generated</span>
+                                  <StatusBadge status={row.unvalidated_count > 0 ? "unvalidated" : "validated"} />
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
                   </div>
-                  <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Dense vegetative vigor</small>
-                </div>
-
-                <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "10px", padding: "18px" }}>
-                  <span style={{ color: "var(--text-muted)", fontSize: "12px", display: "flex", alignItems: "center", gap: "6px" }}>
-                    <Activity size={15} color="#d97706" /> Degraded / Stressed
-                  </span>
-                  <div style={{ fontSize: "28px", fontWeight: 800, marginTop: "6px", color: "#d97706" }}>
-                    {data.summary.degraded_count.toLocaleString()}
-                  </div>
-                  <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Chlorosis / defoliation</small>
-                </div>
-
-                <div style={{ background: "var(--surface)", border: "1px solid var(--border)", borderRadius: "10px", padding: "18px" }}>
-                  <span style={{ color: "var(--text-muted)", fontSize: "12px", display: "flex", alignItems: "center", gap: "6px" }}>
-                    <ShieldCheck size={15} color="var(--primary)" /> Average Confidence
-                  </span>
-                  <div style={{ fontSize: "28px", fontWeight: 800, marginTop: "6px", color: "var(--text)" }}>
-                    {(Number(data.summary.average_confidence) * 100).toFixed(1)}%
-                  </div>
-                  <small style={{ color: "var(--text-muted)", fontSize: "11px" }}>Model prediction score</small>
-                </div>
+                ) : null}
               </div>
             ) : (
               <div

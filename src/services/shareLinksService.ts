@@ -30,8 +30,9 @@ export interface PublicSharedMission {
     mission_id: string;
     mission_name: string;
     mission_code: string;
+    mission_objective?: string | null;
     status: string;
-    mission_type: string;
+    mission_type?: string | null;
     planned_start_date?: string;
     site_name?: string;
     site_area_hectares?: number;
@@ -40,11 +41,21 @@ export interface PublicSharedMission {
   } | null;
   summary: {
     total_trees: number;
-    healthy_count: number;
-    degraded_count: number;
-    dead_count: number;
-    average_height_m: number;
+    observed_records?: number;
+    validated_count?: number;
+    unvalidated_count?: number;
+    healthy_count?: number;
+    degraded_count?: number;
+    dead_count?: number;
+    estimated_density_per_hectare?: number | null;
+    average_height_m?: number | null;
     average_confidence: number;
+    species_breakdown?: Array<{
+      species_name: string;
+      common_name?: string | null;
+      count: number;
+      unvalidated_count: number;
+    }>;
   } | null;
 }
 
