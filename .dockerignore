@@ -7,4 +7,6 @@ dist
 ux-artifacts
 ux-build
 tmp
-.env.local
+.env
+.env.*
+!.env.example

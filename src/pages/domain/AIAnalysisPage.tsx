@@ -1068,11 +1068,6 @@ export function AIAnalysisPage() {
                                   ) : null}
                                   <StatusBadge status={record.validation_status} />
                                 </div>
-                                {record.requires_manual_verification ? (
-                                  <span className="status-badge status-badge--watch" title="Below confidence threshold">
-                                    AI-generated - Unverified
-                                  </span>
-                                ) : null}
                                 {record.verified_by_name ? (
                                   <small className="table-subtext">
                                     Verified by {record.verified_by_name}
