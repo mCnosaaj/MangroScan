@@ -151,7 +151,13 @@ function buildFeaturePopupContent({
     const detectionIdLabel = properties.tree_observation_id
       ? `${String(properties.tree_code ?? "")}${properties.tree_code ? " · " : ""}${String(properties.tree_observation_id)}`
       : String(properties.tree_code ?? "Unavailable");
-    const speciesLabel = String(properties.species_name ?? properties.species ?? properties.final_species_id ?? "Unclassified");
+    const speciesLabel = String(
+      properties.species_name
+      ?? properties.species
+      ?? properties.ai_category
+      ?? properties.final_species_id
+      ?? "Unclassified",
+    );
     const confRaw = properties.detection_confidence ?? properties.confidence;
     const confLabel = confRaw != null && confRaw !== "" ? `${(Number(confRaw) * 100).toFixed(1)}%` : "Unavailable";
     const heightRaw = properties.final_height_meters ?? properties.height_m;
@@ -160,10 +166,17 @@ function buildFeaturePopupContent({
     const ageLabel = ageRaw != null && ageRaw !== ""
       ? `Estimated: ${Number(ageRaw).toFixed(2)} years (Allometric Canopy-Height Model)`
       : "Age estimate not available";
-    const isVerified = ["validated", "corrected"].includes(String(properties.validation_status ?? ""));
+    const validationStatus = String(properties.validation_status ?? "unvalidated");
+    const isVerified = ["validated", "corrected"].includes(validationStatus);
+    const isRejected = validationStatus === "rejected";
+    const hasAiOrigin = Boolean(
+      properties.ai_category || properties.model_run_id || properties.processing_job_id || validationStatus === "unvalidated",
+    );
     const conditionLabel = isVerified
-      ? "Manually verified"
-      : "Not validated - field verification required";
+      ? `${hasAiOrigin ? "AI generated · " : ""}Manually verified`
+      : isRejected
+        ? `${hasAiOrigin ? "AI generated · " : ""}Rejected`
+        : `${hasAiOrigin ? "AI generated · " : ""}Unvalidated (field verification required)`;
     const bboxMeta = parseBoundingBoxMeta((properties.bounding_box as Record<string, unknown> | undefined) ?? null);
     const hasBbox = bboxMeta.x1 != null;
 
@@ -176,7 +189,7 @@ function buildFeaturePopupContent({
         <div><strong>Mission ID:</strong> {missionIdLabel}</div>
         <div><strong>Detection ID:</strong> <span className="font-mono text-[11px]">{detectionIdLabel}</span></div>
         <div><strong>Coordinates:</strong> {coords}</div>
-        <div><strong>Category:</strong> {speciesLabel}</div>
+        <div><strong>Predicted species:</strong> {speciesLabel}</div>
         <div><strong>Confidence:</strong> {confLabel}</div>
         <div><strong>Canopy height:</strong> {heightLabel}</div>
         <div><strong>Age estimate:</strong> {ageLabel}</div>
@@ -221,11 +234,13 @@ function ClusteredPointLayer({
   expandedClusterKey,
   onToggleCluster,
   onFeatureClick,
+  showSingleMarkerLabel = false,
 }: {
   points: PointEntry[];
   expandedClusterKey: string | null;
   onToggleCluster: (bucketKey: string | null, items?: PointEntry[]) => void;
   onFeatureClick?: (feature: Feature, layer: SpatialLayer) => void;
+  showSingleMarkerLabel?: boolean;
 }) {
   const map = useMap();
   const [zoomVersion, setZoomVersion] = useState(0);
@@ -277,6 +292,15 @@ function ClusteredPointLayer({
             );
           }
 
+          const singleProps = (item.feature.properties ?? {}) as Record<string, unknown>;
+          const singleSpecies = String(
+            singleProps.species_name ?? singleProps.species ?? singleProps.ai_category ?? "",
+          ).trim();
+          const singleCode = String(singleProps.tree_code ?? singleProps.name ?? "").trim();
+          const singleTooltipText = singleSpecies
+            ? (singleCode ? `${singleCode} · ${singleSpecies}` : singleSpecies)
+            : singleCode;
+
           return (
             <CircleMarker
               key={item.key}
@@ -289,6 +313,11 @@ function ClusteredPointLayer({
               }}
               radius={["tree", "species", "height", "age"].includes(item.layer.id) ? 5 : 6}
             >
+              {showSingleMarkerLabel && clusters.length === 1 && singleTooltipText ? (
+                <Tooltip direction="top" offset={[0, -8]} permanent>
+                  {singleTooltipText}
+                </Tooltip>
+              ) : null}
               <Popup autoPanPadding={[24, 24]}>
                 {buildFeaturePopupContent({ feature: item.feature, layer: item.layer, isApproximate: false, onFeatureClick })}
               </Popup>
@@ -372,6 +401,7 @@ export function SpatialWorkspaceMap({
   emptyMessage,
   isFiltered = false,
   onResetFilters,
+  showSingleMarkerLabel = false,
 }: {
   layers: SpatialLayer[];
   height?: number;
@@ -379,6 +409,7 @@ export function SpatialWorkspaceMap({
   emptyMessage?: string;
   isFiltered?: boolean;
   onResetFilters?: () => void;
+  showSingleMarkerLabel?: boolean;
 }) {
   const [interactionEnabled, setInteractionEnabled] = useState(false);
   const [mapReady, setMapReady] = useState(false);
@@ -512,6 +543,7 @@ export function SpatialWorkspaceMap({
           onFeatureClick={onFeatureClick}
           onToggleCluster={handleToggleCluster}
           points={pointEntries}
+          showSingleMarkerLabel={showSingleMarkerLabel}
         />
       </MapContainer>
 

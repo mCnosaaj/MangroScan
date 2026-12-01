@@ -195,11 +195,36 @@ export const workflowService = {
           staleTime: STALE_TIME.FAST,
         })
       : null;
+    const topPredictedSpecies = species[0];
+    const basisAiCategory =
+      topPredictedSpecies?.classification_basis && typeof topPredictedSpecies.classification_basis.ai_category === "string"
+        ? topPredictedSpecies.classification_basis.ai_category
+        : null;
+    const resolvedTreeSpecies =
+      tree.final_species_name
+      ?? topPredictedSpecies?.predicted_species_name
+      ?? basisAiCategory
+      ?? tree.ai_category
+      ?? null;
+    const sharedTreeProps = {
+      tree_observation_id: tree.tree_observation_id,
+      tree_code: tree.tree_code,
+      mission_id: tree.mission_id,
+      mission_code: mission.mission.mission_code,
+      species_name: resolvedTreeSpecies,
+      ai_category: tree.ai_category ?? null,
+      detection_confidence: tree.detection_confidence ?? null,
+      final_height_meters: tree.final_height_meters ?? null,
+      final_estimated_age_years: tree.final_estimated_age_years ?? null,
+      validation_status: tree.validation_status,
+      bounding_box: tree.bounding_box ?? null,
+      source_file_type: detail.source_media && typeof detail.source_media.file_type === "string" ? detail.source_media.file_type : null,
+    };
     const locationFeature = tree.tree_location
-      ? { type: "Feature", geometry: tree.tree_location, properties: { tree_observation_id: tree.tree_observation_id, tree_code: tree.tree_code } }
+      ? { type: "Feature", geometry: tree.tree_location, properties: sharedTreeProps }
       : null;
     const crownFeature = tree.crown_polygon
-      ? { type: "Feature", geometry: tree.crown_polygon, properties: { tree_observation_id: tree.tree_observation_id, geometry_role: "crown" } }
+      ? { type: "Feature", geometry: tree.crown_polygon, properties: { ...sharedTreeProps, geometry_role: "crown" } }
       : null;
 
     return {
@@ -215,7 +240,26 @@ export const workflowService = {
       processing_job: job ?? {},
       model_run: modelRun,
       source_media: detail.source_media ?? {},
-      species_predictions: species.map((item) => ({ ...item, predicted_species: item.predicted_species_id, validation_status: tree.validation_status })),
+      species_predictions: species.map((item) => {
+        const rowAiCategory =
+          item.classification_basis && typeof item.classification_basis.ai_category === "string"
+            ? item.classification_basis.ai_category
+            : null;
+        return {
+          ...item,
+          predicted_species:
+            item.predicted_species_name
+            ?? rowAiCategory
+            ?? tree.final_species_name
+            ?? tree.ai_category
+            ?? item.predicted_species_id
+            ?? "Unclassified",
+          predicted_common_name: item.predicted_common_name ?? null,
+          ai_category: rowAiCategory ?? tree.ai_category ?? null,
+          validation_status: tree.validation_status,
+          is_ai_generated: Boolean(item.model_run_id ?? tree.model_run_id ?? tree.ai_category ?? rowAiCategory),
+        };
+      }),
       height_estimations: heights.map((item) => ({ ...item, height_m: item.height_meters, confidence_score: item.height_confidence_score })),
       age_estimations: ages.map((item) => ({ ...item, min_age_years: item.min_estimated_age_years, max_age_years: item.max_estimated_age_years, growth_model: item.growth_model_id })),
       validation_matches: [],

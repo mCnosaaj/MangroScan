@@ -463,7 +463,9 @@ async function buildAnalysisPayload(kind: AnalysisKind, filters: AnalysisFilters
       const spId = typeof (tree?.final_species_id ?? props.final_species_id) === "string"
         ? String(tree?.final_species_id ?? props.final_species_id)
         : "";
-      const resolvedSpecies = (spId && speciesLookup.get(spId)) || (typeof props.species_name === "string" ? props.species_name : null);
+      const resolvedSpecies = (spId && speciesLookup.get(spId))
+        || (typeof props.species_name === "string" ? props.species_name : null)
+        || (typeof tree?.ai_category === "string" ? tree.ai_category : null);
       return {
         ...feat,
         properties: {
@@ -471,6 +473,10 @@ async function buildAnalysisPayload(kind: AnalysisKind, filters: AnalysisFilters
           mission_id: mission.mission_id,
           mission_code: mission.mission_code,
           ...(resolvedSpecies ? { species: resolvedSpecies, species_name: resolvedSpecies } : {}),
+          ...(tree?.ai_category ? { ai_category: tree.ai_category } : {}),
+          ...(tree?.model_run_id ? { model_run_id: tree.model_run_id } : {}),
+          ...(tree?.processing_job_id ? { processing_job_id: tree.processing_job_id } : {}),
+          ...(tree?.validation_status ? { validation_status: tree.validation_status } : {}),
           ...(tree?.source_media_id ? { source_media_id: tree.source_media_id } : {}),
           ...(tree?.source_media?.file_name ? { source_file_name: tree.source_media.file_name } : {}),
           ...(tree?.source_media?.file_type ? { source_file_type: tree.source_media.file_type } : {}),
@@ -520,7 +526,34 @@ async function buildAnalysisPayload(kind: AnalysisKind, filters: AnalysisFilters
             staleTime: STALE_TIME.REFERENCE,
           });
       if (speciesRows.length > 0) {
-        return speciesRows.map((result) => ({ ...base(tree), result_id: result.classification_result_id, confidence: result.confidence_score ?? null, result_label: (result.predicted_species_id ? speciesLookup.get(result.predicted_species_id) : null) ?? result.predicted_species_id ?? resolvedSpName ?? "Unclassified", numeric_value: null, species_name: (result.predicted_species_id ? speciesLookup.get(result.predicted_species_id) : null) ?? result.predicted_species_id ?? resolvedSpName, rank_no: result.rank_no ?? null, classification_basis: result.classification_basis ?? null, estimation_method: null, source_dataset_id: null, min_age_years: null, max_age_years: null, assumptions: null }));
+        return speciesRows.map((result) => {
+          const predictedName =
+            result.predicted_species_name
+            ?? (result.predicted_species_id ? speciesLookup.get(result.predicted_species_id) : null)
+            ?? (result.classification_basis && typeof result.classification_basis.ai_category === "string"
+              ? result.classification_basis.ai_category
+              : null)
+            ?? resolvedSpName
+            ?? tree.ai_category
+            ?? result.predicted_species_id
+            ?? "Unclassified";
+          return {
+            ...base(tree),
+            model_run_id: result.model_run_id ?? tree.model_run_id ?? null,
+            result_id: result.classification_result_id,
+            confidence: result.confidence_score ?? null,
+            result_label: predictedName,
+            numeric_value: null,
+            species_name: predictedName,
+            rank_no: result.rank_no ?? null,
+            classification_basis: result.classification_basis ?? null,
+            estimation_method: null,
+            source_dataset_id: null,
+            min_age_years: null,
+            max_age_years: null,
+            assumptions: null,
+          };
+        });
       }
       if (resolvedSpName || tree.ai_category) {
         return [{ ...base(tree), result_id: tree.tree_observation_id, confidence: tree.ai_confidence ?? tree.detection_confidence ?? null, result_label: resolvedSpName ?? tree.ai_category ?? "Unclassified", numeric_value: null, species_name: resolvedSpName ?? tree.ai_category ?? null, rank_no: 1, classification_basis: null, estimation_method: null, source_dataset_id: null, min_age_years: null, max_age_years: null, assumptions: null }];

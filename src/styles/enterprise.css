@@ -1328,10 +1328,17 @@ body { caret-color: var(--primary); }
   max-width: 1600px;
   padding: 26px 28px 44px;
 }
-.page-header { align-items: center; padding-top: 0; }
+.page-header { align-items: flex-start; gap: 18px; padding-top: 0; }
+.page-header > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.page-header__actions { flex-shrink: 0; }
 .page-header h1 { color: var(--primary); font-size: clamp(24px, 2.2vw, 30px); font-weight: 720; letter-spacing: -.028em; }
 .page-header p { color: var(--text-muted); max-width: 74ch; }
 .eyebrow, .section-kicker { color: var(--green); letter-spacing: .07em; }
+.expandable-text { overflow-wrap: anywhere; }
+.expandable-text__toggle { background: none; border: 0; color: var(--primary); cursor: pointer; display: inline; font-family: inherit; font-size: inherit; font-weight: 650; margin-left: 6px; padding: 0; text-decoration: underline; text-underline-offset: 2px; }
+.expandable-text__toggle:hover { color: var(--primary-hover); }
+.table-subtext--mission-objective { max-width: 460px; white-space: normal; overflow-wrap: anywhere; }
+.status-badge--ai { background: var(--blue-soft); border-color: color-mix(in srgb, var(--blue) 24%, transparent); color: var(--blue); }
 
 .button { border-radius: 9px; min-height: 42px; }
 .button--primary {

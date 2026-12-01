@@ -4,6 +4,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AppToolbar } from "../../components/common/AppToolbar";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
+import { ExpandableText } from "../../components/common/ExpandableText";
 import { LoadingState } from "../../components/common/LoadingState";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
@@ -92,7 +93,15 @@ export function MissionIndexPage() {
                 }}
               >
                 <strong>{mission.mission_title}</strong>
-                <small className="table-subtext">{mission.mission_code} · {mission.mission_objective}</small>
+                <small className="table-subtext table-subtext--mission-objective">
+                  {mission.mission_code}
+                  {mission.mission_objective ? (
+                    <>
+                      {" · "}
+                      <ExpandableText inline maxChars={110} stopPropagation text={mission.mission_objective} />
+                    </>
+                  ) : null}
+                </small>
               </Link>
             </td>
             <td>{mission.site_name ?? "Linked site"}<small className="table-subtext">{mission.site_name ? mission.site_id : `ID ${mission.site_id}`}</small></td>
@@ -134,7 +143,12 @@ export function MissionIndexPage() {
             </div>
             <StatusBadge status={displayStatus} />
           </div>
-          <p className="collection-card__summary">{mission.mission_objective}</p>
+          <ExpandableText
+            className="collection-card__summary"
+            fallback="No objective recorded."
+            maxChars={150}
+            text={mission.mission_objective}
+          />
           <dl className="collection-card__facts">
             <div><dt>Survey site</dt><dd>{mission.site_name ?? mission.site_id}</dd></div>
             <div><dt>Planned start</dt><dd>{mission.planned_start_at ? new Date(mission.planned_start_at).toLocaleString() : "—"}</dd></div>

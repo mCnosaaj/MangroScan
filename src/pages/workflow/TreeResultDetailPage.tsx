@@ -121,7 +121,7 @@ export function TreeResultDetailPage() {
 
       <section className="panel tree-detail-map">
         <div className="panel__header"><div><span className="section-kicker">Object location</span><h2>Tree and crown geometry</h2></div></div>
-        <SpatialWorkspaceMap height={360} layers={mapLayers}/>
+        <SpatialWorkspaceMap height={360} layers={mapLayers} showSingleMarkerLabel/>
       </section>
 
       <nav className="tree-detail-tabs" aria-label="Tree result evidence">
@@ -162,12 +162,47 @@ export function TreeResultDetailPage() {
         </dl>
       </section>}
 
-      {activeTab === "species" && <section className="panel table-panel tree-detail-section"><div className="panel__header"><div><span className="section-kicker">Ranked predictions</span><h2>Species classification evidence</h2></div></div><DataTable empty="No species predictions" rows={species} columns={[
+      {activeTab === "species" && <section className="panel table-panel tree-detail-section"><div className="panel__header"><div><span className="section-kicker">Ranked predictions</span><h2>Species classification evidence</h2></div></div><DataTable empty="No species predictions" rows={species.length ? species : (observation.final_species_name || observation.ai_category ? [{
+        classification_result_id: observation.tree_observation_id ?? "primary",
+        rank_no: 1,
+        predicted_species: observation.final_species_name ?? observation.ai_category,
+        confidence_score: observation.ai_confidence ?? observation.detection_confidence,
+        corrected_species: null,
+        ai_category: observation.ai_category,
+        validation_status: observation.validation_status ?? "unvalidated",
+        model_run_id: observation.model_run_id,
+        is_ai_generated: Boolean(observation.model_run_id || observation.ai_category),
+      }] : [])} columns={[
         { key: "rank_no", label: "Rank" },
-        { key: "predicted_species", label: "Predicted species", render: (row) => <em className="scientific-name">{text(row, "predicted_species")}</em> },
+        {
+          key: "predicted_species",
+          label: "Predicted species",
+          render: (row) => (
+            <div className="flex flex-col gap-0.5">
+              <em className="scientific-name" style={{ fontWeight: 600 }}>{text(row, "predicted_species")}</em>
+              {row.predicted_common_name ? <small className="table-subtext">{text(row, "predicted_common_name")}</small> : null}
+              {row.ai_category && String(row.ai_category) !== String(row.predicted_species) ? (
+                <small className="table-subtext">AI model class: {text(row, "ai_category")}</small>
+              ) : null}
+            </div>
+          ),
+        },
         { key: "confidence_score", label: "Confidence", render: (row) => confidence(row, "confidence_score") },
         { key: "corrected_species", label: "Corrected species", render: (row) => row.corrected_species ? <em className="scientific-name">{text(row, "corrected_species")}</em> : "None" },
-        { key: "validation_status", label: "Validation" },
+        {
+          key: "validation_status",
+          label: "Validation",
+          render: (row) => {
+            const status = text(row, "validation_status", "unvalidated");
+            const isAiGenerated = Boolean(row.is_ai_generated ?? row.model_run_id ?? row.ai_category);
+            return (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {isAiGenerated ? <span className="status-badge status-badge--ai">AI generated</span> : null}
+                <StatusBadge status={status} />
+              </div>
+            );
+          },
+        },
         { key: "model_run_id", label: "Model run" },
       ]}/></section>}
 
