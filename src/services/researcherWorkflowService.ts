@@ -172,19 +172,38 @@ export function polygonFromCoordinates(coordinates: Coordinate[]): Polygon {
   return { type: "Polygon", coordinates: [ring] };
 }
 
+async function invalidateSiteAndPlanningCaches(): Promise<void> {
+  await Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.sites.all }),
+    queryClient.invalidateQueries({ queryKey: ["siteGeometryOptions"] }),
+    queryClient.invalidateQueries({ queryKey: ["planningOptions"] }),
+    queryClient.invalidateQueries({ queryKey: ["analysis-scopes"] }),
+  ]);
+}
+
 export const researcherWorkflowService = {
-  async siteGeometryOptions(siteId?: string): Promise<MissionPlanningOptions> {
+  async siteGeometryOptions(siteId?: string, forceRefresh = false): Promise<MissionPlanningOptions> {
+    if (forceRefresh) {
+      await queryClient.invalidateQueries({ queryKey: queryKeys.sites.all });
+      await queryClient.invalidateQueries({ queryKey: ["siteGeometryOptions"] });
+    }
     return queryClient.fetchQuery({
       queryKey: ["siteGeometryOptions", siteId ?? "all"],
-      staleTime: STALE_TIME.REFERENCE,
+      staleTime: STALE_TIME.FAST,
       queryFn: async () => {
         const rawSites = await queryClient.fetchQuery({
           queryKey: queryKeys.sites.list({ per_page: 100, include: "boundaries,plots" }),
           queryFn: () => surveyPlanningApi.listSites({ per_page: 100, include: "boundaries,plots" }),
-          staleTime: STALE_TIME.REFERENCE,
+          staleTime: STALE_TIME.FAST,
         });
 
-        const siteList = Array.isArray(rawSites) ? rawSites : ((rawSites as any)?.data ?? []);
+        let siteList: SiteResource[] = Array.isArray(rawSites) ? [...rawSites] : [...((rawSites as { data?: SiteResource[] })?.data ?? [])];
+        if (siteId && !siteList.some((candidate) => candidate.site_id === siteId)) {
+          const single = await surveyPlanningApi.getSite(siteId, { include: "boundaries,plots" }).catch(() => null);
+          if (single?.site) {
+            siteList = [single.site, ...siteList];
+          }
+        }
         const targetSiteId = siteId || siteList[0]?.site_id;
         const planningSites = await Promise.all(siteList.map(async (site: SiteResource): Promise<PlanningSite> => {
           let boundaries = site.boundaries ?? [];
@@ -377,10 +396,11 @@ export const researcherWorkflowService = {
       access_notes: input.access_notes || undefined,
       center_point: { type: "Point", coordinates: [input.longitude, input.latitude] },
     });
+    await invalidateSiteAndPlanningCaches();
     return { site_id: site.site_id, site_code: site.site_code, name: site.site_name };
   },
 
-  createBoundary(input: {
+  async createBoundary(input: {
     site_id: string;
     name: string;
     boundary_type: PlanningBoundary["boundary_type"];
@@ -388,33 +408,37 @@ export const researcherWorkflowService = {
     source?: string;
     notes?: string;
   }): Promise<{ boundary_id: string; site_id: string; area_hectares: number }> {
-    return surveyPlanningApi.createBoundary(input.site_id, {
+    const boundary = await surveyPlanningApi.createBoundary(input.site_id, {
       boundary_name: input.name,
       boundary_type: input.boundary_type === "main"
         ? "survey_area"
         : input.boundary_type === "restoration" ? "restoration_area" : "no_fly_zone",
       boundary_geom: input.geometry,
       source: input.source === "imported_geojson" ? "imported_geojson" : "manual",
-    }).then((boundary) => ({ boundary_id: boundary.boundary_id, site_id: boundary.site_id, area_hectares: 0 }));
+    });
+    await invalidateSiteAndPlanningCaches();
+    return { boundary_id: boundary.boundary_id, site_id: boundary.site_id, area_hectares: 0 };
   },
 
-  createPlot(input: {
+  async createPlot(input: {
     site_id: string;
     plot_code: string;
     name: string;
     geometry: Polygon;
     description?: string;
   }): Promise<{ plot_id: string; site_id: string; area_square_meters: number }> {
-    return surveyPlanningApi.createPlot(input.site_id, {
+    const plot = await surveyPlanningApi.createPlot(input.site_id, {
       plot_code: input.plot_code,
       plot_name: input.name || undefined,
       plot_geom: input.geometry,
       description: input.description || undefined,
-    }).then((plot) => ({
+    });
+    await invalidateSiteAndPlanningCaches();
+    return {
       plot_id: plot.plot_id,
       site_id: plot.site_id,
       area_square_meters: plot.area_square_meters ?? 0,
-    }));
+    };
   },
 
   async createMission(input: MissionJourneyInput): Promise<MissionJourneyResult> {

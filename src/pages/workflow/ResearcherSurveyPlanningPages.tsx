@@ -129,12 +129,13 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
   const [editingBoundaryId, setEditingBoundaryId] = useState<string | null>(null);
   const [state, setState] = useState({ loading: true, saving: false, error: "", message: "" });
 
-  const load = async (preferredSiteId?: string) => {
+  const load = async (preferredSiteId?: string, forceRefresh = false) => {
     setState((current) => ({ ...current, loading: true, error: "" }));
     try {
       const activeSiteId = preferredSiteId || siteId;
-      const data = await researcherWorkflowService.siteGeometryOptions(activeSiteId || undefined);
-      const nextSite = activeSiteId || data.sites[0]?.site_id || "";
+      const data = await researcherWorkflowService.siteGeometryOptions(activeSiteId || undefined, forceRefresh);
+      const matched = data.sites.find((candidate) => candidate.site_id === activeSiteId);
+      const nextSite = matched?.site_id || data.sites[0]?.site_id || "";
       setOptions(data);
       setSiteId(nextSite);
       if (nextSite) setSearchParams({ site: nextSite }, { replace: true });
@@ -145,7 +146,8 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
   };
 
   useEffect(() => {
-    void load(initialSiteId);
+    setSiteId(initialSiteId);
+    void load(initialSiteId, true);
     // The initial route is authoritative; subsequent reloads are explicit after writes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialSiteId, kind]);
@@ -230,7 +232,7 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
         queryClient.invalidateQueries({ queryKey: ["planningOptions"] }),
         queryClient.invalidateQueries({ queryKey: queryKeys.sites.all }),
       ]);
-      await load(siteId);
+      await load(siteId, true);
       setState((current) => ({ ...current, saving: false, message: `${kind === "boundary" ? "Boundary" : "Monitoring plot"} saved through the MangroScan API.` }));
     } catch (error) {
       setState((current) => ({ ...current, saving: false, error: error instanceof Error ? error.message : "Geometry could not be saved." }));
@@ -262,6 +264,7 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
     </div>
     {state.loading && <section className="panel" role="status">Loading organization survey sites…</section>}
     {!state.loading && !options?.sites.length && <section className="contextual-empty"><strong>No survey sites are registered</strong><p>Create a site before defining spatial records.</p><Link className="button button--primary" to="/research/sites/new"><Plus size={16}/> Register Survey Site</Link></section>}
+    {!state.loading && Boolean(options?.sites.length) && !site && <section className="contextual-empty"><strong>Select a survey site</strong><p>Choose a registered survey site from the dropdown above to inspect or draw its boundaries.</p></section>}
     {site && <div className="researcher-planning-layout">
       <form className="panel form-section" onSubmit={submit}>
         <div className="form-section-heading"><span><MapPinned size={18}/></span><div><strong>{kind === "boundary" ? "Boundary metadata" : "Monitoring-plot metadata"}</strong><small>{site.name} · {site.area_hectares ?? 0} ha</small></div></div>
