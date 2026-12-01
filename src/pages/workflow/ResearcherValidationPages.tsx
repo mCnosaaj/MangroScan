@@ -33,6 +33,7 @@ import { RichTextEditor } from "../../components/common/RichTextEditor";
 import { AppToolbar } from "../../components/common/AppToolbar";
 import { ViewToggle, useCollectionView } from "../../components/common/ViewToggle";
 import { GeometryEditorMap } from "../../components/maps/GeometryEditorMap";
+import { DetectionVisualInspector } from "../../components/evidence/DetectionVisualInspector";
 import {
   SpatialWorkspaceMap,
   type SpatialLayer,
@@ -40,6 +41,11 @@ import {
 import { ResearcherValidationSessionForm } from "../../components/validation/ResearcherValidationSessionForm";
 import { useAuth } from "../../context/AuthContext";
 import type { Coordinate } from "../../services/researcherWorkflowService";
+import {
+  formatBboxCoords,
+  formatVideoSegmentLabel,
+  parseBoundingBoxMeta,
+} from "../../utils/detectionEvidence";
 import {
   validationWorkflowService,
   type ValidationDecision,
@@ -1191,6 +1197,19 @@ export function ResearcherValidationWorkspacePage() {
                           <p className="mt-1 break-words text-[11px] font-medium text-slate-600">
                             {validationConditionLabel(item.validation_status)}
                           </p>
+                          {(() => {
+                            const boxMeta = parseBoundingBoxMeta(item.bounding_box);
+                            const hasBox = boxMeta.x1 != null;
+                            if (!item.source_file_name && !hasBox) return null;
+                            return (
+                              <p className="mt-1 truncate text-[11px] text-slate-500">
+                                {item.source_file_type === "video" || boxMeta.frameNumber != null
+                                  ? `🎬 ${formatVideoSegmentLabel(boxMeta, item.source_file_type)}`
+                                  : `📷 ${item.source_file_name ?? "Still image"}`}
+                                {hasBox ? ` · ${formatBboxCoords(boxMeta)}` : ""}
+                              </p>
+                            );
+                          })()}
                         </button>
                       );
                     },
@@ -1761,6 +1780,24 @@ export function ResearcherValidationWorkspacePage() {
                     </select>
                   </FormField>
                 </section>
+
+                {observation && (
+                  <DetectionVisualInspector
+                    boundingBox={observation.bounding_box}
+                    compact
+                    confidence={observation.detection_confidence}
+                    crownPolygon={observation.crown_geometry}
+                    sourceFileName={observation.source_file_name}
+                    sourceFileType={observation.source_file_type}
+                    sourceMediaId={observation.source_media_id}
+                    speciesLabel={
+                      (observation.species_id ? speciesNameById.get(observation.species_id) : null) ??
+                      observation.species ??
+                      null
+                    }
+                    treeCode={observation.tree_code}
+                  />
+                )}
 
                 <div className="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-4">
                   <FormField

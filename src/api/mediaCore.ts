@@ -90,6 +90,18 @@ export function normalizeStorageUrl(rawUrl: string): string {
   return rawUrl;
 }
 
+export interface MediaPreviewUrls {
+  media_asset_id: string;
+  file_name: string;
+  file_type: "image" | "video";
+  mime_type: string;
+  source_available: boolean;
+  stream_url: string | null;
+  annotated_url: string | null;
+  processing_job_id: string | null;
+  expires_at: string;
+}
+
 export function createMediaApi(client: ApiClient) {
   const unwrap = async <T,>(request: Promise<Envelope<T>>) => (await request).data;
   return {
@@ -97,6 +109,7 @@ export function createMediaApi(client: ApiClient) {
     initiateMediaUpload: (flightId: string, body: MediaUploadWrite, idempotencyKey: string) => unwrap(client.request<Envelope<UploadSession>>(`/flights/${flightId}/media/uploads`, { method: "POST", body, idempotencyKey })),
     finalizeMediaUpload: (uploadId: string, body: { parts?: Array<{ part_number: number; etag: string }>; checksum_sha256?: string }, idempotencyKey: string) => unwrap(client.request<Envelope<MediaResource>>(`/media/uploads/${uploadId}/complete`, { method: "POST", body, idempotencyKey })),
     getMedia: (id: string) => unwrap(client.request<Envelope<MediaResource>>(`/media/${id}`)),
+    getPreviewUrls: (id: string) => unwrap(client.request<Envelope<MediaPreviewUrls>>(`/media/${id}/preview`)),
     getDownloadUrl: (id: string) => unwrap(client.request<Envelope<{ url: string; expires_at: string }>>(`/media/${id}/download`, { method: "POST" })),
     updateMediaQuality: (id: string, body: { quality_score?: number; quality_status: MediaResource["quality_status"]; notes?: string }) => unwrap(client.request<Envelope<MediaResource>>(`/media/${id}/quality`, { method: "PATCH", body })),
     updateMediaLocation: (id: string, body: { capture_location: Point; location_source?: "manual" | "exif" | "srt" }) => unwrap(client.request<Envelope<MediaResource>>(`/media/${id}`, { method: "PATCH", body })),

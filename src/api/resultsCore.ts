@@ -19,6 +19,15 @@ export interface TreeObservationResource {
   final_height_meters?: number | null;
   final_estimated_age_years?: number | null;
   validation_status: "unvalidated" | "validated" | "corrected" | "rejected";
+  source_media?: {
+    media_asset_id?: string;
+    file_name?: string;
+    file_type?: "image" | "video";
+    mime_type?: string;
+    quality_status?: string;
+    metadata?: Record<string, unknown> | null;
+  } | null;
+  processing_job_id?: string | null;
   created_at?: string;
   updated_at?: string;
 }

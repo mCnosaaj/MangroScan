@@ -1,12 +1,14 @@
 import { ArrowLeft, Database, FileImage, MapPinned } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { DetectionVisualInspector } from "../../components/evidence/DetectionVisualInspector";
 import { PageHeader } from "../../components/common/PageHeader";
 import { LoadingState } from "../../components/common/LoadingState";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { SpatialWorkspaceMap, type SpatialLayer } from "../../components/maps/SpatialWorkspaceMap";
 import { useAuth } from "../../context/AuthContext";
 import { workflowService } from "../../services/workflowService";
+import { formatBboxCoords, formatVideoSegmentLabel, parseBoundingBoxMeta } from "../../utils/detectionEvidence";
 
 type DetailRecord = Record<string, unknown>;
 type DetailTab = "detection" | "species" | "height" | "age" | "validation";
@@ -51,15 +53,16 @@ export function TreeResultDetailPage() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    if (!profile || !treeObservationId) return;
     let current = true;
     setLoading(true);
     setError("");
-    void workflowService.tree(treeObservationId, profile?.permissions ?? [])
+    void workflowService.tree(treeObservationId, profile.permissions)
       .then((result) => { if (current) setData(result); })
       .catch((failure: unknown) => { if (current) setError(failure instanceof Error ? failure.message : "Tree result unavailable"); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [profile?.permissions, treeObservationId]);
+  }, [profile, treeObservationId]);
 
   const observation = (data?.observation ?? {}) as DetailRecord;
   const mission = (data?.mission ?? {}) as DetailRecord;
@@ -73,6 +76,13 @@ export function TreeResultDetailPage() {
   const heights = (data?.height_estimations ?? []) as DetailRecord[];
   const ages = (data?.age_estimations ?? []) as DetailRecord[];
   const map = data?.map as GeoJSON.FeatureCollection | undefined;
+  const bboxMeta = useMemo(
+    () => parseBoundingBoxMeta((observation.bounding_box as Record<string, unknown> | null | undefined) ?? null),
+    [observation.bounding_box],
+  );
+  const backAnalysisPath = profile?.role === "environmental_specialist"
+    ? `/environment/analysis/tree-detection?mission=${text(mission, "id", "")}`
+    : `/research/analysis/tree-detection?mission=${text(mission, "id", "")}`;
   const mapLayers = useMemo<SpatialLayer[]>(() => [{
     id: "tree",
     label: "Tree location and crown",
@@ -84,7 +94,7 @@ export function TreeResultDetailPage() {
       eyebrow={`${text(site, "name")} · ${text(mission, "code")} · ${text(flight, "code")}`}
       title={text(observation, "tree_code", "Tree result")}
       description="Mission-contextual detection, ranked species predictions, height estimates, approximate age, source evidence, model provenance, and validation history."
-      actions={<Link className="button button--outline" to={`/research/analysis/tree-detection?mission=${text(mission, "id", "")}`}><ArrowLeft size={15}/> Back to analysis</Link>}
+      actions={<Link className="button button--outline" to={backAnalysisPath}><ArrowLeft size={15}/> Back to analysis</Link>}
     />
     {loading && <LoadingState label="Loading tree provenance" rows={5}/>}
     {error && <section className="enterprise-error"><div><strong>Tree result could not be loaded</strong><p>{error}</p></div></section>}
@@ -105,15 +115,25 @@ export function TreeResultDetailPage() {
         {tabs.map((tab) => <button aria-current={activeTab === tab.id ? "page" : undefined} className={activeTab === tab.id ? "active" : ""} key={tab.id} onClick={() => setSearchParams({ tab: tab.id })}>{tab.label}</button>)}
       </nav>
 
-      {activeTab === "detection" && <section className="panel tree-detail-section">
-        <div className="panel__header"><div><span className="section-kicker">Original model output</span><h2>Detection evidence</h2></div></div>
+      {activeTab === "detection" && <section className="panel tree-detail-section space-y-5">
+        <div className="panel__header"><div><span className="section-kicker">Original model output</span><h2>Detection visual &amp; evidence</h2></div></div>
+        <DetectionVisualInspector
+          boundingBox={(observation.bounding_box as Record<string, unknown> | null | undefined) ?? null}
+          confidence={number(observation, "detection_confidence")}
+          crownPolygon={(observation.crown_polygon as GeoJSON.Geometry | null | undefined) ?? null}
+          sourceFileName={typeof source.file_name === "string" ? source.file_name : null}
+          sourceFileType={typeof source.file_type === "string" ? source.file_type : null}
+          sourceMediaId={typeof observation.source_media_id === "string" ? observation.source_media_id : (typeof source.media_asset_id === "string" ? source.media_asset_id : null)}
+          speciesLabel={typeof species[0]?.predicted_species === "string" ? String(species[0].predicted_species) : null}
+          treeCode={text(observation, "tree_code")}
+        />
         <dl className="tree-detail-grid">
           <div><dt>Tree code</dt><dd>{text(observation, "tree_code")}</dd></div>
           <div><dt>Detection confidence</dt><dd>{confidence(observation, "detection_confidence")}</dd></div>
-          <div><dt>Model run</dt><dd>{text(run, "model_run_id")}</dd></div>
-          <div><dt>Processing job</dt><dd>{text(job, "processing_job_id")}</dd></div>
-          <div><dt>Bounding box</dt><dd>{observation.bounding_box ? JSON.stringify(observation.bounding_box) : "Not available"}</dd></div>
-          <div><dt>Crown polygon</dt><dd>{observation.crown_polygon ? "Preserved with observation" : "Not available"}</dd></div>
+          <div><dt>Video part / frame</dt><dd>{formatVideoSegmentLabel(bboxMeta, typeof source.file_type === "string" ? source.file_type : null)}</dd></div>
+          <div><dt>Bounding box coordinates</dt><dd style={{ fontFamily: "var(--font-mono)" }}>{formatBboxCoords(bboxMeta)}</dd></div>
+          <div><dt>Instance segmentation</dt><dd>{bboxMeta.segmentationPolygon.length >= 3 ? `${bboxMeta.segmentationPolygon.length} polygon vertices preserved` : (observation.crown_polygon ? "GIS crown polygon preserved" : "Not available")}</dd></div>
+          <div><dt>Model run / Job</dt><dd>{text(run, "model_run_id")} · {text(job, "processing_job_id", "Direct run")}</dd></div>
         </dl>
       </section>}
 

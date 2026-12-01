@@ -140,20 +140,48 @@ export const workflowService = {
   },
 
   tree: async (id: string, permissions: readonly PermissionCode[]): Promise<Record<string, unknown>> => {
-    const detail = await resultsApi.getTree(id);
+    const detail = await queryClient.fetchQuery({
+      queryKey: ["tree-detail", id],
+      queryFn: () => resultsApi.getTree(id),
+      staleTime: STALE_TIME.FAST,
+    });
     const tree = detail.tree;
     const [mission, species, heights, ages] = await Promise.all([
-      operationsApi.getMission(tree.mission_id),
-      resultsApi.getSpeciesResults(id),
-      resultsApi.getHeightResults(id),
-      resultsApi.getAgeResults(id),
+      queryClient.fetchQuery({
+        queryKey: queryKeys.missions.detail(tree.mission_id),
+        queryFn: () => operationsApi.getMission(tree.mission_id),
+        staleTime: STALE_TIME.FAST,
+      }),
+      queryClient.fetchQuery({
+        queryKey: ["tree-species", id],
+        queryFn: () => resultsApi.getSpeciesResults(id),
+        staleTime: STALE_TIME.FAST,
+      }),
+      queryClient.fetchQuery({
+        queryKey: ["tree-heights", id],
+        queryFn: () => resultsApi.getHeightResults(id),
+        staleTime: STALE_TIME.FAST,
+      }),
+      queryClient.fetchQuery({
+        queryKey: ["tree-ages", id],
+        queryFn: () => resultsApi.getAgeResults(id),
+        staleTime: STALE_TIME.FAST,
+      }),
     ]);
     const [site, flight] = await Promise.all([
       can(permissions, "sites.read")
-        ? surveyPlanningApi.getSite(mission.mission.site_id)
+        ? queryClient.fetchQuery({
+            queryKey: queryKeys.sites.detail(mission.mission.site_id),
+            queryFn: () => surveyPlanningApi.getSite(mission.mission.site_id),
+            staleTime: STALE_TIME.REFERENCE,
+          })
         : Promise.resolve({ site: { site_id: mission.mission.site_id } }),
       tree.flight_session_id && can(permissions, "flights.read")
-        ? operationsApi.getFlight(tree.flight_session_id)
+        ? queryClient.fetchQuery({
+            queryKey: ["flight-detail", tree.flight_session_id],
+            queryFn: () => operationsApi.getFlight(tree.flight_session_id!),
+            staleTime: STALE_TIME.FAST,
+          })
         : Promise.resolve(null),
     ]);
     const modelRun = detail.model_run ?? {};
@@ -161,7 +189,11 @@ export const workflowService = {
       ? modelRun.processing_job_id
       : "";
     const job = processingJobId && can(permissions, "processing_jobs.manage")
-      ? await aiApi.getJob(processingJobId).then((item) => item.job).catch(() => null)
+      ? await queryClient.fetchQuery({
+          queryKey: ["processing-job", processingJobId],
+          queryFn: () => aiApi.getJob(processingJobId).then((item) => item.job).catch(() => null),
+          staleTime: STALE_TIME.FAST,
+        })
       : null;
     const locationFeature = tree.tree_location
       ? { type: "Feature", geometry: tree.tree_location, properties: { tree_observation_id: tree.tree_observation_id, tree_code: tree.tree_code } }
