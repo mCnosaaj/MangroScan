@@ -100,7 +100,11 @@ export interface ReportPreviewData {
 export interface AuditLogResource {
   audit_log_id: string;
   user_id?: string | null;
+  username?: string | null;
+  actor_name?: string | null;
   action: string;
+  action_label?: string | null;
+  outcome?: "Success" | "Failed" | "Denied" | string;
   table_name: string;
   record_id?: string | null;
   old_values?: Record<string, unknown> | unknown[] | null;

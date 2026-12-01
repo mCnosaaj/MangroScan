@@ -2,7 +2,7 @@ import { Navigate, Outlet } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 
 export function ProtectedRoute() {
-  const { user, profile, loading, signOut } = useAuth();
+  const { user, profile, loading, sessionExpired, signOut } = useAuth();
 
   if (loading) {
     return (
@@ -12,7 +12,15 @@ export function ProtectedRoute() {
       </div>
     );
   }
-  if (!user) return <Navigate replace to="/login" />;
+  if (!user) {
+    return (
+      <Navigate
+        replace
+        state={sessionExpired ? { message: "Your session has expired. Please log in again." } : undefined}
+        to="/login"
+      />
+    );
+  }
   if (profile && profile.status !== "active") {
     return (
       <div className="auth-loading" role="alert">

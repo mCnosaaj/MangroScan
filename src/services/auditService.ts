@@ -9,10 +9,17 @@ function summarizeChange(row: AuditLogResource): string {
 }
 
 function toAuditLog(row: AuditLogResource): AuditLog {
+  const displayUser = row.username
+    ? (row.actor_name && row.actor_name !== row.username ? `${row.username} (${row.actor_name})` : row.username)
+    : (row.user_id ?? "System");
+
   return {
     id: row.audit_log_id,
-    user: row.user_id ?? "System",
+    user: displayUser,
+    username: row.username ?? undefined,
     action: row.action,
+    actionLabel: row.action_label ?? row.action,
+    outcome: row.outcome ?? "Success",
     record: row.record_id ?? "—",
     entity: row.table_name,
     timestamp: row.created_at ?? "",
@@ -26,7 +33,7 @@ export const auditService = {
     // The Laravel/PostgreSQL audit trigger records mutations server-side.
   },
   async list(): Promise<AuditLog[]> {
-    return (await governanceApi.listAuditLogs({ per_page: 100 })).map(toAuditLog);
+    return (await governanceApi.listAuditLogs({ per_page: 100, include_actors: 1 })).map(toAuditLog);
   },
   async detail(id: string): Promise<AuditLogResource> {
     return governanceApi.getAuditLog(id);

@@ -18,12 +18,15 @@ import { formatDateTime } from "../../utils/date";
 const value = (record: Record<string, unknown>, key: string) => String(record[key] ?? "—");
 const JOURNEY_STAGES = ["Site", "Mission", "Flight", "Capture", "Processing", "Results", "Validation"];
 
-function workflowErrorMessage(error: unknown, fallback: string): string {
+function workflowErrorMessage(error: unknown, fallback: string, isOperatorPath = false): string {
   const raw = error instanceof Error
     ? error.message
     : error && typeof error === "object" && "message" in error && typeof error.message === "string"
       ? error.message
       : fallback;
+  if (isOperatorPath && (/403|404|unavailable|not authorized/i.test(raw) || raw === fallback)) {
+    return "You are not authorized to view this mission.";
+  }
   const separator = raw.indexOf(":");
   if (separator < 1) return raw;
   const code = raw.slice(0, separator).trim();
@@ -46,7 +49,9 @@ export function MissionWorkspacePage() {
 
   const load = useCallback(() => workflowService.mission(missionId, profile?.permissions ?? [])
     .then((data) => setState({ data }))
-    .catch((error: unknown) => setState({ loadError: workflowErrorMessage(error, "Mission unavailable") })), [missionId, profile?.permissions]);
+    .catch((error: unknown) => setState({
+      loadError: workflowErrorMessage(error, "Mission unavailable", location.pathname.startsWith("/operator")),
+    })), [missionId, profile?.permissions, location.pathname]);
   useEffect(() => { void load(); }, [load]);
 
   const data = state.data;

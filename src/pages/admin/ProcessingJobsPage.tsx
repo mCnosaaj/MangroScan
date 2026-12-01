@@ -24,13 +24,22 @@ export function ProcessingJobsPage() {
   const [cancelReason, setCancelReason] = useState("");
   const [loading, setLoading] = useState(true);
   const [view, setView] = useCollectionView("processing-jobs");
+  const formatProcessingError = (failure: unknown, fallback: string) => {
+    const offline = typeof navigator !== "undefined" && !navigator.onLine;
+    const isNetwork = offline || failure instanceof TypeError || (failure instanceof Error && /failed to fetch|network|timed out|offline/i.test(failure.message));
+    if (isNetwork) {
+      return "Network connection interrupted while communicating with AI processing. Reconnect and refresh or retry to verify the true job status.";
+    }
+    return failure instanceof Error ? failure.message : fallback;
+  };
+
   const load = useCallback(async () => {
     try {
       const [nextJobs, missions] = await Promise.all([aiApi.listJobs({ per_page: 100 }), operationsApi.listMissions({ per_page: 100 })]);
       setJobs(nextJobs);
       setMissionCodes(new Map(missions.map((mission) => [mission.mission_id, mission.mission_code])));
       setError("");
-    } catch (failure) { setError(failure instanceof Error ? failure.message : "Processing jobs could not be loaded."); }
+    } catch (failure) { setError(formatProcessingError(failure, "Processing jobs could not be loaded.")); }
     finally { setLoading(false); }
   }, []);
   useEffect(() => { void load(); }, [load]);
