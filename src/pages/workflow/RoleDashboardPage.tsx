@@ -28,6 +28,7 @@ import {
   type MissionResource,
 } from "../../api/operations";
 import { Button } from "../../components/common/Button";
+import { ExpandableText } from "../../components/common/ExpandableText";
 import { LoadingState } from "../../components/common/LoadingState";
 import { Modal } from "../../components/common/Modal";
 import { PageHeader } from "../../components/common/PageHeader";
@@ -217,7 +218,12 @@ export function RoleDashboardPage() {
                     <StatusBadge status="planned" />
                   </div>
 
-                  <p className="approval-mission-objective">{mission.mission_objective || "No operational objective specified."}</p>
+                  <ExpandableText
+                    className="approval-mission-objective"
+                    fallback="No operational objective specified."
+                    maxChars={150}
+                    text={mission.mission_objective}
+                  />
 
                   <div className="approval-mission-meta">
                     <span className="approval-meta-item">

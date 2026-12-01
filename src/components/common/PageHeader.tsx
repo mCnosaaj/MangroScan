@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
+import { ExpandableText } from "./ExpandableText";
 
 interface PageHeaderProps {
   eyebrow: string;
   title: string;
   description: string;
   actions?: ReactNode;
+  maxDescriptionChars?: number;
 }
 
 export function PageHeader({
@@ -12,13 +14,14 @@ export function PageHeader({
   title,
   description,
   actions,
+  maxDescriptionChars = 220,
 }: PageHeaderProps) {
   return (
     <div className="page-header">
       <div>
         <span className="eyebrow">{eyebrow}</span>
         <h1>{title}</h1>
-        <p>{description}</p>
+        <ExpandableText maxChars={maxDescriptionChars} text={description} />
       </div>
       {actions ? <div className="page-header__actions">{actions}</div> : null}
     </div>

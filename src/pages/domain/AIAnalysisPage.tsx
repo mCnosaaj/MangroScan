@@ -956,6 +956,12 @@ export function AIAnalysisPage() {
                         const boxMeta = parseBoundingBoxMeta(record.bounding_box);
                         const videoPartLabel = formatVideoSegmentLabel(boxMeta, record.source_file_type);
                         const bboxText = formatBboxCoords(boxMeta);
+                        const isFromInference = Boolean(
+                          record.model_run_id
+                          || record.processing_job_id
+                          || record.ai_category
+                          || kind === "species-classification",
+                        );
 
                         return (
                           <tr
@@ -1054,7 +1060,14 @@ export function AIAnalysisPage() {
                             </td>
                             <td>
                               <div className="flex flex-col items-start gap-1">
-                                <StatusBadge status={record.validation_status} />
+                                <div className="flex flex-wrap items-center gap-1">
+                                  {isFromInference ? (
+                                    <span className="status-badge status-badge--ai" title="Generated from AI model inference">
+                                      AI generated
+                                    </span>
+                                  ) : null}
+                                  <StatusBadge status={record.validation_status} />
+                                </div>
                                 {record.requires_manual_verification ? (
                                   <span className="status-badge status-badge--watch" title="Below confidence threshold">
                                     AI-generated - Unverified
@@ -1121,9 +1134,15 @@ export function AIAnalysisPage() {
                       <div className="mb-3 flex items-center justify-between gap-3">
                         <div className="min-w-0">
                           <span className="section-kicker">Detection Evidence</span>
-                          <h3 className="m-0 truncate text-base font-semibold" style={{ color: "var(--text)" }}>
-                            {inspectedRecord.tree_code} · {inspectedRecord.mission_code}
-                          </h3>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                            <h3 className="m-0 truncate text-base font-semibold" style={{ color: "var(--text)" }}>
+                              {inspectedRecord.tree_code} · {inspectedRecord.mission_code}
+                            </h3>
+                            {(inspectedRecord.model_run_id || inspectedRecord.processing_job_id || inspectedRecord.ai_category || kind === "species-classification") ? (
+                              <span className="status-badge status-badge--ai">AI generated</span>
+                            ) : null}
+                            <StatusBadge status={inspectedRecord.validation_status} />
+                          </div>
                         </div>
                         <button
                           aria-label="Close detection visual preview"

@@ -46,7 +46,7 @@ export interface TreeObservationResource {
   updated_at?: string;
 }
 
-export interface SpeciesResultResource { classification_result_id: string; tree_observation_id: string; model_run_id?: string | null; predicted_species_id?: string | null; confidence_score?: number | null; rank_no?: number | null; classification_basis?: Record<string, unknown> | null; is_final?: boolean; created_at?: string }
+export interface SpeciesResultResource { classification_result_id: string; tree_observation_id: string; model_run_id?: string | null; predicted_species_id?: string | null; predicted_species_name?: string | null; predicted_common_name?: string | null; confidence_score?: number | null; rank_no?: number | null; classification_basis?: Record<string, unknown> | null; is_final?: boolean; created_at?: string }
 export interface HeightResultResource { height_estimation_id: string; tree_observation_id: string; model_run_id?: string | null; method?: string | null; height_meters?: number | null; height_confidence_score?: number | null; source_dataset_id?: string | null; measurement_notes?: string | null; is_final?: boolean; created_at?: string }
 export interface AgeResultResource { age_estimation_id: string; tree_observation_id: string; growth_model_id?: string | null; height_estimation_id?: string | null; estimated_age_years?: number | null; min_estimated_age_years?: number | null; max_estimated_age_years?: number | null; confidence_score?: number | null; assumptions?: string | null; is_final?: boolean; created_at?: string }
 export interface TreeCountResource { tree_count_summary_id: string; mission_id: string; site_id: string; species_id?: string | null; model_run_id?: string | null; total_detected_trees: number; validated_tree_count: number; estimated_density_per_hectare?: number | null; count_confidence_score?: number | null; created_at?: string; updated_at?: string }
@@ -62,7 +62,7 @@ export function createResultsApi(client: ApiClient) {
     getTree: (id: string) => unwrap(client.request<Envelope<TreeDetailResource>>(`/tree-observations/${id}`)),
     getTreeGeoJson: (missionId: string, query: ApiQuery = {}) => client.request<FeatureCollection>(`/missions/${missionId}/trees.geojson`, { query }),
     getTreeCounts: (missionId: string, query: ApiQuery = {}) => unwrap(client.request<Envelope<TreeCountResource[]>>(`/missions/${missionId}/tree-counts`, { query })),
-    getSpeciesResults: (treeId: string) => unwrap(client.request<Envelope<SpeciesResultResource[]>>(`/tree-observations/${treeId}/species`)),
+    getSpeciesResults: (treeId: string) => unwrap(client.request<Envelope<SpeciesResultResource[]>>(`/tree-observations/${treeId}/species`, { query: { include: "predicted_species" } })),
     getHeightResults: (treeId: string) => unwrap(client.request<Envelope<HeightResultResource[]>>(`/tree-observations/${treeId}/heights`)),
     getAgeResults: (treeId: string) => unwrap(client.request<Envelope<AgeResultResource[]>>(`/tree-observations/${treeId}/ages`)),
     listLayers: (missionId: string, query: ApiQuery = {}) => unwrap(client.request<Envelope<LayerResource[]>>(`/missions/${missionId}/layers`, { query })),
