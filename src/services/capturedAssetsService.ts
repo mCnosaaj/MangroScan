@@ -229,6 +229,12 @@ export const capturedAssetsService = {
       };
 
       let captureLocation = pointFromLocation(input.location);
+      if (captureLocation && (!isRecognizedVideo || !input.srtFile)) {
+        metadata = {
+          ...metadata,
+          location_source: "manual",
+        };
+      }
 
       if (isRecognizedVideo && input.srtFile) {
         const srtText = await input.srtFile.text();

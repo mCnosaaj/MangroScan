@@ -44,6 +44,7 @@ import { ViewToggle, useCollectionView } from "../../components/common/ViewToggl
 import { useAuth } from "../../context/AuthContext";
 import { researcherMediaService } from "../../services/researcherMediaService";
 import type { CapturedAsset, CapturedAssetDetail } from "../../services/researcherMediaTypes";
+import { parseLatLng } from "../../utils/geo";
 import "../../styles/captured-assets.css";
 
 function dateTime(value: string | null): string {
@@ -77,6 +78,22 @@ function formatAltitude(alt: unknown): string | null {
   const num = typeof alt === "number" ? alt : parseFloat(String(alt));
   if (Number.isNaN(num)) return String(alt);
   return `${num.toFixed(1)} m AGL`;
+}
+
+function formatCaptureLocation(captureLocation: unknown): { label: string; available: boolean } {
+  if (!captureLocation || typeof captureLocation !== "object") {
+    return { label: "Unavailable", available: false };
+  }
+  const coords = (captureLocation as { coordinates?: unknown }).coordinates;
+  if (!Array.isArray(coords) || coords.length < 2) {
+    return { label: "Unavailable", available: false };
+  }
+  const lng = Number(coords[0]);
+  const lat = Number(coords[1]);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return { label: "Unavailable", available: false };
+  }
+  return { label: `${lat.toFixed(6)}, ${lng.toFixed(6)}`, available: true };
 }
 
 function isUuid(val: string | null | undefined): boolean {
@@ -343,6 +360,10 @@ function CapturedAssetDirectory() {
                         <span style={{ fontSize: "0.75rem", color: "var(--text-muted)", display: "flex", alignItems: "center", gap: "3px" }}>
                           <MapPin size={11} /> {asset.siteName}
                         </span>
+                        <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
+                          GPS: {formatCaptureLocation(asset.captureLocation).label}
+                          {asset.metadata?.location_source === "manual" ? " · Manually entered" : ""}
+                        </span>
                       </div>
                     </td>
                     <td>
@@ -423,6 +444,13 @@ function CapturedAssetDirectory() {
                   <dd>{dateTime(asset.capturedAt)}</dd>
                 </div>
                 <div>
+                  <dt>GPS Coordinates</dt>
+                  <dd>
+                    {formatCaptureLocation(asset.captureLocation).label}
+                    {asset.metadata?.location_source === "manual" ? " (Manually entered)" : ""}
+                  </dd>
+                </div>
+                <div>
                   <dt>Size</dt>
                   <dd>{humanFileSize(asset.fileSizeBytes)}</dd>
                 </div>
@@ -450,7 +478,7 @@ function CapturedAssetDirectory() {
         open={uploading}
         onClose={() => {
           setUploading(false);
-          void load();
+          void researcherMediaService.invalidate().then(() => load());
         }}
       />
     </div>
@@ -468,6 +496,9 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
   const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(null);
   const [previewMode, setPreviewMode] = useState<"original" | "annotated">("original");
   const [downloadingAnnotated, setDownloadingAnnotated] = useState(false);
+  const [editingLocation, setEditingLocation] = useState(false);
+  const [locationInput, setLocationInput] = useState("");
+  const [locationError, setLocationError] = useState("");
 
   const storageOrigin = useMemo(() => {
     try {
@@ -541,6 +572,44 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Quality review failed.");
     } finally { setBusy(""); }
+  };
+
+  const openLocationEditor = () => {
+    const formatted = formatCaptureLocation(detail?.asset.captureLocation);
+    setLocationInput(formatted.available ? formatted.label : "");
+    setLocationError("");
+    setEditingLocation(true);
+  };
+
+  const saveLocation = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!detail) return;
+    const parsed = parseLatLng(locationInput);
+    if (!parsed) {
+      setLocationError("Invalid GPS coordinates.");
+      return;
+    }
+    setBusy("location");
+    setLocationError("");
+    try {
+      const updated = await researcherMediaService.updateLocation(mediaId, {
+        type: "Point",
+        coordinates: [parsed[1], parsed[0]],
+      });
+      setDetail((prev) => prev ? {
+        ...prev,
+        asset: {
+          ...prev.asset,
+          captureLocation: updated.capture_location ?? null,
+          metadata: updated.metadata ?? prev.asset.metadata,
+        },
+      } : prev);
+      setEditingLocation(false);
+    } catch (failure) {
+      setLocationError(failure instanceof Error ? failure.message : "Invalid GPS coordinates.");
+    } finally {
+      setBusy("");
+    }
   };
 
   const queue = async () => {
@@ -993,6 +1062,67 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
                   <div className="ca-meta-row">
                     <span className="ca-meta-key"><Calendar size={13} /> Captured</span>
                     <span className="ca-meta-val">{dateTime(asset.capturedAt)}</span>
+                  </div>
+                  <div className="ca-meta-row" style={{ alignItems: "flex-start" }}>
+                    <span className="ca-meta-key"><MapPinned size={13} /> GPS Coordinates</span>
+                    <div className="ca-meta-val" style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: "0.35rem" }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                        <span data-testid="asset-gps-coordinates">
+                          {formatCaptureLocation(asset.captureLocation).label}
+                        </span>
+                        {asset.metadata?.location_source === "manual" && (
+                          <span className="ca-type-chip" style={{ fontSize: "0.6875rem", padding: "1px 6px" }}>
+                            Manually entered
+                          </span>
+                        )}
+                        {profile?.permissions.includes("media.upload") && !editingLocation && (
+                          <button
+                            type="button"
+                            className="button button--outline button--sm"
+                            style={{ padding: "2px 8px", fontSize: "0.75rem" }}
+                            onClick={openLocationEditor}
+                          >
+                            {formatCaptureLocation(asset.captureLocation).available ? "Edit GPS" : "Set GPS"}
+                          </button>
+                        )}
+                      </div>
+                      {editingLocation && (
+                        <form onSubmit={(e) => void saveLocation(e)} style={{ display: "flex", flexDirection: "column", gap: "0.35rem", width: "100%", maxWidth: "240px" }}>
+                          <input
+                            aria-label="Manual GPS coordinates"
+                            placeholder="9.1000, 123.2000"
+                            value={locationInput}
+                            onChange={(e) => {
+                              setLocationInput(e.target.value);
+                              setLocationError("");
+                            }}
+                            style={{ fontSize: "0.8125rem", padding: "4px 8px" }}
+                          />
+                          {locationError && (
+                            <span className="auth-error" style={{ fontSize: "0.75rem", padding: "4px 6px", margin: 0 }}>
+                              {locationError}
+                            </span>
+                          )}
+                          <div style={{ display: "flex", gap: "0.35rem", justifyContent: "flex-end" }}>
+                            <Button
+                              size="sm"
+                              type="button"
+                              variant="ghost"
+                              disabled={busy === "location"}
+                              onClick={() => {
+                                setEditingLocation(false);
+                                setLocationError("");
+                              }}
+                            >
+                              Cancel
+                            </Button>
+                            <Button size="sm" type="submit" loading={busy === "location"}>
+                              Save GPS
+                            </Button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
