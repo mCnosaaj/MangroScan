@@ -41,7 +41,7 @@ const adminModules: AdminModule[] = [
     href: "/admin/ai-models",
     icon: Bot,
     permission: "ai_services.manage",
-    tags: ["FastAPI Nodes", "YOLOv8 & Taxa Models", "Model Deployments"],
+    tags: ["FastAPI Nodes", "YOLO26-Seg & Taxa Models", "Model Deployments"],
     gradientTheme: "teal",
   },
   {

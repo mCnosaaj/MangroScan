@@ -153,23 +153,28 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
   const site = options?.sites.find((candidate) => candidate.site_id === siteId);
   useEffect(() => {
     if (kind !== "plot") return;
-    const nextBoundary = site?.boundaries.find((boundary) => boundary.boundary_id === selectedBoundaryId)
-      ?? site?.boundaries.find((boundary) => boundary.boundary_type === "main")
-      ?? site?.boundaries[0];
+    const siteBoundaries = site?.boundaries ?? [];
+    const nextBoundary = siteBoundaries.find((boundary) => boundary.boundary_id === selectedBoundaryId)
+      ?? siteBoundaries.find((boundary) => boundary.boundary_type === "main")
+      ?? siteBoundaries[0];
     const nextBoundaryId = nextBoundary?.boundary_id ?? "";
     if (nextBoundaryId !== selectedBoundaryId) setSelectedBoundaryId(nextBoundaryId);
   }, [kind, selectedBoundaryId, site]);
   const contextFeatures = useMemo<Feature[]>(() => {
     if (!site) return [];
     const features: Feature[] = [
-      ...site.boundaries.map((boundary) => ({ type: "Feature" as const, geometry: boundary.geometry, properties: {
-        name: boundary.name,
-        boundaryId: boundary.boundary_id,
-        selected: kind === "plot" && boundary.boundary_id === selectedBoundaryId,
-      } })),
-      ...site.plots.map((plot) => ({ type: "Feature" as const, geometry: plot.geometry, properties: { name: plot.name } })),
+      ...(site.boundaries ?? [])
+        .filter((boundary) => Boolean(boundary?.geometry))
+        .map((boundary) => ({ type: "Feature" as const, geometry: boundary.geometry, properties: {
+          name: boundary.name,
+          boundaryId: boundary.boundary_id,
+          selected: kind === "plot" && boundary.boundary_id === selectedBoundaryId,
+        } })),
+      ...(site.plots ?? [])
+        .filter((plot) => Boolean(plot?.geometry))
+        .map((plot) => ({ type: "Feature" as const, geometry: plot.geometry, properties: { name: plot.name } })),
     ];
-    if (site.center.type === "Point") {
+    if (site.center?.type === "Point") {
       features.push({ type: "Feature", geometry: site.center, properties: { name: `${site.name} center` } });
     }
     return features;
@@ -249,11 +254,11 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
       setSelectedBoundaryId("");
       setSearchParams({ site: event.target.value }, { replace: true });
     }}><option value="">Select survey site</option>{options?.sites.map((candidate) => <option key={candidate.site_id} value={candidate.site_id}>{candidate.site_code} · {candidate.name}</option>)}</select></label>
-    {kind === "plot" ? <label className="field planning-boundary-selector"><span>Site boundary</span><select aria-label="Site boundary" disabled={!site?.boundaries.length} value={selectedBoundaryId} onChange={(event) => {
+    {kind === "plot" ? <label className="field planning-boundary-selector"><span>Site boundary</span><select aria-label="Site boundary" disabled={!site?.boundaries?.length} value={selectedBoundaryId} onChange={(event) => {
       setSelectedBoundaryId(event.target.value);
       setCoordinates([]);
       setSearchParams({ site: siteId, boundary: event.target.value }, { replace: true });
-    }}><option value="">{site?.boundaries.length ? "Select site boundary" : "No boundaries available"}</option>{site?.boundaries.map((boundary) => <option key={boundary.boundary_id} value={boundary.boundary_id}>{boundary.name} · {boundary.boundary_type.replaceAll("_", " ")}</option>)}</select><small>Plots should be drawn inside the highlighted boundary.</small></label> : null}
+    }}><option value="">{site?.boundaries?.length ? "Select site boundary" : "No boundaries available"}</option>{(site?.boundaries ?? []).map((boundary) => <option key={boundary.boundary_id} value={boundary.boundary_id}>{boundary.name} · {(boundary.boundary_type ?? "main").replaceAll("_", " ")}</option>)}</select><small>Plots should be drawn inside the highlighted boundary.</small></label> : null}
     </div>
     {state.loading && <section className="panel" role="status">Loading organization survey sites…</section>}
     {!state.loading && !options?.sites.length && <section className="contextual-empty"><strong>No survey sites are registered</strong><p>Create a site before defining spatial records.</p><Link className="button button--primary" to="/research/sites/new"><Plus size={16}/> Register Survey Site</Link></section>}
@@ -285,17 +290,23 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
     {site && <section className="panel table-panel">
       <div className="panel__header"><div><span className="section-kicker">Saved records</span><h2>{records.length} {kind === "boundary" ? "boundaries" : "monitoring plots"}</h2></div></div>
       <div className="table-scroll"><table><thead><tr><th>{kind === "boundary" ? "Boundary" : "Plot"}</th><th>Type / code</th><th>Measured area</th>{kind === "boundary" ? <th>Action</th> : null}</tr></thead><tbody>
-        {records.map((record) => <tr key={kind === "boundary" ? "boundary_id" in record ? record.boundary_id : "" : "plot_id" in record ? record.plot_id : ""}>
-          <td><strong>{record.name}</strong></td>
-          <td>{"boundary_type" in record ? record.boundary_type : record.plot_code}</td>
-          <td>{"area_square_meters" in record && record.area_square_meters ? `${record.area_square_meters.toFixed(2)} m²` : "Derived from polygon"}</td>
-          {kind === "boundary" && "boundary_id" in record ? <td><Button size="sm" variant="outline" onClick={() => {
-            setEditingBoundaryId(record.boundary_id);
-            setName(record.name);
-            setBoundaryType(record.boundary_type);
-            setCoordinates(record.geometry.coordinates[0].slice(0, -1).map(([longitude, latitude]) => [longitude, latitude]));
-          }}>Edit geometry</Button></td> : null}
-        </tr>)}
+        {records.map((record) => {
+          const areaSqM = "area_square_meters" in record && record.area_square_meters != null
+            ? Number(record.area_square_meters)
+            : Number.NaN;
+          const ring = record.geometry?.coordinates?.[0];
+          return <tr key={kind === "boundary" ? ("boundary_id" in record ? record.boundary_id : record.name) : ("plot_id" in record ? record.plot_id : record.name)}>
+            <td><strong>{record.name}</strong></td>
+            <td>{"boundary_type" in record ? record.boundary_type : record.plot_code}</td>
+            <td>{Number.isFinite(areaSqM) && areaSqM > 0 ? `${areaSqM.toFixed(2)} m²` : "Derived from polygon"}</td>
+            {kind === "boundary" && "boundary_id" in record ? <td><Button size="sm" variant="outline" onClick={() => {
+              setEditingBoundaryId(record.boundary_id);
+              setName(record.name);
+              setBoundaryType(record.boundary_type);
+              setCoordinates(Array.isArray(ring) ? ring.slice(0, -1).map(([longitude, latitude]) => [longitude, latitude]) : []);
+            }}>Edit geometry</Button></td> : null}
+          </tr>;
+        })}
       </tbody></table></div>
     </section>}
   </div>;

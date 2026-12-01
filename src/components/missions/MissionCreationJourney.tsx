@@ -28,8 +28,10 @@ import {
 } from "../../services/researcherWorkflowService";
 import { AppCallout } from "../common/AppCallout";
 import { Button } from "../common/Button";
+import { LoadingState } from "../common/LoadingState";
 import { GeometryEditorMap } from "../maps/GeometryEditorMap";
 import { SpatialWorkspaceMap, type SpatialLayer } from "../maps/SpatialWorkspaceMap";
+import { generateUuid } from "../../utils/uuid";
 
 const steps = [
   { label: "Select Survey Site", icon: MapPinned },
@@ -55,7 +57,7 @@ interface SortieDraft {
 }
 
 const newSortie = (): SortieDraft => ({
-  localId: crypto.randomUUID(),
+  localId: generateUuid(),
   sortie_code: "",
   objective: "",
   operator_user_id: "",
@@ -315,7 +317,7 @@ export function MissionCreationJourney({
   };
 
   if (loadingError) return <div className="enterprise-error" role="alert"><strong>Mission journey could not start</strong><p>{loadingError}</p></div>;
-  if (!options) return <div className="panel" role="status">Loading survey sites, people, and mission-ready equipment…</div>;
+  if (!options) return <LoadingState compact={compact} label="Loading survey sites, people, and mission-ready equipment…" rows={compact ? 4 : 6} />;
 
   return <div className={`mission-creation-journey ${compact ? "mission-creation-journey--compact" : ""}`}>
     <nav className="mission-journey-steps" aria-label="Mission creation steps">

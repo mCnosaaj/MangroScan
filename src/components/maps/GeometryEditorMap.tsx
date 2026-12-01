@@ -75,6 +75,10 @@ export function GeometryEditorMap({
   const [latitudeInput, setLatitudeInput] = useState("");
   const [longitudeInput, setLongitudeInput] = useState("");
   useEffect(() => setInteractionEnabled(false), [label]);
+  const validContextFeatures = useMemo(
+    () => contextFeatures.filter((feature) => feature?.geometry != null),
+    [contextFeatures],
+  );
   const validValue = useMemo(() => value.filter(isFiniteCoordinate), [value]);
   const latLngs = validValue.map(([longitude, latitude]) => [latitude, longitude] as [number, number]);
   useEffect(() => {
@@ -131,10 +135,11 @@ export function GeometryEditorMap({
         <MapSizeSynchronizer />
         <MapInteractionController enabled={interactionEnabled}/>
         <MapTileLayer />
-        <FitContext features={contextFeatures.filter((feature) => feature.geometry !== null)}/>
+        <FitContext features={validContextFeatures}/>
         <CaptureClicks mode={mode} onChange={onChange} value={validValue}/>
-        {contextFeatures.length > 0 && <GeoJSON
-          data={{ type: "FeatureCollection", features: contextFeatures } as GeoJsonObject}
+        {validContextFeatures.length > 0 && <GeoJSON
+          data={{ type: "FeatureCollection", features: validContextFeatures } as GeoJsonObject}
+          key={`ctx-${validContextFeatures.length}`}
           style={(feature) => feature?.properties?.selected
             ? { color: "#126b4b", fillColor: "#72b08f", fillOpacity: .24, weight: 3, dashArray: "7 4" }
             : { color: "#678278", fillColor: "#dbe9e2", fillOpacity: .12, weight: 2 }}

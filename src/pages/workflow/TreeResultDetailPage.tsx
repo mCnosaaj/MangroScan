@@ -7,6 +7,8 @@ import { LoadingState } from "../../components/common/LoadingState";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { SpatialWorkspaceMap, type SpatialLayer } from "../../components/maps/SpatialWorkspaceMap";
 import { useAuth } from "../../context/AuthContext";
+import { queryClient } from "../../lib/queryClient";
+import { invalidateAnalysisCache } from "../../services/analyticsService";
 import { workflowService } from "../../services/workflowService";
 import { formatBboxCoords, formatVideoSegmentLabel, parseBoundingBoxMeta } from "../../utils/detectionEvidence";
 
@@ -51,6 +53,17 @@ export function TreeResultDetailPage() {
   const [data, setData] = useState<DetailRecord | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+
+  const reloadTree = () => {
+    if (!profile || !treeObservationId) return;
+    const mId = typeof data?.mission === "object" && data?.mission && "id" in data.mission ? String((data.mission as DetailRecord).id ?? "") : "";
+    void Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["tree-species", treeObservationId] }),
+      queryClient.invalidateQueries({ queryKey: ["tree-heights", treeObservationId] }),
+      queryClient.invalidateQueries({ queryKey: ["tree-ages", treeObservationId] }),
+      invalidateAnalysisCache(mId || undefined),
+    ]).then(() => workflowService.tree(treeObservationId, profile.permissions)).then(setData).catch(() => undefined);
+  };
 
   useEffect(() => {
     if (!profile || !treeObservationId) return;
@@ -118,14 +131,26 @@ export function TreeResultDetailPage() {
       {activeTab === "detection" && <section className="panel tree-detail-section space-y-5">
         <div className="panel__header"><div><span className="section-kicker">Original model output</span><h2>Detection visual &amp; evidence</h2></div></div>
         <DetectionVisualInspector
+          aiCategory={typeof observation.ai_category === "string" ? observation.ai_category : null}
+          aiConfidence={number(observation, "ai_confidence")}
           boundingBox={(observation.bounding_box as Record<string, unknown> | null | undefined) ?? null}
           confidence={number(observation, "detection_confidence")}
           crownPolygon={(observation.crown_polygon as GeoJSON.Geometry | null | undefined) ?? null}
+          flightSessionId={typeof observation.flight_session_id === "string" ? observation.flight_session_id : (typeof flight.id === "string" ? flight.id : null)}
+          missionId={typeof mission.id === "string" ? mission.id : null}
+          onReprocessed={reloadTree}
+          rejectionReason={typeof observation.rejection_reason === "string" ? observation.rejection_reason : null}
           sourceFileName={typeof source.file_name === "string" ? source.file_name : null}
           sourceFileType={typeof source.file_type === "string" ? source.file_type : null}
           sourceMediaId={typeof observation.source_media_id === "string" ? observation.source_media_id : (typeof source.media_asset_id === "string" ? source.media_asset_id : null)}
-          speciesLabel={typeof species[0]?.predicted_species === "string" ? String(species[0].predicted_species) : null}
+          speciesLabel={
+            (typeof observation.final_species_name === "string" ? observation.final_species_name : null) ??
+            (typeof species[0]?.predicted_species === "string" ? String(species[0].predicted_species) : null)
+          }
           treeCode={text(observation, "tree_code")}
+          validationStatus={typeof observation.validation_status === "string" ? observation.validation_status : null}
+          verifiedAt={typeof observation.verified_at === "string" ? observation.verified_at : null}
+          verifiedByName={typeof observation.verified_by_name === "string" ? observation.verified_by_name : null}
         />
         <dl className="tree-detail-grid">
           <div><dt>Tree code</dt><dd>{text(observation, "tree_code")}</dd></div>

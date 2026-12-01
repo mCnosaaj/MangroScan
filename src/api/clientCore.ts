@@ -107,8 +107,47 @@ function requestUrl(baseUrl: string, path: string, query?: ApiQuery): string {
   return queryString ? `${url}?${queryString}` : url;
 }
 
+interface InFlightGetEntry {
+  promise: Promise<unknown>;
+  subscribers: number;
+}
+
 const inFlightRequests = new Map<string, number>();
+const inFlightGetPromises = new Map<string, InFlightGetEntry>();
 const requestHistory: Array<{ url: string; timestamp: number }> = [];
+
+function awaitWithCallerSignal<T>(
+  sharedPromise: Promise<T>,
+  signal: AbortSignal | undefined,
+  requestId: string,
+): Promise<T> {
+  if (!signal) return sharedPromise;
+  if (signal.aborted) {
+    return Promise.reject(new ApiError("The API request was cancelled.", {
+      status: 0,
+      code: "REQUEST_ABORTED",
+      requestId,
+    }));
+  }
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new ApiError("The API request was cancelled.", {
+      status: 0,
+      code: "REQUEST_ABORTED",
+      requestId,
+    }));
+    signal.addEventListener("abort", onAbort, { once: true });
+    sharedPromise.then(
+      (value) => {
+        signal.removeEventListener("abort", onAbort);
+        resolve(value);
+      },
+      (err) => {
+        signal.removeEventListener("abort", onAbort);
+        reject(err);
+      },
+    );
+  });
+}
 
 export function trackInFlightRequest(url: string): void {
   const current = inFlightRequests.get(url) ?? 0;
@@ -134,7 +173,16 @@ export function getRequestHistory(): Array<{ url: string; timestamp: number }> {
 }
 
 function defaultRequestId(): string {
-  if (typeof globalThis.crypto?.randomUUID === "function") return globalThis.crypto.randomUUID();
+  const cryptoObj = globalThis.crypto;
+  if (typeof cryptoObj?.randomUUID === "function") return cryptoObj.randomUUID();
+  if (typeof cryptoObj?.getRandomValues === "function") {
+    const bytes = new Uint8Array(16);
+    cryptoObj.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+  }
   return `web-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
@@ -252,6 +300,26 @@ export function createApiClient(configuration: ApiClientConfiguration): ApiClien
         body = options.rawBody;
       }
 
+      if (options.signal?.aborted) {
+        throw new ApiError("The API request was cancelled.", {
+          status: 0,
+          code: "REQUEST_ABORTED",
+          requestId,
+        });
+      }
+
+      const fullUrl = requestUrl(baseUrl, path, options.query);
+      const isGet = (options.method ?? "GET").toUpperCase() === "GET";
+      const dedupeKey = isGet ? `${fullUrl}::${token ?? "anon"}` : "";
+
+      if (isGet) {
+        const existingEntry = inFlightGetPromises.get(dedupeKey);
+        if (existingEntry) {
+          existingEntry.subscribers += 1;
+          return awaitWithCallerSignal(existingEntry.promise as Promise<T>, options.signal, requestId);
+        }
+      }
+
       const controller = new AbortController();
       let timedOut = false;
       const timeoutMs = options.timeoutMs ?? defaultTimeoutMs;
@@ -261,62 +329,77 @@ export function createApiClient(configuration: ApiClientConfiguration): ApiClien
             controller.abort();
           }, timeoutMs)
         : undefined;
-      const abortFromCaller = () => controller.abort(options.signal?.reason);
-      if (options.signal?.aborted) abortFromCaller();
-      else options.signal?.addEventListener("abort", abortFromCaller, { once: true });
 
-      const fullUrl = requestUrl(baseUrl, path, options.query);
-      const isGet = (options.method ?? "GET").toUpperCase() === "GET";
+      let getEntry: InFlightGetEntry | undefined;
+      const abortFromCaller = () => {
+        if (!isGet || !getEntry || getEntry.subscribers <= 1) {
+          controller.abort(options.signal?.reason);
+        }
+      };
+      options.signal?.addEventListener("abort", abortFromCaller, { once: true });
 
       if (import.meta.env?.DEV && isGet) {
         trackInFlightRequest(fullUrl);
       }
 
-      try {
-        const response = await fetchImplementation(
-          fullUrl,
-          {
-            method: options.method ?? "GET",
-            headers,
-            body,
-            signal: controller.signal,
-          },
-        );
-        const payload = await parseResponse(response);
-        if (response.ok) return payload as T;
-
-        const error = errorFromResponse(response, payload);
-        if (response.status === 401) {
-          configuration.clearAccessToken?.();
-          unauthorizedHandler?.(error);
-        }
-        throw error;
-      } catch (cause) {
-        if (cause instanceof ApiError) throw cause;
-        if (controller.signal.aborted) {
-          throw new ApiError(
-            timedOut ? "The API request timed out." : "The API request was cancelled.",
+      const executeRequest = async (): Promise<T> => {
+        try {
+          const response = await fetchImplementation(
+            fullUrl,
             {
-              status: 0,
-              code: timedOut ? "REQUEST_TIMEOUT" : "REQUEST_ABORTED",
-              requestId,
-              cause,
+              method: options.method ?? "GET",
+              headers,
+              body,
+              signal: controller.signal,
             },
           );
+          const payload = await parseResponse(response);
+          if (response.ok) return payload as T;
+
+          const error = errorFromResponse(response, payload);
+          if (response.status === 401) {
+            configuration.clearAccessToken?.();
+            unauthorizedHandler?.(error);
+          }
+          throw error;
+        } catch (cause) {
+          if (cause instanceof ApiError) throw cause;
+          if (controller.signal.aborted) {
+            throw new ApiError(
+              timedOut ? "The API request timed out." : "The API request was cancelled.",
+              {
+                status: 0,
+                code: timedOut ? "REQUEST_TIMEOUT" : "REQUEST_ABORTED",
+                requestId,
+                cause,
+              },
+            );
+          }
+          throw new ApiError("Could not reach the MangroScan API.", {
+            status: 0,
+            code: "NETWORK_ERROR",
+            requestId,
+            cause,
+          });
+        } finally {
+          if (isGet) {
+            inFlightGetPromises.delete(dedupeKey);
+          }
+          if (import.meta.env?.DEV && isGet) {
+            releaseInFlightRequest(fullUrl);
+          }
+          if (timeout !== undefined) globalThis.clearTimeout(timeout);
+          options.signal?.removeEventListener("abort", abortFromCaller);
         }
-        throw new ApiError("Could not reach the MangroScan API.", {
-          status: 0,
-          code: "NETWORK_ERROR",
-          requestId,
-          cause,
-        });
-      } finally {
-        if (import.meta.env?.DEV && isGet) {
-          releaseInFlightRequest(fullUrl);
-        }
-        if (timeout !== undefined) globalThis.clearTimeout(timeout);
-        options.signal?.removeEventListener("abort", abortFromCaller);
+      };
+
+      const requestPromise = executeRequest();
+      if (isGet) {
+        getEntry = { promise: requestPromise, subscribers: 1 };
+        inFlightGetPromises.set(dedupeKey, getEntry);
+        return awaitWithCallerSignal(requestPromise, options.signal, requestId);
       }
+      return requestPromise;
     },
   };
 }

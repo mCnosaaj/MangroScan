@@ -70,7 +70,7 @@ export interface ValidationWorkspaceResource {
 
 export interface CreateValidationSessionInput { mission_id: string; site_id: string; plot_id?: string | null; validated_by: string; validation_date: string; method: ValidationSessionResource["method"]; notes?: string | null }
 export interface CreateGroundTruthInput { field_code?: string | null; species_id?: string | null; location: Point; height_m?: number | null; age_years?: number | null; diameter_cm?: number | null; crown_diameter_m?: number | null; health_status: string; is_tree: boolean; photo_path?: string | null; notes?: string | null }
-export interface CreateValidationDecisionInput { tree_observation_id?: string | null; ground_truth_id?: string | null; decision: ValidationMatchResource["match_status"]; accepted_species_id?: string | null; accepted_height_m?: number | null; accepted_age_years?: number | null; corrected_geometry?: Geometry; notes?: string | null; validation_evidence?: Record<string, unknown> }
+export interface CreateValidationDecisionInput { tree_observation_id?: string | null; ground_truth_id?: string | null; decision: ValidationMatchResource["match_status"]; accepted_species_id?: string | null; accepted_height_m?: number | null; accepted_age_years?: number | null; corrected_geometry?: Geometry; notes?: string | null; rejection_reason?: string | null; validation_evidence?: Record<string, unknown> }
 
 export function createValidationApi(client: ApiClient) {
   const unwrap = async <T,>(request: Promise<Envelope<T>>) => (await request).data;

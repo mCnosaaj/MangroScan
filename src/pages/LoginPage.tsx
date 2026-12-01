@@ -71,7 +71,7 @@ export function LoginPage() {
           </h1>
 
           <p className="auth-hero-desc">
-            Next-generation UAV photogrammetry, real-time YOLOv8 tree crown detection,
+            Next-generation UAV photogrammetry, real-time YOLO26 instance segmentation,
             and canopy health synthesis for coastal wetland conservation.
           </p>
 
@@ -85,7 +85,7 @@ export function LoginPage() {
 
             <div className="auth-hero-metric-card">
               <span className="auth-hero-metric-card__value">
-                <Cpu size={20} style={{ color: "#38bdf8" }} /> YOLOv8
+                <Cpu size={20} style={{ color: "#38bdf8" }} /> YOLO26-Seg
               </span>
               <span className="auth-hero-metric-card__label">Deep learning tree detection worker</span>
             </div>

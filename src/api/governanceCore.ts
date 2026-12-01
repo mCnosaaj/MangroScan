@@ -49,8 +49,16 @@ export interface ReportPreviewDetection {
   mission_code: string;
   image_name: string | null;
   category: string;
+  ai_category?: string | null;
   confidence: number | null;
-  verification_status: "AI-generated" | "Manually verified";
+  ai_confidence?: number | null;
+  verified_category?: string | null;
+  verified_by_name?: string | null;
+  verified_at?: string | null;
+  rejection_reason?: string | null;
+  verification_status: "AI-generated" | "AI-generated - Unverified" | "Manually verified" | "Rejected";
+  verification_status_detailed?: string | null;
+  requires_manual_verification?: boolean;
   validation_status_raw: string;
   latitude: number | null;
   longitude: number | null;
@@ -66,6 +74,7 @@ export interface ReportPreviewData {
   generated_at: string;
   has_generated_pdf: boolean;
   pdf_file_name: string | null;
+  conf_threshold?: number;
   mission: {
     mission_id: string;
     mission_code: string;
@@ -80,11 +89,13 @@ export interface ReportPreviewData {
     total_detections: number;
     manually_verified: number;
     ai_generated: number;
+    rejected_count?: number;
     georeferenced_count: number;
     species_breakdown: Array<{ species: string; count: number }>;
   };
   field_notes: string[];
   detections: ReportPreviewDetection[];
+  rejected_detections?: ReportPreviewDetection[];
   map_geojson: {
     type: "FeatureCollection";
     features: Array<{

@@ -15,7 +15,18 @@ export interface TreeObservationResource {
   crown_polygon?: Geometry | null;
   bounding_box?: Record<string, unknown> | null;
   detection_confidence?: number | null;
+  ai_category?: string | null;
+  ai_confidence?: number | null;
+  requires_manual_verification?: boolean;
+  verification_label?: string | null;
+  verified_by?: string | null;
+  verified_by_name?: string | null;
+  verified_at?: string | null;
+  rejection_reason?: string | null;
   final_species_id?: string | null;
+  final_species_name?: string | null;
+  source_image_filename?: string | null;
+  region_coordinates?: Record<string, unknown> | null;
   final_height_meters?: number | null;
   final_estimated_age_years?: number | null;
   validation_status: "unvalidated" | "validated" | "corrected" | "rejected";
@@ -27,6 +38,9 @@ export interface TreeObservationResource {
     quality_status?: string;
     metadata?: Record<string, unknown> | null;
   } | null;
+  species_predictions?: SpeciesResultResource[];
+  height_estimations?: HeightResultResource[];
+  age_estimations?: AgeResultResource[];
   processing_job_id?: string | null;
   created_at?: string;
   updated_at?: string;

@@ -58,6 +58,11 @@ export function downloadReportPdfFile(reportId: string, fallbackName = "mission-
   return downloadProtectedFile(`/reports/${reportId}/download`, fallbackName);
 }
 
-export function downloadReportCsvFile(reportId: string, fallbackName = "mission-detections.csv") {
-  return downloadProtectedFile(`/reports/${reportId}/export-csv`, fallbackName);
+export function downloadReportCsvFile(
+  reportId: string,
+  fallbackName = "mission-detections.csv",
+  includeComparison = false,
+) {
+  const query = includeComparison ? "?include_comparison=1" : "";
+  return downloadProtectedFile(`/reports/${reportId}/export-csv${query}`, fallbackName);
 }

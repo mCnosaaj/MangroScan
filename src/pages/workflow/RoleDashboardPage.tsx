@@ -129,6 +129,13 @@ export function RoleDashboardPage() {
   const operator = profile?.role === APP_ROLE.droneOperator;
   const specialist = profile?.role === APP_ROLE.environmentalSpecialist;
   const researcher = profile?.role === APP_ROLE.researcher || (!operator && !specialist);
+  const perms = profile?.permissions ?? [];
+  const canReadMissions = perms.includes("missions.read");
+  const canCreateMissions = perms.includes("missions.create");
+  const canReadSites = perms.includes("sites.read");
+  const canReadValidation = perms.includes("validation.read");
+  const canReadResults = perms.includes("results.read");
+  const canManageJobs = perms.includes("processing_jobs.manage");
   const validationRate = data?.trees.total ? Math.round(data.trees.validated / data.trees.total * 100) : 0;
   const activeJobs = (data?.processing.queued ?? 0) + (data?.processing.running ?? 0);
 
@@ -172,7 +179,7 @@ export function RoleDashboardPage() {
                 : "UAV Airborne Flight Operations & Telemetry Synced"}
             </strong>
             <p>
-              {data.trees.total.toLocaleString()} tree observations registered · {data.trees.validated.toLocaleString()} certified by field surveys · {data.species.distinct} botanical taxa identified
+              {Math.max(0, data.trees.total - (data.trees.rejected ?? 0)).toLocaleString()} active tree observations registered · {data.trees.validated.toLocaleString()} certified by field surveys · {data.species.distinct} botanical taxa identified
             </p>
           </div>
         </div>
@@ -269,10 +276,10 @@ export function RoleDashboardPage() {
             <span className="admin-stat-card__title">Canonical Trees</span>
             <span className="admin-stat-card__icon-box"><Trees size={18} /></span>
           </header>
-          <div className="admin-stat-card__metric">{data.trees.total.toLocaleString()}</div>
+          <div className="admin-stat-card__metric">{Math.max(0, data.trees.total - (data.trees.rejected ?? 0)).toLocaleString()}</div>
           <footer className="admin-stat-card__footer">
             <span className="admin-stat-tag admin-stat-tag--positive">{data.trees.validated.toLocaleString()} Validated</span>
-            <span className="admin-stat-subtext">{data.trees.unvalidated.toLocaleString()} Pending</span>
+            <span className="admin-stat-subtext">{data.trees.unvalidated.toLocaleString()} Pending{data.trees.rejected ? ` · ${data.trees.rejected.toLocaleString()} Rejected excl.` : ""}</span>
           </footer>
         </article>
 
@@ -358,9 +365,15 @@ export function RoleDashboardPage() {
             </div>
           </div>
           <footer className="role-pillar-footer">
-            <Link className="role-pillar-link" to={specialist ? "/environment/missions" : "/research/missions"}>
-              View All Survey Missions <ArrowRight size={14} />
-            </Link>
+            {canReadMissions ? (
+              <Link className="role-pillar-link" to={specialist ? "/environment/missions" : "/research/missions"}>
+                View All Survey Missions <ArrowRight size={14} />
+              </Link>
+            ) : (
+              <span aria-disabled="true" className="role-pillar-link" style={{ opacity: 0.5, cursor: "not-allowed" }} title="Requires missions.read permission">
+                View All Survey Missions <ArrowRight size={14} />
+              </span>
+            )}
           </footer>
         </article>
 
@@ -393,9 +406,24 @@ export function RoleDashboardPage() {
             </div>
           </div>
           <footer className="role-pillar-footer">
-            <Link className="role-pillar-link" to={specialist ? "/environment/dashboard" : "/research/dashboard"}>
-              Inspect Ground Evidence <ArrowRight size={14} />
-            </Link>
+            {canReadValidation ? (
+              <Link className="role-pillar-link" to={specialist ? "/environment/validation" : "/research/validation"}>
+                Inspect Ground Evidence <ArrowRight size={14} />
+              </Link>
+            ) : canReadResults ? (
+              <Link className="role-pillar-link" to={specialist ? "/environment/analysis/tree-detection" : "/research/analysis/tree-detection"}>
+                Inspect Ground Evidence <ArrowRight size={14} />
+              </Link>
+            ) : (
+              <span
+                aria-disabled="true"
+                className="role-pillar-link"
+                style={{ opacity: 0.5, cursor: "not-allowed" }}
+                title="Requires ground-truth validation or monitoring results permission"
+              >
+                Inspect Ground Evidence <ArrowRight size={14} />
+              </span>
+            )}
           </footer>
         </article>
 
@@ -430,9 +458,20 @@ export function RoleDashboardPage() {
             </div>
           </div>
           <footer className="role-pillar-footer">
-            <Link className="role-pillar-link" to="/admin/processing-jobs">
-              View Inference Jobs <ArrowRight size={14} />
-            </Link>
+            {canManageJobs ? (
+              <Link className="role-pillar-link" to="/admin/processing-jobs">
+                View Inference Jobs <ArrowRight size={14} />
+              </Link>
+            ) : (
+              <span
+                aria-disabled="true"
+                className="role-pillar-link"
+                style={{ opacity: 0.5, cursor: "not-allowed" }}
+                title="Requires processing_jobs.manage permission"
+              >
+                View Inference Jobs <ArrowRight size={14} />
+              </span>
+            )}
           </footer>
         </article>
       </section>
@@ -539,7 +578,7 @@ export function RoleDashboardPage() {
                 </div>
               </Link>
 
-              <Link className="admin-module-card admin-module-card--blue" to="/environment/analysis/species">
+              <Link className="admin-module-card admin-module-card--blue" to="/environment/analysis/species-classification">
                 <div className="admin-module-card__top">
                   <div className="admin-module-card__icon-squircle"><Sparkles size={24}/></div>
                   <div className="admin-module-card__arrow"><ArrowRight size={18}/></div>
@@ -571,50 +610,56 @@ export function RoleDashboardPage() {
             </>
           ) : (
             <>
-              <Link className="admin-module-card admin-module-card--teal" to="/research/sites">
-                <div className="admin-module-card__top">
-                  <div className="admin-module-card__icon-squircle"><MapPin size={24}/></div>
-                  <div className="admin-module-card__arrow"><ArrowRight size={18}/></div>
-                </div>
-                <div className="admin-module-card__content">
-                  <h3 className="admin-module-card__title">Survey Sites & Geofences</h3>
-                  <p className="admin-module-card__detail">Manage coastal study sites, define spatial plot boundaries, and monitor permanent sample plots.</p>
-                </div>
-                <div className="admin-module-card__tags">
-                  <span className="admin-module-tag">Study Sites</span>
-                  <span className="admin-module-tag">Permanent Plots</span>
-                </div>
-              </Link>
+              {canReadSites && (
+                <Link className="admin-module-card admin-module-card--teal" to="/research/sites">
+                  <div className="admin-module-card__top">
+                    <div className="admin-module-card__icon-squircle"><MapPin size={24}/></div>
+                    <div className="admin-module-card__arrow"><ArrowRight size={18}/></div>
+                  </div>
+                  <div className="admin-module-card__content">
+                    <h3 className="admin-module-card__title">Survey Sites & Geofences</h3>
+                    <p className="admin-module-card__detail">Manage coastal study sites, define spatial plot boundaries, and monitor permanent sample plots.</p>
+                  </div>
+                  <div className="admin-module-card__tags">
+                    <span className="admin-module-tag">Study Sites</span>
+                    <span className="admin-module-tag">Permanent Plots</span>
+                  </div>
+                </Link>
+              )}
 
-              <Link className="admin-module-card admin-module-card--blue" to="/research/missions/new">
-                <div className="admin-module-card__top">
-                  <div className="admin-module-card__icon-squircle"><Plane size={24}/></div>
-                  <div className="admin-module-card__arrow"><ArrowRight size={18}/></div>
-                </div>
-                <div className="admin-module-card__content">
-                  <h3 className="admin-module-card__title">Plan Research Survey Mission</h3>
-                  <p className="admin-module-card__detail">Configure flight altitude, target hectares, and assign multi-role drone flight crews.</p>
-                </div>
-                <div className="admin-module-card__tags">
-                  <span className="admin-module-tag">Mission Design</span>
-                  <span className="admin-module-tag">Crew Rostering</span>
-                </div>
-              </Link>
+              {canCreateMissions && (
+                <Link className="admin-module-card admin-module-card--blue" to="/research/missions/new">
+                  <div className="admin-module-card__top">
+                    <div className="admin-module-card__icon-squircle"><Plane size={24}/></div>
+                    <div className="admin-module-card__arrow"><ArrowRight size={18}/></div>
+                  </div>
+                  <div className="admin-module-card__content">
+                    <h3 className="admin-module-card__title">Plan Research Survey Mission</h3>
+                    <p className="admin-module-card__detail">Configure flight altitude, target hectares, and assign multi-role drone flight crews.</p>
+                  </div>
+                  <div className="admin-module-card__tags">
+                    <span className="admin-module-tag">Mission Design</span>
+                    <span className="admin-module-tag">Crew Rostering</span>
+                  </div>
+                </Link>
+              )}
 
-              <Link className="admin-module-card admin-module-card--purple" to="/research/analysis/density">
-                <div className="admin-module-card__top">
-                  <div className="admin-module-card__icon-squircle"><Trees size={24}/></div>
-                  <div className="admin-module-card__arrow"><ArrowRight size={18}/></div>
-                </div>
-                <div className="admin-module-card__content">
-                  <h3 className="admin-module-card__title">Canopy Density & Biomass Modeling</h3>
-                  <p className="admin-module-card__detail">Explore structural crown area metrics, estimated carbon stocks, and allometric height models.</p>
-                </div>
-                <div className="admin-module-card__tags">
-                  <span className="admin-module-tag">Canopy Height</span>
-                  <span className="admin-module-tag">Biomass Estimates</span>
-                </div>
-              </Link>
+              {canReadResults && (
+                <Link className="admin-module-card admin-module-card--purple" to="/research/analysis/canopy-height">
+                  <div className="admin-module-card__top">
+                    <div className="admin-module-card__icon-squircle"><Trees size={24}/></div>
+                    <div className="admin-module-card__arrow"><ArrowRight size={18}/></div>
+                  </div>
+                  <div className="admin-module-card__content">
+                    <h3 className="admin-module-card__title">Canopy Density & Biomass Modeling</h3>
+                    <p className="admin-module-card__detail">Explore structural crown area metrics, estimated carbon stocks, and allometric height models.</p>
+                  </div>
+                  <div className="admin-module-card__tags">
+                    <span className="admin-module-tag">Canopy Height</span>
+                    <span className="admin-module-tag">Biomass Estimates</span>
+                  </div>
+                </Link>
+              )}
             </>
           )}
         </div>

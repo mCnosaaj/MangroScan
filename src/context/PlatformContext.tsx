@@ -1,9 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type PropsWithChildren } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";
 import {
   platformApi,
   type ApiCapabilities,
   type ApiHealth,
   type FastApiHealth,
+  type MicroserviceHealthState,
   type SystemServiceHealth,
 } from "../api/platform";
 import { apiConfigError, isApiConfigured } from "../api/client";
@@ -21,14 +22,29 @@ interface PlatformContextValue {
 
 const PlatformContext = createContext<PlatformContextValue | undefined>(undefined);
 
+function resolveFastApiHealthUrl(): string | undefined {
+  const configured = (import.meta.env.VITE_FASTAPI_URL as string | undefined)?.trim();
+  if (configured) return configured;
+  if (import.meta.env.DEV) return undefined; // Let platformCore route through /ai-api proxy in dev.
+  const host = typeof window !== "undefined" && window.location.hostname ? window.location.hostname : "127.0.0.1";
+  return `http://${host}:8001/api/v1/health`;
+}
+
 export function PlatformProvider({ children }: PropsWithChildren) {
   const [checking, setChecking] = useState(true);
   const [health, setHealth] = useState<ApiHealth | null>(null);
   const [fastApiHealth, setFastApiHealth] = useState<FastApiHealth | null>(null);
   const [capabilities, setCapabilities] = useState<ApiCapabilities | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const startupRetriesRef = useRef(0);
+  const retryTimerRef = useRef<number | null>(null);
 
   const refresh = useCallback(async () => {
+    if (retryTimerRef.current !== null) {
+      window.clearTimeout(retryTimerRef.current);
+      retryTimerRef.current = null;
+    }
+
     if (!isApiConfigured) {
       setError(apiConfigError);
       setChecking(false);
@@ -36,8 +52,7 @@ export function PlatformProvider({ children }: PropsWithChildren) {
     }
     setChecking(true);
 
-    const fastApiUrl =
-      (import.meta.env.VITE_FASTAPI_URL as string | undefined) || "http://127.0.0.1:8001/api/v1/health";
+    const fastApiUrl = resolveFastApiHealthUrl();
 
     try {
       const [nextHealth, nextCapabilities, nextFastApi] = await Promise.all([
@@ -57,6 +72,19 @@ export function PlatformProvider({ children }: PropsWithChildren) {
       } else {
         setError(null);
       }
+
+      // Retry briefly during cold startup while Uvicorn finishes loading YOLO weights.
+      if (
+        (nextHealth === null || nextFastApi?.status === "unavailable") &&
+        startupRetriesRef.current < 3
+      ) {
+        startupRetriesRef.current += 1;
+        retryTimerRef.current = window.setTimeout(() => {
+          void refresh();
+        }, 3500);
+      } else if (nextHealth?.status === "ok" && nextFastApi?.status === "healthy") {
+        startupRetriesRef.current = 0;
+      }
     } catch (failure) {
       setHealth(null);
       setFastApiHealth(null);
@@ -69,6 +97,11 @@ export function PlatformProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     void refresh();
+    return () => {
+      if (retryTimerRef.current !== null) {
+        window.clearTimeout(retryTimerRef.current);
+      }
+    };
   }, [refresh]);
 
   const serviceStatus = useMemo<SystemServiceHealth>(() => {
@@ -84,21 +117,33 @@ export function PlatformProvider({ children }: PropsWithChildren) {
           ? "degraded"
           : "offline";
 
-    const yoloDetection =
+    const yoloDetection: MicroserviceHealthState =
       fastApiHealth?.services?.yolo_detection ||
       fastApiHealth?.microservices?.yolo_detection?.status ||
       (fastApiHealth?.models_loaded?.detection ? "operational" : "offline");
 
-    const speciesClassification =
+    const hasIntegratedSpecies =
+      Boolean(fastApiHealth?.microservices?.species_classification?.loaded) ||
+      (Boolean(fastApiHealth?.microservices?.yolo_detection?.loaded) &&
+        (fastApiHealth?.microservices?.yolo_detection?.task === "segment" ||
+          (fastApiHealth?.microservices?.yolo_detection?.classes_count ?? 0) > 1));
+
+    const speciesClassification: MicroserviceHealthState =
       fastApiHealth?.services?.species_classification ||
       fastApiHealth?.microservices?.species_classification?.status ||
-      (fastApiHealth?.models_loaded?.classification ? "operational" : "offline");
+      (fastApiHealth?.models_loaded?.classification || hasIntegratedSpecies
+        ? "operational"
+        : fastApiHealth?.status === "healthy"
+          ? "disabled"
+          : "offline");
 
-    const services = [api, database, storage, queue, fastApi, yoloDetection, speciesClassification];
-    const operationalCount = services.filter((s) => s === "operational").length;
+    const requiredServices = [api, database, storage, queue, fastApi, yoloDetection];
+    const operationalCount = requiredServices.filter((s) => s === "operational").length;
+    const classificationHealthy =
+      speciesClassification === "operational" || speciesClassification === "disabled";
 
     let overall: "operational" | "degraded" | "offline" = "offline";
-    if (operationalCount === services.length) {
+    if (operationalCount === requiredServices.length && classificationHealthy) {
       overall = "operational";
     } else if (operationalCount > 0) {
       overall = "degraded";

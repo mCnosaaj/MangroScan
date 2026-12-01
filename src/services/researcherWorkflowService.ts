@@ -207,25 +207,29 @@ export const researcherWorkflowService = {
             site_id: site.site_id,
             site_code: site.site_code,
             name: site.site_name,
-            area_hectares: site.area_hectares ?? null,
+            area_hectares: site.area_hectares != null && Number.isFinite(Number(site.area_hectares)) ? Number(site.area_hectares) : null,
             location: [site.barangay, site.city_municipality, site.province].filter(Boolean).join(", "),
             access_notes: site.access_notes ?? "",
             center: site.center_point ?? { type: "Point", coordinates: [0, 0] },
-            boundaries: boundaries.map((boundary: BoundaryResource) => ({
-              boundary_id: boundary.boundary_id,
-              name: boundary.boundary_name,
-              boundary_type: boundary.boundary_type === "survey_area"
-                ? "main"
-                : boundary.boundary_type === "restoration_area" ? "restoration" : "exclusion",
-              geometry: boundary.boundary_geom,
-            })),
-            plots: plots.map((plot: PlotResource) => ({
-              plot_id: plot.plot_id,
-              plot_code: plot.plot_code,
-              name: plot.plot_name ?? plot.plot_code,
-              area_square_meters: plot.area_square_meters ?? null,
-              geometry: plot.plot_geom,
-            })),
+            boundaries: (Array.isArray(boundaries) ? boundaries : [])
+              .filter((boundary: BoundaryResource) => Boolean(boundary?.boundary_geom))
+              .map((boundary: BoundaryResource) => ({
+                boundary_id: boundary.boundary_id,
+                name: boundary.boundary_name,
+                boundary_type: boundary.boundary_type === "survey_area"
+                  ? "main"
+                  : boundary.boundary_type === "restoration_area" ? "restoration" : "exclusion",
+                geometry: boundary.boundary_geom,
+              })),
+            plots: (Array.isArray(plots) ? plots : [])
+              .filter((plot: PlotResource) => Boolean(plot?.plot_geom))
+              .map((plot: PlotResource) => ({
+                plot_id: plot.plot_id,
+                plot_code: plot.plot_code,
+                name: plot.plot_name ?? plot.plot_code,
+                area_square_meters: plot.area_square_meters != null && Number.isFinite(Number(plot.area_square_meters)) ? Number(plot.area_square_meters) : null,
+                geometry: plot.plot_geom,
+              })),
             latest_mission: null,
           };
         }));
@@ -267,25 +271,29 @@ export const researcherWorkflowService = {
             site_id: site.site_id,
             site_code: site.site_code,
             name: site.site_name,
-            area_hectares: site.area_hectares ?? null,
+            area_hectares: site.area_hectares != null && Number.isFinite(Number(site.area_hectares)) ? Number(site.area_hectares) : null,
             location: [site.barangay, site.city_municipality, site.province].filter(Boolean).join(", "),
             access_notes: site.access_notes ?? "",
             center: site.center_point ?? { type: "Point", coordinates: [0, 0] },
-            boundaries: boundaries.map((boundary: BoundaryResource) => ({
-              boundary_id: boundary.boundary_id,
-              name: boundary.boundary_name,
-              boundary_type: boundary.boundary_type === "survey_area"
-                ? "main"
-                : boundary.boundary_type === "restoration_area" ? "restoration" : "exclusion",
-              geometry: boundary.boundary_geom,
-            })),
-            plots: plots.map((plot: PlotResource) => ({
-              plot_id: plot.plot_id,
-              plot_code: plot.plot_code,
-              name: plot.plot_name ?? plot.plot_code,
-              area_square_meters: plot.area_square_meters ?? null,
-              geometry: plot.plot_geom,
-            })),
+            boundaries: (Array.isArray(boundaries) ? boundaries : [])
+              .filter((boundary: BoundaryResource) => Boolean(boundary?.boundary_geom))
+              .map((boundary: BoundaryResource) => ({
+                boundary_id: boundary.boundary_id,
+                name: boundary.boundary_name,
+                boundary_type: boundary.boundary_type === "survey_area"
+                  ? "main"
+                  : boundary.boundary_type === "restoration_area" ? "restoration" : "exclusion",
+                geometry: boundary.boundary_geom,
+              })),
+            plots: (Array.isArray(plots) ? plots : [])
+              .filter((plot: PlotResource) => Boolean(plot?.plot_geom))
+              .map((plot: PlotResource) => ({
+                plot_id: plot.plot_id,
+                plot_code: plot.plot_code,
+                name: plot.plot_name ?? plot.plot_code,
+                area_square_meters: plot.area_square_meters != null && Number.isFinite(Number(plot.area_square_meters)) ? Number(plot.area_square_meters) : null,
+                geometry: plot.plot_geom,
+              })),
             latest_mission: null,
           };
         }));
