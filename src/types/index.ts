@@ -185,7 +185,19 @@ export interface ExportedFileRecord {
   downloadUrl?: string;
 }
 export interface UserRecord { id: string; name: string; email: string; role: string; organization: string; status: string; lastLogin: string; }
-export interface AuditLog { id: string; user: string; action: string; record: string; entity: string; timestamp: string; ip: string; change: string; }
+export interface AuditLog {
+  id: string;
+  user: string;
+  username?: string;
+  action: string;
+  actionLabel?: string;
+  outcome?: "Success" | "Failed" | "Denied" | string;
+  record: string;
+  entity: string;
+  timestamp: string;
+  ip: string;
+  change: string;
+}
 export interface SpeciesReference { id: string; scientificName: string; commonName: string; localName: string; growthRate: number; description: string; active: boolean; classIndex?: number; labelClass?: string; identifyingMarks?: string[]; targetCount?: number; createdBy?: string; }
 export interface GrowthModel { id: string; speciesId: string; name: string; formulaType: string; expression: string; minHeight?: number; maxHeight?: number; source: string; notes: string; }
 export interface Notification {

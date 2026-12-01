@@ -27,6 +27,7 @@ interface AuthContextValue {
   user: AuthenticatedUser | null;
   profile: Profile | null;
   loading: boolean;
+  sessionExpired: boolean;
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signOut: () => Promise<void>;
   refreshPermissions: () => Promise<void>;
@@ -91,6 +92,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<AuthenticatedUser | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionExpired, setSessionExpired] = useState(false);
 
   const clearIdentity = useCallback(() => {
     apiTokenStore.clear();
@@ -98,10 +100,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
     setProfile(null);
   }, []);
 
-  useEffect(() => {
-    apiClient.setUnauthorizedHandler(clearIdentity);
-    return () => apiClient.setUnauthorizedHandler(undefined);
+  const handleUnauthorized = useCallback(() => {
+    setSessionExpired(true);
+    clearIdentity();
   }, [clearIdentity]);
+
+  useEffect(() => {
+    apiClient.setUnauthorizedHandler(handleUnauthorized);
+    return () => apiClient.setUnauthorizedHandler(undefined);
+  }, [handleUnauthorized]);
 
   useEffect(() => {
     let active = true;
@@ -113,10 +120,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
       try {
         const identity = await restoreIdentityOnce();
         if (!active) return;
+        setSessionExpired(false);
         setUser(toAuthenticatedUser(identity.user));
         setProfile(toProfile(identity));
       } catch {
-        if (active) clearIdentity();
+        if (active) {
+          setSessionExpired(true);
+          clearIdentity();
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -128,6 +139,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const signIn = async (email: string, password: string): Promise<AuthResult> => {
     if (!isApiConfigured) return { error: apiConfigError ?? "The MangroScan API is not configured." };
     setLoading(true);
+    setSessionExpired(false);
     try {
       const response = await authApi.login(email, password);
       apiTokenStore.setSession({ accessToken: response.access_token, expiresAt: response.expires_at });
@@ -150,11 +162,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
   };
 
   const signOut = async () => {
+    setSessionExpired(false);
     try {
       if (apiTokenStore.getAccessToken()) await authApi.logout();
     } catch {
       // Local logout must still complete if the token is invalid or the API is unreachable.
     } finally {
+      setSessionExpired(false);
       clearIdentity();
     }
   };
@@ -191,7 +205,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [refreshPermissions, user]);
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, signIn, signOut, refreshPermissions, refreshProfile }}>
+    <AuthContext.Provider value={{ user, profile, loading, sessionExpired, signIn, signOut, refreshPermissions, refreshProfile }}>
       {children}
     </AuthContext.Provider>
   );

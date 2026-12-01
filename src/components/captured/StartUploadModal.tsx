@@ -25,7 +25,20 @@ const CATEGORY_OPTIONS: { value: UploadCategory; label: string }[] = [
   { value: "sensor_datasets", label: "LiDAR / depth / GPS-IMU" },
 ];
 
+function isNetworkInterruption(failure: unknown): boolean {
+  if (typeof navigator !== "undefined" && !navigator.onLine) return true;
+  if (failure instanceof ApiError && failure.status === 0) return true;
+  if (failure instanceof TypeError) return true;
+  if (failure instanceof Error) {
+    return /failed to fetch|networkerror|network|interrupted|timed out|abort|offline/i.test(failure.message);
+  }
+  return false;
+}
+
 function formatUploadError(failure: unknown, fallback: string): string {
+  if (isNetworkInterruption(failure)) {
+    return "Upload interrupted. Please retry.";
+  }
   if (failure instanceof ApiError) {
     const firstFieldError = Object.values(failure.fieldErrors).flat().find((msg) => msg.trim().length > 0);
     if (firstFieldError) return firstFieldError;
@@ -80,6 +93,7 @@ export function StartUploadModal({
 
   // Live upload progress tracking
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [completedFileKeys, setCompletedFileKeys] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -316,8 +330,14 @@ export function StartUploadModal({
       setUploadProgress(0);
       try {
         const fileList = Array.from(files);
+        const alreadyDone = new Set(completedFileKeys);
         for (let i = 0; i < fileList.length; i++) {
           const file = fileList[i];
+          const fileKey = `${selectedFlightId}:${file.name}:${file.size}:${file.lastModified}`;
+          if (alreadyDone.has(fileKey)) {
+            setUploadProgress(Math.round(((i + 1) / fileList.length) * 100));
+            continue;
+          }
           await uploadCapturedAsset({
             file,
             flightCode,
@@ -331,7 +351,10 @@ export function StartUploadModal({
               setUploadProgress(overallPercent);
             },
           });
+          alreadyDone.add(fileKey);
+          setCompletedFileKeys(Array.from(alreadyDone));
         }
+        setCompletedFileKeys([]);
         close();
       } catch (failure) {
         setError(formatUploadError(failure, "The upload could not be finalized."));
