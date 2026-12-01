@@ -1,14 +1,26 @@
 import { useEffect, type PropsWithChildren } from "react";
 import { useApp } from "../../context/AppContext";
 
-export function WorkspaceDataGate({ children }: PropsWithChildren) {
-  const { dataLoading, ensureWorkspaceData, workspaceLoaded } = useApp();
+interface WorkspaceDataGateProps extends PropsWithChildren {
+  scope?: "all" | "hardware";
+}
+
+export function WorkspaceDataGate({ children, scope = "all" }: WorkspaceDataGateProps) {
+  const {
+    dataLoading,
+    ensureHardwareData,
+    ensureWorkspaceData,
+    hardwareLoaded,
+    workspaceLoaded,
+  } = useApp();
+  const isHardware = scope === "hardware";
+  const loaded = isHardware ? hardwareLoaded : workspaceLoaded;
 
   useEffect(() => {
-    void ensureWorkspaceData();
-  }, [ensureWorkspaceData]);
+    void (isHardware ? ensureHardwareData() : ensureWorkspaceData());
+  }, [ensureHardwareData, ensureWorkspaceData, isHardware]);
 
-  if (!workspaceLoaded) {
+  if (!loaded) {
     return <div className="route-loading" role="status">
       <span className="loading-orbit" />
       <strong>Preparing this workspace</strong>

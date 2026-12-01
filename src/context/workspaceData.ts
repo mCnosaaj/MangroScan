@@ -116,12 +116,20 @@ const workspaceLoaders: WorkspaceLoaders = {
   treeObservations: () => treeObservationsService.list(),
 };
 
-export async function loadWorkspaceData(
-  permissions: readonly PermissionCode[],
-  loaders: WorkspaceLoaders = workspaceLoaders,
-): Promise<{ data: WorkspaceData; errors: string[] }> {
-  const errors: string[] = [];
-  const load = async <T,>(request: () => Promise<T>, fallback: T, message: string): Promise<T> => {
+export interface HardwareWorkspaceData {
+  drones: Drone[];
+  sensors: Sensor[];
+  batteryPacks: BatteryPack[];
+}
+
+function createAllowedLoader(permissions: readonly PermissionCode[], errors: string[]) {
+  return async <T,>(
+    permission: PermissionCode,
+    request: () => Promise<T>,
+    fallback: T,
+    message: string,
+  ): Promise<T> => {
+    if (!permissions.includes(permission)) return fallback;
     try {
       return await request();
     } catch {
@@ -129,12 +137,28 @@ export async function loadWorkspaceData(
       return fallback;
     }
   };
-  const allowed = <T,>(
-    permission: PermissionCode,
-    request: () => Promise<T>,
-    fallback: T,
-    message: string,
-  ) => permissions.includes(permission) ? load(request, fallback, message) : Promise.resolve(fallback);
+}
+
+export async function loadHardwareWorkspaceData(
+  permissions: readonly PermissionCode[],
+  loaders: WorkspaceLoaders = workspaceLoaders,
+): Promise<{ data: HardwareWorkspaceData; errors: string[] }> {
+  const errors: string[] = [];
+  const allowed = createAllowedLoader(permissions, errors);
+  const [drones, sensors, batteryPacks] = await Promise.all([
+    allowed("drones.read", loaders.drones, [] as Drone[], "Could not load drones."),
+    allowed("sensors.manage", loaders.sensors, [] as Sensor[], "Could not load sensors."),
+    allowed("batteries.read", loaders.batteryPacks, [] as BatteryPack[], "Could not load battery packs."),
+  ]);
+  return { data: { drones, sensors, batteryPacks }, errors };
+}
+
+export async function loadWorkspaceData(
+  permissions: readonly PermissionCode[],
+  loaders: WorkspaceLoaders = workspaceLoaders,
+): Promise<{ data: WorkspaceData; errors: string[] }> {
+  const errors: string[] = [];
+  const allowed = createAllowedLoader(permissions, errors);
 
   const [
     missions,

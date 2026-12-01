@@ -17,7 +17,12 @@ import { validationSessionsService } from "../services/validationSessionsService
 import { notificationService } from "../services/notificationService";
 import { batteryPacksService } from "../services/batteryPacksService";
 import { defaultSettings } from "../data/mockData";
-import { emptyWorkspaceData, loadWorkspaceData, type WorkspaceData } from "./workspaceData";
+import {
+  emptyWorkspaceData,
+  loadHardwareWorkspaceData,
+  loadWorkspaceData,
+  type WorkspaceData,
+} from "./workspaceData";
 import type {
   AnnotationExportFormat,
   AnnotationExportRecord,
@@ -72,7 +77,9 @@ type NewGroundTruthRecord = Omit<GroundTruthRecord, "id" | "createdBy">;
 interface AppContextValue {
   dataLoading: boolean;
   workspaceLoaded: boolean;
+  hardwareLoaded: boolean;
   ensureWorkspaceData: () => Promise<void>;
+  ensureHardwareData: () => Promise<void>;
   missions: Mission[]; drones: Drone[]; droneTelemetry: DroneTelemetry[]; notifications: Notification[]; settings: DashboardSettings;
   notificationsLoading: boolean; notificationsError: string; notificationsUnreadCount: number;
   processingJobs: ProcessingJob[]; treeObservations: TreeObservation[];
@@ -164,7 +171,9 @@ export function AppProvider({ children }: PropsWithChildren) {
   const [annotationExports, setAnnotationExports] = useState<AnnotationExportRecord[]>([]);
   const [dataLoading, setDataLoading] = useState(false);
   const [loadedWorkspaceKey, setLoadedWorkspaceKey] = useState<string | null>(null);
+  const [loadedHardwareKey, setLoadedHardwareKey] = useState<string | null>(null);
   const workspaceRequest = useRef<{ key: string; promise: Promise<void> } | null>(null);
+  const hardwareRequest = useRef<{ key: string; promise: Promise<void> } | null>(null);
 
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const recentToast = useRef<{ at: number; message: string; type: ToastMessage["type"] } | null>(null);
@@ -274,9 +283,38 @@ export function AppProvider({ children }: PropsWithChildren) {
       applyWorkspaceData(emptyWorkspaceData());
       setDataLoading(false);
       setLoadedWorkspaceKey(null);
+      setLoadedHardwareKey(null);
       workspaceRequest.current = null;
+      hardwareRequest.current = null;
     }
   }, [applyWorkspaceData, workspaceKey]);
+
+  const ensureHardwareData = useCallback((): Promise<void> => {
+    if (!workspaceKey || !profile) return Promise.resolve();
+    if (loadedWorkspaceKey === workspaceKey || loadedHardwareKey === workspaceKey) return Promise.resolve();
+    if (workspaceRequest.current?.key === workspaceKey) return workspaceRequest.current.promise;
+    if (hardwareRequest.current?.key === workspaceKey) return hardwareRequest.current.promise;
+
+    setDataLoading(true);
+    const requestedKey = workspaceKey;
+    const promise = loadHardwareWorkspaceData(profile.permissions)
+      .then(({ data, errors }) => {
+        if (currentWorkspaceKey.current !== requestedKey) return;
+        setDrones(data.drones);
+        setSensors(data.sensors);
+        setBatteryPacks(data.batteryPacks);
+        errors.forEach((message) => flash(message, "error"));
+      })
+      .finally(() => {
+        if (currentWorkspaceKey.current === requestedKey) {
+          setLoadedHardwareKey(requestedKey);
+          setDataLoading(false);
+        }
+        if (hardwareRequest.current?.key === requestedKey) hardwareRequest.current = null;
+      });
+    hardwareRequest.current = { key: requestedKey, promise };
+    return promise;
+  }, [flash, loadedHardwareKey, loadedWorkspaceKey, profile, workspaceKey]);
 
   const ensureWorkspaceData = useCallback((): Promise<void> => {
     if (!workspaceKey || !profile) return Promise.resolve();
@@ -359,7 +397,9 @@ export function AppProvider({ children }: PropsWithChildren) {
   const value = useMemo<AppContextValue>(() => ({
     dataLoading,
     workspaceLoaded: Boolean(workspaceKey && loadedWorkspaceKey === workspaceKey),
+    hardwareLoaded: Boolean(workspaceKey && (loadedHardwareKey === workspaceKey || loadedWorkspaceKey === workspaceKey)),
     ensureWorkspaceData,
+    ensureHardwareData,
     missions, drones, droneTelemetry, notifications, settings, processingJobs, treeObservations, toast, isMissionModalOpen,
     notificationsLoading, notificationsError,
     surveySites, sensors, batteryPacks, flightSessions, checklists, validationSessions, reports, exportedFiles,
@@ -775,7 +815,7 @@ export function AppProvider({ children }: PropsWithChildren) {
     showToast: flash, closeToast: () => setToast(null), openMissionModal: () => setMissionModalOpen(true), closeMissionModal: () => setMissionModalOpen(false),
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [
-    dataLoading, drones, droneTelemetry, ensureWorkspaceData, isMissionModalOpen, loadedWorkspaceKey, missions, notifications, notificationsError, notificationsLoading, notificationsUnreadCount, processingJobs, profile, refreshNotifications, settings, toast, treeObservations, user, workspaceKey,
+    dataLoading, drones, droneTelemetry, ensureHardwareData, ensureWorkspaceData, isMissionModalOpen, loadedHardwareKey, loadedWorkspaceKey, missions, notifications, notificationsError, notificationsLoading, notificationsUnreadCount, processingJobs, profile, refreshNotifications, settings, toast, treeObservations, user, workspaceKey,
     surveySites, sensors, batteryPacks, flightSessions, checklists, validationSessions, reports, exportedFiles, speciesReferences, growthModels, capturedAssets,
     annotationProjects, annotationItems, annotationObjects, annotationReviews, groundTruthRecords, annotationExports,
   ]);
