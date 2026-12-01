@@ -71,7 +71,7 @@ function toProfile(
     permissions: identity.permissions,
     organization: identity.organization?.organization_name ?? "",
     status: identity.user.is_active === false ? "inactive" : "active",
-    lastLogin: "",
+    lastLogin: (userObj.last_login_at as string) || "",
     avatar: (userObj.avatar_path as string) || (userObj.avatar_url as string) || null,
     avatarUrl: (userObj.avatar_url as string) || null,
   };

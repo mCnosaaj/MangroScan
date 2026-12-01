@@ -26,7 +26,7 @@ function toProfile(user: UserResource, organization?: OrganizationResource, role
     permissions: [],
     organization: organization?.organization_name ?? user.organization_id,
     status: user.is_active === false ? "inactive" : "active",
-    lastLogin: "",
+    lastLogin: user.last_login_at ?? "",
     activationPending: user.activation_pending === true,
     avatar: user.avatar_path,
     avatarUrl: user.avatar_url,
@@ -35,14 +35,14 @@ function toProfile(user: UserResource, organization?: OrganizationResource, role
 
 export const profilesService = {
   async getById(id: string): Promise<Profile | null> {
-    const detail = await adminAccessApi.getUser(id);
+    const detail = await adminAccessApi.getUser(id, { include_login: 1, include_profile: 1 });
     const organization = (await adminAccessApi.listOrganizations({ per_page: 100 }))
       .find((item) => item.organization_id === detail.user.organization_id);
     return toProfile(detail.user, organization, detail.roles);
   },
   async list(): Promise<Profile[]> {
     const [users, organizations] = await Promise.all([
-      adminAccessApi.listUsers({ per_page: 100, include: "roles,organization", include_activation: 1, include_profile: 1 }),
+      adminAccessApi.listUsers({ per_page: 100, include: "roles,organization", include_activation: 1, include_profile: 1, include_login: 1 }),
       adminAccessApi.listOrganizations({ per_page: 100 }),
     ]);
     const organizationById = new Map(organizations.map((item) => [item.organization_id, item]));
