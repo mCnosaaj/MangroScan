@@ -39,6 +39,7 @@ export interface UserResource {
   avatar_path?: string | null; avatar_url?: string | null;
   email: string; is_active?: boolean;
   email_verified_at?: string | null; activation_pending?: boolean;
+  last_login_at?: string | null;
   roles?: RoleResource[];
   organization?: OrganizationResource;
   created_at?: string; updated_at?: string;
@@ -119,7 +120,7 @@ export function createAdminAccessApi(client: ApiClient) {
       username?: string; department: string; password?: string;
       position_title?: string; roles: string[];
     }) => unwrap(client.request<Envelope<UserResource>>("/users", { method: "POST", body })),
-    getUser: (id: string) => unwrap(client.request<Envelope<UserDetail>>(`/users/${id}`)),
+    getUser: (id: string, query: ApiQuery = {}) => unwrap(client.request<Envelope<UserDetail>>(`/users/${id}`, { query })),
     updateUser: (id: string, body: Pick<UserResource, "first_name" | "last_name" | "email"> & {
       middle_name?: string | null; username?: string | null; department?: string | null;
       position_title?: string | null; avatar_path?: string | null; password?: string | null; roles?: string[];
