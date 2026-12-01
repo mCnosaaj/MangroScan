@@ -101,9 +101,11 @@ export const navigation: NavigationItem[] = [
   { id: "environment-validation", label: "Ground-Truth Validation", href: "/environment/validation", icon: ClipboardCheck, allowedRoles: [APP_ROLE.environmentalSpecialist], requiredPermissions: ["validation.read"] },
   { id: "environment-species", label: "Species Reference", href: "/environment/species", icon: Trees, allowedRoles: [APP_ROLE.environmentalSpecialist], requiredPermissions: ["species.manage"] },
   { id: "environment-reports", label: "Reports", href: "/environment/reports", icon: FileOutput, allowedRoles: [APP_ROLE.environmentalSpecialist], requiredPermissions: ["reports.read"] },
+  { id:"operator-dashboard",label:"Field Dashboard",href:"/operator/dashboard",icon:Gauge,allowedRoles:[APP_ROLE.droneOperator],requiredPermissions:["missions.read"] },
   { id:"operator-missions",label:"Assigned Missions",href:"/operator/missions",icon:Map,allowedRoles:[APP_ROLE.droneOperator],requiredPermissions:["missions.read"] },
-  { id:"operator-flights",label:"Flight Operations",href:"/operator/flights",icon:Plane,allowedRoles:[APP_ROLE.droneOperator],requiredPermissions:["flights.create"] },
-  { id:"operator-recapture",label:"Recapture Requests",href:"/operator/recapture",icon:ClipboardCheck,allowedRoles:[APP_ROLE.droneOperator],requiredPermissions:["flights.read"] },
+  { id:"operator-flights",label:"Flight Operations",href:"/operator/flights",icon:Plane,allowedRoles:[APP_ROLE.droneOperator],requiredPermissions:["flights.read"] },
+  { id:"operator-uploads",label:"Drone Media & Uploads",href:"/operator/uploads",icon:Images,allowedRoles:[APP_ROLE.droneOperator],requiredPermissions:["media.read"] },
+  { id:"operator-fleet",label:"Drones & Equipment",href:"/operator/fleet",icon:Plane,allowedRoles:[APP_ROLE.droneOperator],requiredPermissions:["drones.read"] },
 ];
 
 export function filterNavigation(

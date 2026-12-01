@@ -186,6 +186,15 @@ export function LoginPage() {
               </Link>
             </p>
             <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
+              Need an account?{" "}
+              <Link
+                className="font-semibold text-[var(--primary)] underline-offset-4 hover:underline"
+                to="/register-user"
+              >
+                Register as a team member
+              </Link>
+            </p>
+            <p className="mt-2 text-xs leading-5 text-[var(--text-muted)]">
               New department or organization?{" "}
               <Link
                 className="font-semibold text-[var(--primary)] underline-offset-4 hover:underline"

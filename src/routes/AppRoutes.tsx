@@ -10,10 +10,10 @@ import { resolveDefaultRoute } from "../lib/defaultRoute";
 import { MainLayout } from "../layouts/MainLayout";
 import { AdminLoginPage } from "../pages/AdminLoginPage";
 import { LoginPage } from "../pages/LoginPage";
-import { MobileOnlyOperatorPage } from "../pages/MobileOnlyOperatorPage";
 import { NotFoundPage } from "../pages/NotFoundPage";
 import { ActivateAccountPage, ForgotPasswordPage, ResetPasswordPage } from "../pages/PasswordPages";
 import { RegisterOrganizationPage } from "../pages/RegisterOrganizationPage";
+import { RegisterUserPage } from "../pages/RegisterUserPage";
 import { UnauthorizedPage } from "../pages/UnauthorizedPage";
 import { EndpointUnavailablePage } from "../pages/EndpointUnavailablePage";
 import { MissionStatusGuard } from "../components/missions/MissionStatusGuard";
@@ -43,6 +43,7 @@ const SurveySiteCreate = lazy(() => import("../pages/workflow/ResearcherSurveyPl
 const SiteGeometryManagement = lazy(() => import("../pages/workflow/ResearcherSurveyPlanningPages").then((m) => ({default:m.SiteGeometryManagementPage})));
 const ResearcherCapturedAssets = lazy(() => import("../pages/workflow/ResearcherCapturedAssetsPage").then((m) => ({default:m.ResearcherCapturedAssetsPage})));
 const RoleDashboard = lazy(() => import("../pages/workflow/RoleDashboardPage").then((m) => ({default:m.RoleDashboardPage})));
+const OperatorDashboard = lazy(() => import("../pages/workflow/OperatorDashboardPage").then((m) => ({default:m.OperatorDashboardPage})));
 const MissionAnalytics = lazy(() => import("../pages/workflow/MissionAnalyticsPage").then((m) => ({default:m.MissionAnalyticsPage})));
 const ValidationIndex = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationIndexPage})));
 const ValidationCreate = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({default:m.ResearcherValidationCreatePage})));
@@ -73,6 +74,7 @@ export function AppRoutes() {
   return <Suspense fallback={<Fallback/>}><Routes>
     <Route path="/login" element={<LoginPage/>}/>
     <Route path="/register" element={<RegisterOrganizationPage/>}/>
+    <Route path="/register-user" element={<RegisterUserPage/>}/>
     <Route path="/register-organization" element={<Navigate replace to="/register"/>}/>
     <Route path="/admin/login" element={<AdminLoginPage/>}/>
     <Route path="/forgot-password" element={<ForgotPasswordPage/>}/>
@@ -81,7 +83,7 @@ export function AppRoutes() {
     <Route path="/unauthorized" element={<UnauthorizedPage/>}/>
     <Route path="/share/:token" element={<PublicSharedMission/>}/>
     <Route element={<ProtectedRoute/>}>
-      <Route path="/mobile-only" element={<MobileOnlyOperatorPage/>}/>
+      <Route path="/mobile-only" element={<Navigate replace to="/operator/dashboard"/>}/>
       <Route path="/set-password" element={<Navigate replace to="/change-password"/>}/>
       <Route element={<MainLayout/>}>
         <Route path="/account" element={<AccountSettings/>}/>
@@ -217,19 +219,23 @@ export function AppRoutes() {
         <Route element={<PermissionRoute required={["species.manage"]}/>}>
           <Route path="/environment/species/*" element={<EndpointUnavailablePage endpointIds="SET-01..02" feature="Managed species and growth references"/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["results.read"]}/>}>
-          <Route path="/operator/dashboard" element={<RoleDashboard/>}/>
-          <Route path="/operator/missions/:missionId/analytics" element={<MissionAnalytics/>}/>
-        </Route>
         <Route element={<PermissionRoute required={["missions.read"]}/>}>
+          <Route path="/operator/dashboard" element={<OperatorDashboard/>}/>
           <Route path="/operator/missions" element={<MissionIndex/>}/>
           <Route path="/operator/missions/:missionId" element={<MissionWorkspace/>}/>
           <Route path="/operator/recapture" element={<WorkspaceDataGate><Flights/></WorkspaceDataGate>}/>
         </Route>
+        <Route element={<PermissionRoute required={["media.read"]}/>}>
+          <Route path="/operator/uploads" element={<ResearcherCapturedAssets/>}/>
+          <Route path="/operator/uploads/:mediaId" element={<ResearcherCapturedAssets/>}/>
+        </Route>
+        <Route element={<PermissionRoute required={["drones.read"]}/>}>
+          <Route path="/operator/fleet" element={<WorkspaceDataGate><Hardware/></WorkspaceDataGate>}/>
+        </Route>
         <Route element={<PermissionRoute required={["validation.read"]}/>}>
           <Route path="/environment/validation-dashboard" element={<MissionApprovals/>}/>
         </Route>
-        <Route element={<PermissionRoute required={["flights.create"]}/>}>
+        <Route element={<PermissionRoute required={["flights.read"]}/>}>
           <Route path="/operator/flights" element={<WorkspaceDataGate><Flights/></WorkspaceDataGate>}/>
         </Route>
         <Route element={<PermissionRoute required={["flights.read"]}/>}>

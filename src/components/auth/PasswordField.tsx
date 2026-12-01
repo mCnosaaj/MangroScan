@@ -7,6 +7,7 @@ interface PasswordFieldProps {
   onChange: (value: string) => void;
   autoComplete?: string;
   minLength?: number;
+  required?: boolean;
 }
 
 export function PasswordField({
@@ -15,6 +16,7 @@ export function PasswordField({
   onChange,
   autoComplete = "current-password",
   minLength,
+  required = true,
 }: PasswordFieldProps) {
   const [visible, setVisible] = useState(false);
   const toggleLabel = visible ? "Hide password" : "Show password";
@@ -26,7 +28,7 @@ export function PasswordField({
         <input
           autoComplete={autoComplete}
           minLength={minLength}
-          required
+          required={required}
           type={visible ? "text" : "password"}
           value={value}
           onChange={(e) => onChange(e.target.value)}

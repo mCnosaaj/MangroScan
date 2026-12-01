@@ -43,6 +43,60 @@ export interface NotificationResource {
   created_at: string;
 }
 
+export interface ReportPreviewDetection {
+  tree_observation_id: string;
+  tree_code: string | null;
+  mission_code: string;
+  image_name: string | null;
+  category: string;
+  confidence: number | null;
+  verification_status: "AI-generated" | "Manually verified";
+  validation_status_raw: string;
+  latitude: number | null;
+  longitude: number | null;
+  height_meters: number | null;
+  age_estimate_years: number | null;
+  notes: string | null;
+}
+
+export interface ReportPreviewData {
+  report_id: string;
+  report_title: string;
+  report_status: string;
+  generated_at: string;
+  has_generated_pdf: boolean;
+  pdf_file_name: string | null;
+  mission: {
+    mission_id: string;
+    mission_code: string;
+    mission_title: string;
+    mission_status: string;
+    survey_date: string | null;
+    site_name: string;
+    site_code: string;
+    location: string;
+  };
+  totals: {
+    total_detections: number;
+    manually_verified: number;
+    ai_generated: number;
+    georeferenced_count: number;
+    species_breakdown: Array<{ species: string; count: number }>;
+  };
+  field_notes: string[];
+  detections: ReportPreviewDetection[];
+  map_geojson: {
+    type: "FeatureCollection";
+    features: Array<{
+      type: "Feature";
+      id: string;
+      geometry: { type: "Point"; coordinates: [number, number] };
+      properties: Record<string, unknown>;
+    }>;
+  };
+  limitations: string;
+}
+
 export interface AuditLogResource {
   audit_log_id: string;
   user_id?: string | null;
@@ -67,6 +121,8 @@ export function createGovernanceApi(client: ApiClient) {
       unwrap(client.request<Envelope<ReportResource>>("/reports", { method: "POST", body })),
     getReport: (id: string) =>
       unwrap(client.request<Envelope<{ report: ReportResource; source_summary: ReportSourceSummary }>>(`/reports/${id}`)),
+    getReportPreview: (id: string) =>
+      unwrap(client.request<Envelope<ReportPreviewData>>(`/reports/${id}/preview`)),
     updateReport: (id: string, body: ReportUpdateInput) =>
       unwrap(client.request<Envelope<ReportResource>>(`/reports/${id}`, { method: "PATCH", body })),
     generateReport: (id: string, body: { format: "PDF"; options?: { page_size?: "a4" | "letter"; orientation?: "portrait" | "landscape"; include_source_summary?: boolean } }, idempotencyKey: string) =>

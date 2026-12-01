@@ -20,6 +20,15 @@ export function useReport(reportId: string, enabled = Boolean(reportId)) {
   });
 }
 
+export function useReportPreview(reportId: string, enabled = Boolean(reportId)) {
+  return useQuery({
+    queryKey: queryKeys.reports.preview(reportId),
+    queryFn: () => governanceApi.getReportPreview(reportId),
+    staleTime: STALE_TIME.STANDARD,
+    enabled: enabled && Boolean(reportId),
+  });
+}
+
 export function useExportedFiles(reportId?: string, enabled = true) {
   return useQuery({
     queryKey: queryKeys.reports.exportedFiles(reportId),

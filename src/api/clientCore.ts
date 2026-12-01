@@ -78,7 +78,7 @@ export interface ApiClient {
 const STATUS_MESSAGES: Record<number, string> = {
   400: "The request is invalid.",
   401: "Your session is missing, expired, or no longer valid.",
-  403: "You do not have permission to perform this action.",
+  403: "You are not authorized to perform this action.",
   404: "The requested resource is unavailable.",
   409: "The request conflicts with the resource's current state.",
   422: "The request contains invalid fields.",

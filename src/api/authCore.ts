@@ -53,6 +53,36 @@ export interface OrganizationRegistrationResult {
   organization_name: string;
   status: "pending" | "approved" | "rejected";
 }
+export interface RegistrationOptions {
+  organizations: Array<{ organization_id: string; organization_name: string; organization_type: string }>;
+  roles: Array<{ role_code: string; role_name: string; description?: string | null }>;
+  departments: string[];
+}
+export interface UserRegistrationPayload {
+  organization_id: string;
+  first_name: string;
+  middle_name?: string;
+  last_name: string;
+  username: string;
+  email: string;
+  department: string;
+  role_code: string;
+  position_title?: string;
+  password: string;
+  password_confirmation: string;
+}
+export interface UserRegistrationResult {
+  registration_id: string;
+  organization_id: string;
+  organization_name?: string | null;
+  first_name: string;
+  last_name: string;
+  username: string;
+  email: string;
+  requested_role_code: string;
+  requested_department: string;
+  status: "pending" | "approved" | "rejected";
+}
 export interface AuthApi {
   login(email: string, password: string): Promise<LoginResponse>;
   me(): Promise<CurrentIdentityResponse>;
@@ -63,6 +93,8 @@ export interface AuthApi {
   activateAccount(input: { token: string; email: string; password: string; passwordConfirmation: string }): Promise<null>;
   permissions(): Promise<AuthAccess>;
   registerOrganization(input: OrganizationRegistrationPayload): Promise<OrganizationRegistrationResult>;
+  getRegistrationOptions(): Promise<RegistrationOptions>;
+  registerUser(input: UserRegistrationPayload): Promise<UserRegistrationResult>;
 }
 
 export function createAuthApi(client: ApiClient): AuthApi {
@@ -116,6 +148,18 @@ export function createAuthApi(client: ApiClient): AuthApi {
     async registerOrganization(input) {
       return (await client.request<ApiEnvelope<OrganizationRegistrationResult>>(
         "/organization-requests",
+        { method: "POST", auth: false, body: input },
+      )).data;
+    },
+    async getRegistrationOptions() {
+      return (await client.request<ApiEnvelope<RegistrationOptions>>(
+        "/registration/options",
+        { method: "GET", auth: false },
+      )).data;
+    },
+    async registerUser(input) {
+      return (await client.request<ApiEnvelope<UserRegistrationResult>>(
+        "/auth/register",
         { method: "POST", auth: false, body: input },
       )).data;
     },

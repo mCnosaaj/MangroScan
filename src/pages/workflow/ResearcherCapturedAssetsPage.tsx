@@ -133,6 +133,7 @@ export function ResearcherCapturedAssetsPage() {
 
 function CapturedAssetDirectory() {
   const { profile } = useAuth();
+  const assetsBasePath = profile?.role === "drone_operator" ? "/operator/uploads" : "/research/captured-assets";
   const [assets, setAssets] = useState<CapturedAsset[]>([]);
   const [query, setQuery] = useState("");
   const [quality, setQuality] = useState("");
@@ -334,7 +335,7 @@ function CapturedAssetDirectory() {
                         </div>
                         <div className="ca-asset-meta">
                           <Link
-                            to={`/research/captured-assets/${asset.id}`}
+                            to={`${assetsBasePath}/${asset.id}`}
                             className="ca-asset-name"
                             title={asset.fileName}
                             style={{ textDecoration: "none" }}
@@ -393,7 +394,7 @@ function CapturedAssetDirectory() {
                     <td style={{ textAlign: "right" }}>
                       <Link
                         className="button button--outline button--sm"
-                        to={`/research/captured-assets/${asset.id}`}
+                        to={`${assetsBasePath}/${asset.id}`}
                         aria-label="Open metadata"
                         style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}
                       >
@@ -462,7 +463,7 @@ function CapturedAssetDirectory() {
               <div className="collection-card__footer">
                 <Link
                   className="button button--primary button--sm"
-                  to={`/research/captured-assets/${asset.id}`}
+                  to={`${assetsBasePath}/${asset.id}`}
                   style={{ width: "100%", justifyContent: "center", display: "inline-flex", alignItems: "center", gap: "4px" }}
                 >
                   <span>Open metadata</span>
@@ -487,6 +488,10 @@ function CapturedAssetDirectory() {
 
 function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
   const { profile } = useAuth();
+  const assetsBasePath = profile?.role === "drone_operator" ? "/operator/uploads" : "/research/captured-assets";
+  const missionBasePath = profile?.role === "drone_operator" ? "/operator/missions" : profile?.role === "environmental_specialist" ? "/environment/missions" : "/research/missions";
+  const canReadJobs = profile?.permissions.includes("processing_jobs.manage") ?? false;
+  const canReadResults = profile?.permissions.includes("results.read") ?? false;
   const [detail, setDetail] = useState<CapturedAssetDetail>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -529,6 +534,7 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
     return researcherMediaService.detail(mediaId)
       .then((assetDetail) => {
         setDetail(assetDetail);
+        if (!canReadJobs) return;
         // Defer AI jobs loading so screen and facts render instantly
         void (async () => {
           try {
@@ -547,7 +553,7 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
         })();
       })
       .catch((failure) => setError(failure instanceof Error ? failure.message : "Media metadata could not be loaded."));
-  }, [mediaId, fetchJob]);
+  }, [canReadJobs, mediaId, fetchJob]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -645,7 +651,7 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
   if (!detail) {
     return (
       <div className="ca-page">
-        <Link className="ca-back-link" to="/research/captured-assets">
+        <Link className="ca-back-link" to={assetsBasePath}>
           <ArrowLeft size={14} /> Back to Captured Media
         </Link>
         {error ? (
@@ -730,7 +736,7 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
     <div className="ca-page researcher-media-page">
       {/* Navigation Breadcrumb */}
       <div>
-        <Link className="ca-back-link" to="/research/captured-assets">
+        <Link className="ca-back-link" to={assetsBasePath}>
           <ArrowLeft size={14} /> Back to Captured Media
         </Link>
       </div>
@@ -754,7 +760,7 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
             </div>
             {/* Context Pills */}
             <div className="ca-context-pills">
-              <Link to={`/research/missions/${asset.missionId}`} className="ca-context-pill">
+              <Link to={`${missionBasePath}/${asset.missionId}`} className="ca-context-pill">
                 <strong>Mission:</strong> {asset.missionCode}
               </Link>
               <span className="ca-context-pill ca-context-pill--muted">
@@ -1040,7 +1046,7 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
                   <div className="ca-meta-row">
                     <span className="ca-meta-key"><MapPinned size={13} /> Mission</span>
                     <span className="ca-meta-val">
-                      <Link to={`/research/missions/${asset.missionId}`} style={{ color: "var(--primary)", textDecoration: "none", fontWeight: 700 }}>
+                      <Link to={`${missionBasePath}/${asset.missionId}`} style={{ color: "var(--primary)", textDecoration: "none", fontWeight: 700 }}>
                         {asset.missionCode}
                       </Link>
                     </span>
@@ -1408,20 +1414,24 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
 
                   {/* Unified Clean Action Dock */}
                   <div className="ca-action-dock">
-                    <Link
-                      to={`/research/analysis/tree-detection?mission=${asset.missionId}`}
-                      className="button button--primary button--sm"
-                    >
-                      <Eye size={14} style={{ marginRight: 5 }} /> View Tree Observations
-                    </Link>
+                    {canReadResults && (
+                      <>
+                        <Link
+                          to={`/research/analysis/tree-detection?mission=${asset.missionId}`}
+                          className="button button--primary button--sm"
+                        >
+                          <Eye size={14} style={{ marginRight: 5 }} /> View Tree Observations
+                        </Link>
 
-                    <Link
-                      to={`/research/missions/${asset.missionId}/results`}
-                      className="button button--outline button--sm"
-                      title="View spatial tree crowns on the mission map"
-                    >
-                      <MapPinned size={14} style={{ marginRight: 5 }} /> Explore Spatial Map
-                    </Link>
+                        <Link
+                          to={`/research/missions/${asset.missionId}/results`}
+                          className="button button--outline button--sm"
+                          title="View spatial tree crowns on the mission map"
+                        >
+                          <MapPinned size={14} style={{ marginRight: 5 }} /> Explore Spatial Map
+                        </Link>
+                      </>
+                    )}
 
                     {annotatedMediaUrl ? (
                       <>
