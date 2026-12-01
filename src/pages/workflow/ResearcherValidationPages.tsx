@@ -25,6 +25,7 @@ import {
   useParams,
 } from "react-router-dom";
 
+import { ApiError } from "../../api/client";
 import { Button } from "../../components/common/Button";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
@@ -78,6 +79,18 @@ const measured = (
   value == null
     ? "—"
     : `${Number(value).toFixed(2)} ${unit}`;
+
+const formatAgeEstimate = (
+  value: number | null | undefined,
+) =>
+  value == null
+    ? "Age estimate not available"
+    : `Estimated: ${Number(value).toFixed(2)} years (Allometric Canopy-Height Model)`;
+
+const validationConditionLabel = (status: string) =>
+  ["validated", "corrected"].includes(status)
+    ? "Manually verified"
+    : "Not validated - field verification required";
 
 function FormField({
   htmlFor,
@@ -517,6 +530,7 @@ export function ResearcherValidationWorkspacePage() {
   ] = useState("");
 
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -557,6 +571,12 @@ export function ResearcherValidationWorkspacePage() {
     correctionPoint,
     setCorrectionPoint,
   ] = useState<Coordinate[]>([]);
+  const [correctionPointEdited, setCorrectionPointEdited] = useState(false);
+
+  const speciesNameById = useMemo(
+    () => new Map((scopes?.species ?? []).map((item) => [item.species_id, item.scientific_name])),
+    [scopes],
+  );
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -651,6 +671,7 @@ export function ResearcherValidationWorkspacePage() {
           ]
         : [],
     );
+    setCorrectionPointEdited(false);
   }, [observation]);
 
   const contextFeatures = useMemo<Feature[]>(
@@ -792,6 +813,17 @@ export function ResearcherValidationWorkspacePage() {
     decision: ValidationDecision,
   ) => {
     if (!profile?.permissions.includes("validation.decide")) return;
+    const heightChanged = acceptedHeight !== (observation?.height_m?.toString() ?? "");
+    const ageChanged = acceptedAge !== (observation?.estimated_age_years?.toString() ?? "");
+    if (
+      decision === "corrected" &&
+      !acceptedSpecies &&
+      (!heightChanged && !ageChanged && !correctionPointEdited)
+    ) {
+      setError("Invalid category.");
+      return;
+    }
+
     const treeId =
       decision === "false_negative"
         ? null
@@ -805,6 +837,7 @@ export function ResearcherValidationWorkspacePage() {
 
     setSaving(true);
     setError("");
+    setNotice("");
 
     try {
       await validationWorkflowService.saveDecision(
@@ -826,6 +859,9 @@ export function ResearcherValidationWorkspacePage() {
 
           corrected_geometry:
             decision === "corrected" &&
+            (correctionPointEdited ||
+              !Number.isFinite(observation?.longitude) ||
+              !Number.isFinite(observation?.latitude)) &&
             correctionPoint[0]
               ? {
                   type: "Point",
@@ -852,13 +888,19 @@ export function ResearcherValidationWorkspacePage() {
         },
       );
 
+      setNotice("Detection updated.");
       await load();
     } catch (failure: unknown) {
-      setError(
-        failure instanceof Error
-          ? failure.message
-          : "Validation decision could not be saved.",
-      );
+      if (failure instanceof ApiError) {
+        const firstFieldError = Object.values(failure.fieldErrors).flat().find((msg) => msg.trim().length > 0);
+        setError(firstFieldError || failure.message);
+      } else {
+        setError(
+          failure instanceof Error
+            ? failure.message
+            : "Validation decision could not be saved.",
+        );
+      }
     } finally {
       setSaving(false);
     }
@@ -988,6 +1030,12 @@ export function ResearcherValidationWorkspacePage() {
           />
         ) : null}
 
+        {notice ? (
+          <section className="success-message" role="status" aria-live="polite">
+            {notice}
+          </section>
+        ) : null}
+
         {loading ? (
           <LoadingState>
             Loading mission observations and field
@@ -1104,7 +1152,7 @@ export function ResearcherValidationWorkspacePage() {
                               {item.tree_code}
                             </strong>
 
-                            <div className="shrink-0">
+                            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
                               <StatusBadge
                                 status={
                                   item.match_state ??
@@ -1117,13 +1165,15 @@ export function ResearcherValidationWorkspacePage() {
                           <p
                             className="mt-2 min-w-0 truncate text-xs font-medium text-slate-700"
                             title={`${
+                              (item.species_id ? speciesNameById.get(item.species_id) : null) ??
                               item.species ??
                               "Unknown species"
                             } · ${pct(
                               item.detection_confidence,
                             )}`}
                           >
-                            {item.species ??
+                            {(item.species_id ? speciesNameById.get(item.species_id) : null) ??
+                              item.species ??
                               "Unknown species"}{" "}
                             ·{" "}
                             {pct(
@@ -1136,11 +1186,10 @@ export function ResearcherValidationWorkspacePage() {
                               item.height_m,
                               "m",
                             )}{" "}
-                            · approximately{" "}
-                            {measured(
-                              item.estimated_age_years,
-                              "years",
-                            )}
+                            · {formatAgeEstimate(item.estimated_age_years)}
+                          </p>
+                          <p className="mt-1 break-words text-[11px] font-medium text-slate-600">
+                            {validationConditionLabel(item.validation_status)}
                           </p>
                         </button>
                       );
@@ -1608,18 +1657,23 @@ export function ResearcherValidationWorkspacePage() {
                         <p
                           className="mt-1 truncate text-xs text-slate-600"
                           title={`${
+                            (observation.species_id ? speciesNameById.get(observation.species_id) : null) ??
                             observation.species ??
                             "Unknown"
                           } · ${pct(
                             observation.detection_confidence,
                           )}`}
                         >
-                          {observation.species ??
+                          {(observation.species_id ? speciesNameById.get(observation.species_id) : null) ??
+                            observation.species ??
                             "Unknown"}{" "}
                           ·{" "}
                           {pct(
                             observation.detection_confidence,
                           )}
+                        </p>
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {formatAgeEstimate(observation.estimated_age_years)} · {validationConditionLabel(observation.validation_status)}
                         </p>
                       </>
                     ) : (
@@ -1838,9 +1892,10 @@ export function ResearcherValidationWorkspacePage() {
                         label="Correction point"
                         mode="point"
                         value={correctionPoint}
-                        onChange={
-                          setCorrectionPoint
-                        }
+                        onChange={(next) => {
+                          setCorrectionPoint(next);
+                          setCorrectionPointEdited(true);
+                        }}
                       />
                     </div>
                   </div>
@@ -1994,15 +2049,25 @@ export function ResearcherValidationWorkspacePage() {
                               >
                                 {match.field_code ??
                                   "No field match"}
+                                {match.accepted_species_id
+                                  ? ` · Verified: ${speciesNameById.get(match.accepted_species_id) ?? match.accepted_species_id}`
+                                  : ""}
                               </span>
                             </td>
 
                             <td className="whitespace-nowrap px-5 py-4">
-                              <StatusBadge
-                                status={
-                                  match.decision
-                                }
-                              />
+                              <div className="flex flex-col items-start gap-1">
+                                <StatusBadge
+                                  status={
+                                    match.decision
+                                  }
+                                />
+                                {["matched", "corrected"].includes(match.decision) ? (
+                                  <span className="text-[11px] font-medium text-emerald-700">
+                                    Manually verified
+                                  </span>
+                                ) : null}
+                              </div>
                             </td>
 
                             <td className="whitespace-nowrap px-5 py-4 text-slate-700">
@@ -2026,10 +2091,25 @@ export function ResearcherValidationWorkspacePage() {
                               )}
                             </td>
 
-                            <td className="whitespace-nowrap px-5 py-4 text-xs text-slate-500">
-                              {match.tree_observation_id
-                                ? "Original evidence retained"
-                                : "No AI record"}
+                            <td className="px-5 py-4 text-xs text-slate-600">
+                              {match.tree_observation_id ? (() => {
+                                const orig = match.original_prediction;
+                                const origSpeciesId = typeof orig.species_id === "string" ? orig.species_id : null;
+                                const origSpeciesName = origSpeciesId
+                                  ? (speciesNameById.get(origSpeciesId) ?? origSpeciesId)
+                                  : "Unclassified";
+                                const origConf = orig.detection_confidence != null ? pct(Number(orig.detection_confidence)) : null;
+                                return (
+                                  <div className="flex flex-col gap-0.5">
+                                    <span>
+                                      AI: {origSpeciesName}{origConf ? ` · ${origConf}` : ""}
+                                    </span>
+                                    <span className="text-[11px] text-slate-400">
+                                      Original evidence retained
+                                    </span>
+                                  </div>
+                                );
+                              })() : "No AI record"}
                             </td>
                           </tr>
                         ),

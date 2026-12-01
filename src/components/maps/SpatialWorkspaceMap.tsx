@@ -118,9 +118,37 @@ export function SpatialWorkspaceMap({
         onEachFeature={(feature, target) => {
           const properties = feature.properties ?? {};
           const title = properties.name ?? properties.tree_code ?? properties.flight_code ?? layer.label;
-          const detail = Object.entries(properties).slice(0, 7)
-            .map(([key, value]) => `${escapeHtml(key.replaceAll("_", " "))}: ${escapeHtml(value)}`).join("<br>");
-          target.bindPopup(`<strong>${escapeHtml(title)}</strong><br>${detail}`);
+          if (properties.tree_observation_id || properties.tree_code) {
+            const coords = feature.geometry?.type === "Point" && Array.isArray(feature.geometry.coordinates) && feature.geometry.coordinates.length >= 2
+              ? `${Number(feature.geometry.coordinates[1]).toFixed(6)}, ${Number(feature.geometry.coordinates[0]).toFixed(6)}`
+              : "Unavailable";
+            const speciesLabel = properties.species_name ?? properties.species ?? properties.final_species_id ?? "Unclassified";
+            const confRaw = properties.detection_confidence ?? properties.confidence;
+            const confLabel = confRaw != null && confRaw !== "" ? `${(Number(confRaw) * 100).toFixed(1)}%` : "Unavailable";
+            const heightRaw = properties.final_height_meters ?? properties.height_m;
+            const heightLabel = heightRaw != null && heightRaw !== "" ? `${Number(heightRaw).toFixed(2)} m` : "Unavailable";
+            const ageRaw = properties.final_estimated_age_years ?? properties.estimated_age_years;
+            const ageLabel = ageRaw != null && ageRaw !== ""
+              ? `Estimated: ${Number(ageRaw).toFixed(2)} years (Allometric Canopy-Height Model)`
+              : "Age estimate not available";
+            const isVerified = ["validated", "corrected"].includes(String(properties.validation_status ?? ""));
+            const conditionLabel = isVerified
+              ? "Manually verified"
+              : "Not validated - field verification required";
+            const lines = [
+              `Coordinates: ${escapeHtml(coords)}`,
+              `Category: ${escapeHtml(speciesLabel)}`,
+              `Confidence: ${escapeHtml(confLabel)}`,
+              `Canopy height: ${escapeHtml(heightLabel)}`,
+              `Age estimate: ${escapeHtml(ageLabel)}`,
+              `Condition: ${escapeHtml(conditionLabel)}`,
+            ];
+            target.bindPopup(`<strong>${escapeHtml(title)}</strong><br>${lines.join("<br>")}`);
+          } else {
+            const detail = Object.entries(properties).slice(0, 7)
+              .map(([key, value]) => `${escapeHtml(key.replaceAll("_", " "))}: ${escapeHtml(value)}`).join("<br>");
+            target.bindPopup(`<strong>${escapeHtml(title)}</strong><br>${detail}`);
+          }
           if (onFeatureClick) {
             target.on("click", () => onFeatureClick(feature as Feature, layer));
           }
