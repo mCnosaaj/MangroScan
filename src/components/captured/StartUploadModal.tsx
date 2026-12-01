@@ -1,5 +1,6 @@
 import { AlertCircle, CheckCircle2, FileVideo, Loader2, Upload } from "lucide-react";
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { ApiError } from "../../api/client";
 import { operationsApi, type FlightResource, type MissionResource } from "../../api/operations";
 import { useApp } from "../../context/AppContext";
 import type { CapturedAsset } from "../../types";
@@ -23,6 +24,14 @@ const CATEGORY_OPTIONS: { value: UploadCategory; label: string }[] = [
   { value: "media_assets", label: "RGB Images" },
   { value: "sensor_datasets", label: "LiDAR / depth / GPS-IMU" },
 ];
+
+function formatUploadError(failure: unknown, fallback: string): string {
+  if (failure instanceof ApiError) {
+    const firstFieldError = Object.values(failure.fieldErrors).flat().find((msg) => msg.trim().length > 0);
+    if (firstFieldError) return firstFieldError;
+  }
+  return failure instanceof Error ? failure.message : fallback;
+}
 
 function humanFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -289,7 +298,7 @@ export function StartUploadModal({
         });
         close();
       } catch (failure) {
-        setError(failure instanceof Error ? failure.message : "The video upload could not be finalized.");
+        setError(formatUploadError(failure, "The video upload could not be finalized."));
       } finally {
         setSubmitting(false);
       }
@@ -325,7 +334,7 @@ export function StartUploadModal({
         }
         close();
       } catch (failure) {
-        setError(failure instanceof Error ? failure.message : "The upload could not be finalized.");
+        setError(formatUploadError(failure, "The upload could not be finalized."));
       } finally {
         setSubmitting(false);
       }
@@ -363,19 +372,21 @@ export function StartUploadModal({
         }
         close();
       } catch (failure) {
-        setError(failure instanceof Error ? failure.message : "The upload could not be finalized.");
+        setError(formatUploadError(failure, "The upload could not be finalized."));
       } finally {
         setSubmitting(false);
       }
     }
   };
 
+  const selectedMission = missions.find((m) => m.mission_id === selectedMissionId);
+  const isMissionEligible = selectedMission ? !["failed", "cancelled"].includes(selectedMission.status) : true;
   const selectedFlight = flights.find((f) => f.flight_session_id === selectedFlightId);
   const isFlightEligible = selectedFlight ? ["flying", "completed"].includes(selectedFlight.status) : false;
 
   const isFormValid = (() => {
     if (!selectedMissionId || !selectedFlightId || !flightCode) return false;
-    if (!isFlightEligible) return false;
+    if (!isMissionEligible || !isFlightEligible) return false;
     if (category === "video_telemetry") {
       return Boolean(videoFile && srtFile);
     }
@@ -479,6 +490,23 @@ export function StartUploadModal({
             </small>
           )}
         </label>
+
+        {/* Ineligible mission warning */}
+        {selectedMission && !isMissionEligible && (
+          <div className="field--wide">
+            <div className="upload-telemetry-card upload-telemetry-card--warning">
+              <AlertCircle className="upload-telemetry-card__icon" size={18} />
+              <div className="upload-telemetry-card__content">
+                <span className="upload-telemetry-card__title">
+                  Ineligible Mission: {selectedMission.mission_code} ({selectedMission.status.toUpperCase()})
+                </span>
+                <span className="upload-telemetry-card__subtitle">
+                  Images cannot be added to a mission with status {selectedMission.status}.
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Ineligible flight warning */}
         {selectedFlight && !isFlightEligible && (
@@ -682,6 +710,8 @@ export function StartUploadModal({
           <Button disabled={submitting || !isFormValid} icon={<Upload size={16} />} type="submit">
             {submitting
               ? (uploadProgress !== null ? `Uploading (${uploadProgress}%)...` : "Finalizing...")
+              : selectedMission && !isMissionEligible
+              ? `Mission Status Is ${selectedMission.status}`
               : selectedFlight && !isFlightEligible
               ? "Flight Must Be Flying or Completed"
               : "Upload Dataset"}

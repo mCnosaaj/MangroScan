@@ -1,3 +1,4 @@
+import type { Point } from "geojson";
 import { mediaApi, normalizeStorageUrl, type MediaResource } from "../api/media";
 import { operationsApi, type FlightResource, type MissionResource } from "../api/operations";
 import { surveyPlanningApi } from "../api/surveyPlanning";
@@ -85,6 +86,10 @@ async function contexts(): Promise<MediaContext[]> {
 }
 
 export const researcherMediaService = {
+  invalidate(): Promise<void> {
+    return queryClient.invalidateQueries({ queryKey: ["capturedAssets"] });
+  },
+
   async list(): Promise<CapturedAsset[]> {
     return queryClient.fetchQuery({
       queryKey: ["capturedAssets", "all"],
@@ -138,6 +143,16 @@ export const researcherMediaService = {
 
   async updateQuality(mediaId: string, qualityStatus: MediaResource["quality_status"], notes?: string): Promise<void> {
     await mediaApi.updateMediaQuality(mediaId, { quality_status: qualityStatus, notes });
+    await queryClient.invalidateQueries({ queryKey: ["capturedAssets"] });
+  },
+
+  async updateLocation(mediaId: string, captureLocation: Point): Promise<MediaResource> {
+    const updated = await mediaApi.updateMediaLocation(mediaId, {
+      capture_location: captureLocation,
+      location_source: "manual",
+    });
+    await queryClient.invalidateQueries({ queryKey: ["capturedAssets"] });
+    return updated;
   },
 
   async process(_input: { mediaId: string; serviceId: string; capability: AiCapability; retryOfJobId?: string }): Promise<AiInferenceResponse> {

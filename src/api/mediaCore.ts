@@ -99,6 +99,7 @@ export function createMediaApi(client: ApiClient) {
     getMedia: (id: string) => unwrap(client.request<Envelope<MediaResource>>(`/media/${id}`)),
     getDownloadUrl: (id: string) => unwrap(client.request<Envelope<{ url: string; expires_at: string }>>(`/media/${id}/download`, { method: "POST" })),
     updateMediaQuality: (id: string, body: { quality_score?: number; quality_status: MediaResource["quality_status"]; notes?: string }) => unwrap(client.request<Envelope<MediaResource>>(`/media/${id}/quality`, { method: "PATCH", body })),
+    updateMediaLocation: (id: string, body: { capture_location: Point; location_source?: "manual" | "exif" | "srt" }) => unwrap(client.request<Envelope<MediaResource>>(`/media/${id}`, { method: "PATCH", body })),
     deleteMedia: (id: string) => client.request<void>(`/media/${id}`, { method: "DELETE" }),
     initiateSensorUpload: (flightId: string, body: SensorUploadWrite, idempotencyKey: string) => unwrap(client.request<Envelope<UploadSession>>(`/flights/${flightId}/sensor-datasets/uploads`, { method: "POST", body, idempotencyKey })),
     finalizeSensorUpload: (uploadId: string, body: { checksum_sha256?: string }, idempotencyKey: string) => unwrap(client.request<Envelope<SensorDatasetResource>>(`/sensor-datasets/uploads/${uploadId}/complete`, { method: "POST", body, idempotencyKey })),
