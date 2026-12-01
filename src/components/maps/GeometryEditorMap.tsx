@@ -1,5 +1,5 @@
 import L from "leaflet";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CircleMarker,
   GeoJSON,
@@ -81,20 +81,36 @@ export function GeometryEditorMap({
   );
   const validValue = useMemo(() => value.filter(isFiniteCoordinate), [value]);
   const latLngs = validValue.map(([longitude, latitude]) => [latitude, longitude] as [number, number]);
+  const externalPoint = validValue[0];
+  const externalLng = externalPoint?.[0];
+  const externalLat = externalPoint?.[1];
+  const lastPointKeyRef = useRef<string>("");
+
   useEffect(() => {
     if (mode !== "point") return;
-    const [longitude, latitude] = validValue[0] ?? [];
-    if (latitude == null ? latitudeInput !== "" : Number(latitudeInput) !== latitude) {
-      setLatitudeInput(latitude == null ? "" : String(latitude));
-    }
-    if (longitude == null ? longitudeInput !== "" : Number(longitudeInput) !== longitude) {
-      setLongitudeInput(longitude == null ? "" : String(longitude));
-    }
-  }, [mode, validValue, latitudeInput, longitudeInput]);
+    const nextKey = externalLat != null && externalLng != null ? `${externalLat},${externalLng}` : "";
+    if (nextKey === lastPointKeyRef.current) return;
+    lastPointKeyRef.current = nextKey;
+    setLatitudeInput(externalLat == null ? "" : String(externalLat));
+    setLongitudeInput(externalLng == null ? "" : String(externalLng));
+  }, [mode, externalLat, externalLng]);
 
-  const updatePoint = (latitudeText: string, longitudeText: string) => {
+  const updatePoint = (rawLatitudeText: string, rawLongitudeText: string) => {
+    let latitudeText = rawLatitudeText;
+    let longitudeText = rawLongitudeText;
+
+    // Convenience: if user pastes "lat, lng" (e.g. from Google Maps) into Latitude field
+    if (latitudeText.includes(",")) {
+      const parts = latitudeText.split(",").map((p) => p.trim()).filter(Boolean);
+      if (parts.length === 2 && !Number.isNaN(Number(parts[0])) && !Number.isNaN(Number(parts[1]))) {
+        latitudeText = parts[0];
+        longitudeText = parts[1];
+      }
+    }
+
     setLatitudeInput(latitudeText);
     setLongitudeInput(longitudeText);
+
     const latitude = Number(latitudeText);
     const longitude = Number(longitudeText);
     if (
@@ -106,7 +122,13 @@ export function GeometryEditorMap({
       && latitude <= 90
       && longitude >= -180
       && longitude <= 180
-    ) onChange([[longitude, latitude]]);
+    ) {
+      lastPointKeyRef.current = `${latitude},${longitude}`;
+      onChange([[longitude, latitude]]);
+    } else if (latitudeText.trim() === "" && longitudeText.trim() === "" && validValue.length > 0) {
+      lastPointKeyRef.current = "";
+      onChange([]);
+    }
   };
   return <section className="geometry-editor" aria-label={label} data-testid="geometry-editor">
     <div className="geometry-editor__instructions">
@@ -172,11 +194,11 @@ export function GeometryEditorMap({
       {mode === "point" ? <div className="geometry-editor__coordinates">
         <label>
           <span>Latitude</span>
-          <input aria-label="Latitude" max="90" min="-90" placeholder="Latitude" step="any" type="number" value={latitudeInput} onChange={(event) => updatePoint(event.target.value, longitudeInput)} />
+          <input aria-label="Latitude" inputMode="decimal" placeholder="e.g. 9.074296" type="text" value={latitudeInput} onChange={(event) => updatePoint(event.target.value, longitudeInput)} />
         </label>
         <label>
           <span>Longitude</span>
-          <input aria-label="Longitude" max="180" min="-180" placeholder="Longitude" step="any" type="number" value={longitudeInput} onChange={(event) => updatePoint(latitudeInput, event.target.value)} />
+          <input aria-label="Longitude" inputMode="decimal" placeholder="e.g. 123.154055" type="text" value={longitudeInput} onChange={(event) => updatePoint(latitudeInput, event.target.value)} />
         </label>
       </div> : validValue.length > 0 && <code>{validValue.map(([lng, lat]) => `${lat.toFixed(6)}, ${lng.toFixed(6)}`).join(" · ")}</code>}
     </div>
