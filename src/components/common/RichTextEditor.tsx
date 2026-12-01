@@ -1,6 +1,6 @@
 import Placeholder from "@tiptap/extension-placeholder";
 import { Markdown } from "@tiptap/markdown";
-import { EditorContent, useEditor, useEditorState } from "@tiptap/react";
+import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { Bold, Heading2, Italic, Link2, List, ListOrdered, Redo2, Undo2, Unlink } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -24,6 +24,15 @@ function isAllowedMarkdownUrl(value: string) {
 
 function safeMarkdownUrl(value: string) {
   return isAllowedMarkdownUrl(value) ? value : "";
+}
+
+function syncAriaInvalid(targetEditor: Editor | null, invalid: boolean) {
+  if (!targetEditor || targetEditor.isDestroyed) return;
+  try {
+    targetEditor.view.dom.setAttribute("aria-invalid", invalid ? "true" : "false");
+  } catch {
+    // TipTap attaches editorView asynchronously via <EditorContent />; onMount syncs once mounted.
+  }
 }
 
 export interface RichTextEditorProps {
@@ -54,12 +63,16 @@ export function RichTextEditor({
   const descriptionId = useId();
   const limitRestorePending = useRef(false);
   const onChangeRef = useRef(onChange);
+  const isViewMounted = useRef(false);
   const lastAcceptedValue = useRef(value);
   const [sourceLength, setSourceLength] = useState(value.length);
   const [limitMessage, setLimitMessage] = useState("");
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkValue, setLinkValue] = useState("");
   const [linkError, setLinkError] = useState("");
+  const ariaInvalid = Boolean(error || limitMessage);
+  const ariaInvalidRef = useRef(ariaInvalid);
+  ariaInvalidRef.current = ariaInvalid;
 
   useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
 
@@ -86,11 +99,19 @@ export function RichTextEditor({
     editorProps: {
       attributes: {
         "aria-describedby": descriptionId,
+        "aria-invalid": ariaInvalid ? "true" : "false",
         "aria-label": ariaLabel,
         "aria-multiline": "true",
         ...(id ? { id } : {}),
         role: "textbox",
       },
+    },
+    onMount: ({ editor: mountedEditor }) => {
+      isViewMounted.current = true;
+      syncAriaInvalid(mountedEditor, ariaInvalidRef.current);
+    },
+    onUnmount: () => {
+      isViewMounted.current = false;
     },
     onUpdate: ({ editor: currentEditor }) => {
       const nextValue = currentEditor.getMarkdown();
@@ -138,13 +159,15 @@ export function RichTextEditor({
   });
 
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || editor.isDestroyed) return;
     editor.setEditable(!disabled);
-    editor.view.dom.setAttribute("aria-invalid", error || limitMessage ? "true" : "false");
-  }, [disabled, editor, error, limitMessage]);
+    if (isViewMounted.current) {
+      syncAriaInvalid(editor, ariaInvalid);
+    }
+  }, [ariaInvalid, disabled, editor]);
 
   useEffect(() => {
-    if (!editor || editor.getMarkdown() === value) return;
+    if (!editor || editor.isDestroyed || editor.getMarkdown() === value) return;
     limitRestorePending.current = false;
     lastAcceptedValue.current = value;
     setSourceLength(value.length);
