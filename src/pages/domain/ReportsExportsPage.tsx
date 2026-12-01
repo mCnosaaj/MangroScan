@@ -134,11 +134,17 @@ export function ReportsExportsPage() {
       setBusy("");
     }
   };
-  const exportCsv = async () => {
+  const exportCsv = async (includeComparison = false) => {
     if (!detail) return;
-    setBusy("export-csv"); setError("");
+    setBusy(includeComparison ? "export-csv-audit" : "export-csv");
+    setError("");
     try {
-      const fileName = await downloadReportCsvFile(detail.report.report_id, `${detail.source_summary.mission.mission_code}-detections.csv`);
+      const suffix = includeComparison ? "detections-ai-vs-manual.csv" : "detections.csv";
+      const fileName = await downloadReportCsvFile(
+        detail.report.report_id,
+        `${detail.source_summary.mission.mission_code}-${suffix}`,
+        includeComparison,
+      );
       showToast(`Exported CSV file ${fileName}.`);
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "The CSV export could not be generated.");
@@ -230,7 +236,7 @@ export function ReportsExportsPage() {
               ? <RichTextEditor ariaLabel={`Report ${label.toLowerCase()}`} id={id} maxLength={20_000} onChange={setter} placeholder={placeholder} value={value}/>
               : <MarkdownContent emptyText={`No ${label.toLowerCase()} recorded.`} value={value}/>}</div>;
           })}
-        </div><div className="modal-actions">{canCreate && report.report_status === "draft" ? <><Button loading={busy === "update"} onClick={() => void updateDraft()}>Save draft</Button><Button loading={busy === "archive"} onClick={() => void archive()} variant="outline">Archive</Button></> : null}{canGenerate && report.report_status === "draft" ? <Button loading={busy === "generate"} onClick={() => void generatePdf()} variant="success">Generate PDF</Button> : null}<Button icon={<Download size={15}/>} loading={busy === "download-pdf"} onClick={() => void downloadPdf()} variant="outline">Download PDF</Button>{canExport ? <Button icon={<FileSpreadsheet size={15}/>} loading={busy === "export-csv"} onClick={() => void exportCsv()} variant="outline">Export CSV</Button> : null}{canApprove && report.report_status === "generated" ? <><Button loading={busy === "approved"} onClick={() => void decide("approved")} variant="success">Approve</Button><Button loading={busy === "rejected"} onClick={() => void decide("rejected")} variant="danger">Reject to draft</Button></> : null}</div>
+        </div><div className="modal-actions">{canCreate && report.report_status === "draft" ? <><Button loading={busy === "update"} onClick={() => void updateDraft()}>Save draft</Button><Button loading={busy === "archive"} onClick={() => void archive()} variant="outline">Archive</Button></> : null}{canGenerate && report.report_status === "draft" ? <Button loading={busy === "generate"} onClick={() => void generatePdf()} variant="success">Generate PDF</Button> : null}<Button icon={<Download size={15}/>} loading={busy === "download-pdf"} onClick={() => void downloadPdf()} variant="outline">Download PDF</Button>{canExport ? <><Button icon={<FileSpreadsheet size={15}/>} loading={busy === "export-csv"} onClick={() => void exportCsv(false)} variant="outline">Export CSV</Button><Button icon={<FileSpreadsheet size={15}/>} loading={busy === "export-csv-audit"} onClick={() => void exportCsv(true)} variant="outline">Export CSV (AI vs Manual)</Button></> : null}{canApprove && report.report_status === "generated" ? <><Button loading={busy === "approved"} onClick={() => void decide("approved")} variant="success">Approve</Button><Button loading={busy === "rejected"} onClick={() => void decide("rejected")} variant="danger">Reject to draft</Button></> : null}</div>
       </section>
       <section className="panel" data-testid="report-preview-section">
         <div className="panel__header">
@@ -248,7 +254,7 @@ export function ReportsExportsPage() {
               <div><dt>Location</dt><dd>{preview.mission.location || "Not available"}</dd></div>
               <div><dt>Survey date</dt><dd>{preview.mission.survey_date ? new Date(preview.mission.survey_date).toLocaleDateString() : "Not available"}</dd></div>
               <div><dt>Total detections</dt><dd>{preview.totals.total_detections}</dd></div>
-              <div><dt>Verification breakdown</dt><dd>{preview.totals.manually_verified} Manually verified · {preview.totals.ai_generated} AI-generated</dd></div>
+              <div><dt>Verification breakdown</dt><dd>{preview.totals.manually_verified} Manually verified · {preview.totals.ai_generated} AI-generated{preview.totals.rejected_count ? ` (${preview.totals.rejected_count} Rejected excluded)` : ""}</dd></div>
             </dl>
 
             <div className="dashboard-preview-grid">
@@ -294,13 +300,14 @@ export function ReportsExportsPage() {
                       <th>Mission ID</th>
                       <th>Image</th>
                       <th>Detection ID</th>
-                      <th>Category</th>
-                      <th>Confidence</th>
+                      <th>AI Category (Conf.)</th>
+                      <th>Verified Category</th>
                       <th>Verification Status</th>
+                      <th>Reviewed By / Date</th>
                       <th>Latitude</th>
                       <th>Longitude</th>
                       <th>Age Estimate</th>
-                      <th>Notes</th>
+                      <th>Notes / Rejection</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -309,20 +316,31 @@ export function ReportsExportsPage() {
                         <td>{det.mission_code}</td>
                         <td>{det.image_name ?? "Not available"}</td>
                         <td>{det.tree_code ?? det.tree_observation_id}</td>
-                        <td>{det.category}</td>
-                        <td>{det.confidence !== null ? det.confidence.toFixed(4) : "Not available"}</td>
                         <td>
-                          <span className={`status-badge status-badge--${det.verification_status === "Manually verified" ? "validated" : "pending"}`}>
-                            {det.verification_status}
+                          {det.ai_category ?? det.category}
+                          <small className="table-subtext">
+                            {(det.ai_confidence ?? det.confidence) !== null
+                              ? `${((det.ai_confidence ?? det.confidence)! * 100).toFixed(1)}%`
+                              : "N/A"}
+                          </small>
+                        </td>
+                        <td>{det.verified_category ?? (det.validation_status_raw !== "unvalidated" ? det.category : "Pending manual review")}</td>
+                        <td>
+                          <span className={`status-badge status-badge--${det.verification_status === "Manually verified" ? "validated" : det.requires_manual_verification || det.verification_status === "AI-generated - Unverified" ? "watch" : "pending"}`}>
+                            {det.verification_status_detailed ?? det.verification_status}
                           </span>
+                        </td>
+                        <td>
+                          {det.verified_by_name ?? "Not reviewed"}
+                          {det.verified_at ? <small className="table-subtext">{new Date(det.verified_at).toLocaleDateString()}</small> : null}
                         </td>
                         <td>{det.latitude !== null ? det.latitude.toFixed(6) : "Not available"}</td>
                         <td>{det.longitude !== null ? det.longitude.toFixed(6) : "Not available"}</td>
                         <td>{det.age_estimate_years !== null ? `${det.age_estimate_years} yrs` : "Not available"}</td>
-                        <td style={{ whiteSpace: "pre-wrap", minWidth: 160 }}>{det.notes ?? "Not available"}</td>
+                        <td style={{ whiteSpace: "pre-wrap", minWidth: 160 }}>{det.rejection_reason ?? det.notes ?? "Not available"}</td>
                       </tr>
                     ))}
-                    {preview.detections.length === 0 ? <tr><td colSpan={10}>No detections recorded for this mission.</td></tr> : null}
+                    {preview.detections.length === 0 ? <tr><td colSpan={11}>No active detections recorded for this mission.</td></tr> : null}
                   </tbody>
                 </table>
               </div>

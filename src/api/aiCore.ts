@@ -68,10 +68,12 @@ export interface ProcessingJobResource {
   flight_session_id?: string | null;
   job_type: "image_quality" | "detection" | "classification" | "photogrammetry" | "full_pipeline";
   job_status: "pending" | "queued" | "running" | "completed" | "failed" | "cancelled";
+  attempt_number?: number | null;
   input_summary?: Record<string, unknown> | unknown[] | null;
   output_summary?: Record<string, unknown> | unknown[] | null;
   started_at?: string | null;
   completed_at?: string | null;
+  failed_at?: string | null;
   error_message?: string | null;
   created_by?: string | null;
   created_at?: string;

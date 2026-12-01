@@ -561,6 +561,8 @@ export function ResearcherValidationWorkspacePage() {
 
   const [matchNotes, setMatchNotes] =
     useState("");
+  const [rejectionReason, setRejectionReason] =
+    useState("");
 
   const [
     acceptedSpecies,
@@ -830,6 +832,15 @@ export function ResearcherValidationWorkspacePage() {
       return;
     }
 
+    if (
+      decision === "false_positive" &&
+      !rejectionReason.trim() &&
+      !matchNotes.trim()
+    ) {
+      setError("A rejection reason is required when marking a detection as false positive / rejected.");
+      return;
+    }
+
     const treeId =
       decision === "false_negative"
         ? null
@@ -878,10 +889,15 @@ export function ResearcherValidationWorkspacePage() {
 
           notes:
             matchNotes ||
+            (decision === "false_positive" ? rejectionReason.trim() : "") ||
             `${decision.replaceAll(
               "_",
               " ",
             )} recorded in the Researcher validation workspace.`,
+          rejection_reason:
+            decision === "false_positive"
+              ? rejectionReason.trim() || matchNotes.trim()
+              : undefined,
 
           validation_evidence: {
             method:
@@ -890,11 +906,17 @@ export function ResearcherValidationWorkspacePage() {
             source:
               "researcher_validation_workspace",
             age_limitations: ageNotes,
+            ...(decision === "false_positive"
+              ? { rejection_reason: rejectionReason.trim() || matchNotes.trim() }
+              : {}),
           },
         },
       );
 
       setNotice("Detection updated.");
+      if (decision === "false_positive") {
+        setRejectionReason("");
+      }
       await load();
     } catch (failure: unknown) {
       if (failure instanceof ApiError) {
@@ -1783,10 +1805,13 @@ export function ResearcherValidationWorkspacePage() {
 
                 {observation && (
                   <DetectionVisualInspector
+                    aiCategory={observation.ai_category}
+                    aiConfidence={observation.ai_confidence}
                     boundingBox={observation.bounding_box}
                     compact
                     confidence={observation.detection_confidence}
                     crownPolygon={observation.crown_geometry}
+                    rejectionReason={observation.rejection_reason}
                     sourceFileName={observation.source_file_name}
                     sourceFileType={observation.source_file_type}
                     sourceMediaId={observation.source_media_id}
@@ -1796,6 +1821,9 @@ export function ResearcherValidationWorkspacePage() {
                       null
                     }
                     treeCode={observation.tree_code}
+                    validationStatus={observation.validation_status}
+                    verifiedAt={observation.verified_at}
+                    verifiedByName={observation.verified_by_name}
                   />
                 )}
 
@@ -1882,6 +1910,23 @@ export function ResearcherValidationWorkspacePage() {
                       value={matchNotes}
                       onChange={(event) =>
                         setMatchNotes(
+                          event.target.value,
+                        )
+                      }
+                    />
+                  </FormField>
+
+                  <FormField
+                    htmlFor="rejection-reason"
+                    label="Rejection reason (required for false positive)"
+                  >
+                    <input
+                      className={inputClassName}
+                      id="rejection-reason"
+                      placeholder="Why this AI detection is rejected (e.g. shadow, drift-wood, non-mangrove)"
+                      value={rejectionReason}
+                      onChange={(event) =>
+                        setRejectionReason(
                           event.target.value,
                         )
                       }
@@ -2102,6 +2147,10 @@ export function ResearcherValidationWorkspacePage() {
                                 {["matched", "corrected"].includes(match.decision) ? (
                                   <span className="text-[11px] font-medium text-emerald-700">
                                     Manually verified
+                                  </span>
+                                ) : match.decision === "false_positive" ? (
+                                  <span className="text-[11px] font-medium text-rose-700">
+                                    Rejected (excluded from active totals)
                                   </span>
                                 ) : null}
                               </div>

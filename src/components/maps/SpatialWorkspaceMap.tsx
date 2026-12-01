@@ -1,6 +1,6 @@
 import L from "leaflet";
-import { RotateCcw } from "lucide-react";
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { RotateCcw, X } from "lucide-react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { CircleMarker, GeoJSON, MapContainer, Marker, Polyline, Popup, Tooltip, useMap, useMapEvents } from "react-leaflet";
 import type { Feature, FeatureCollection, GeoJsonObject } from "geojson";
 import { MapInteractionController, MapInteractionGuard } from "./MapInteractionGuard";
@@ -218,14 +218,17 @@ function buildFeaturePopupContent({
 
 function ClusteredPointLayer({
   points,
+  expandedClusterKey,
+  onToggleCluster,
   onFeatureClick,
 }: {
   points: PointEntry[];
+  expandedClusterKey: string | null;
+  onToggleCluster: (bucketKey: string | null, items?: PointEntry[]) => void;
   onFeatureClick?: (feature: Feature, layer: SpatialLayer) => void;
 }) {
   const map = useMap();
   const [zoomVersion, setZoomVersion] = useState(0);
-  const [expandedClusterKey, setExpandedClusterKey] = useState<string | null>(null);
 
   useMapEvents({
     zoomend: () => setZoomVersion((v) => v + 1),
@@ -250,9 +253,9 @@ function ClusteredPointLayer({
   // Reset expanded cluster if dataset shrinks and no longer contains it
   useEffect(() => {
     if (expandedClusterKey && !clusters.some((c) => c.bucketKey === expandedClusterKey && c.items.length > 1)) {
-      setExpandedClusterKey(null);
+      onToggleCluster(null);
     }
-  }, [clusters, expandedClusterKey]);
+  }, [clusters, expandedClusterKey, onToggleCluster]);
 
   return (
     <>
@@ -267,7 +270,7 @@ function ClusteredPointLayer({
                 position={[item.lat, item.lng]}
               >
                 <Tooltip direction="top">Approximate location</Tooltip>
-                <Popup>
+                <Popup autoPanPadding={[24, 24]}>
                   {buildFeaturePopupContent({ feature: item.feature, layer: item.layer, isApproximate: true, onFeatureClick })}
                 </Popup>
               </Marker>
@@ -286,7 +289,7 @@ function ClusteredPointLayer({
               }}
               radius={["tree", "species", "height", "age"].includes(item.layer.id) ? 5 : 6}
             >
-              <Popup>
+              <Popup autoPanPadding={[24, 24]}>
                 {buildFeaturePopupContent({ feature: item.feature, layer: item.layer, isApproximate: false, onFeatureClick })}
               </Popup>
             </CircleMarker>
@@ -301,15 +304,15 @@ function ClusteredPointLayer({
           <Fragment key={`${bucketKey}-z${zoomVersion}`}>
             <Marker
               eventHandlers={{
-                click: () => setExpandedClusterKey(isExpanded ? null : bucketKey),
+                click: () => onToggleCluster(isExpanded ? null : bucketKey, items),
               }}
               icon={clusterBadgeIcon(items.length, isExpanded)}
               position={center}
             >
               <Tooltip direction="top">
                 {isExpanded
-                  ? `Cluster expanded (${items.length} detections) — click to collapse`
-                  : `${items.length} overlapping detections — click to expand`}
+                  ? `Collapse ${items.length} overlapping detections`
+                  : `Expand ${items.length} overlapping detections`}
               </Tooltip>
             </Marker>
 
@@ -336,7 +339,7 @@ function ClusteredPointLayer({
                     }}
                     radius={6}
                   >
-                    <Popup>
+                    <Popup autoPanPadding={[24, 24]}>
                       {buildFeaturePopupContent({
                         feature: item.feature,
                         layer: item.layer,
@@ -379,6 +382,13 @@ export function SpatialWorkspaceMap({
 }) {
   const [interactionEnabled, setInteractionEnabled] = useState(false);
   const [mapReady, setMapReady] = useState(false);
+  const [expandedClusterKey, setExpandedClusterKey] = useState<string | null>(null);
+  const [expandedClusterItems, setExpandedClusterItems] = useState<PointEntry[]>([]);
+
+  const handleToggleCluster = useCallback((bucketKey: string | null, items: PointEntry[] = []) => {
+    setExpandedClusterKey(bucketKey);
+    setExpandedClusterItems(bucketKey ? items : []);
+  }, []);
 
   const active = useMemo(
     () => layers
@@ -485,8 +495,7 @@ export function SpatialWorkspaceMap({
               if (approx) {
                 target.bindTooltip(`Approximate location · ${title}`, { sticky: true });
                 target.bindPopup(
-                  `<strong>${escapeHtml(title)}</strong><br><em>Approximate location</em>${
-                    props.area_hectares != null ? `<br>Area: ${escapeHtml(props.area_hectares)} ha` : ""
+                  `<strong>${escapeHtml(title)}</strong><br><em>Approximate location</em>${props.area_hectares != null ? `<br>Area: ${escapeHtml(props.area_hectares)} ha` : ""
                   }`,
                 );
               } else {
@@ -498,8 +507,52 @@ export function SpatialWorkspaceMap({
           />
         ))}
 
-        <ClusteredPointLayer onFeatureClick={onFeatureClick} points={pointEntries} />
+        <ClusteredPointLayer
+          expandedClusterKey={expandedClusterKey}
+          onFeatureClick={onFeatureClick}
+          onToggleCluster={handleToggleCluster}
+          points={pointEntries}
+        />
       </MapContainer>
+
+      {expandedClusterKey && expandedClusterItems.length > 1 && (
+        <aside className="spatial-cluster-popover" aria-label={`Expanded ${expandedClusterItems.length} overlapping detections`} data-testid="spatial-cluster-popover">
+          <div className="spatial-cluster-popover__header">
+            <strong>{expandedClusterItems.length} overlapping detections</strong>
+            <button
+              aria-label="Collapse overlapping detections"
+              className="spatial-cluster-popover__close"
+              onClick={() => handleToggleCluster(null)}
+              type="button"
+            >
+              <X size={13} />
+            </button>
+          </div>
+          <div className="spatial-cluster-popover__list">
+            {expandedClusterItems.map((entry) => {
+              const props = (entry.feature.properties ?? {}) as Record<string, unknown>;
+              const code = String(props.tree_code ?? props.name ?? "Detection");
+              const species = String(props.species_name ?? props.species ?? "Tree detection");
+              const confRaw = props.detection_confidence ?? props.confidence;
+              const conf = confRaw != null && confRaw !== "" ? `${(Number(confRaw) * 100).toFixed(1)}%` : null;
+              return (
+                <button
+                  key={entry.key}
+                  className="spatial-cluster-popover__item"
+                  onClick={() => onFeatureClick?.(entry.feature, entry.layer)}
+                  type="button"
+                >
+                  <span className="spatial-cluster-popover__item-meta">
+                    <strong>{code}</strong>
+                    <small>{species}</small>
+                  </span>
+                  {conf && <span className="status-badge status-badge--active">{conf}</span>}
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+      )}
 
       {!mapReady ? (
         <div className="map-panel__skeleton" aria-label="Map loading…" aria-busy="true">

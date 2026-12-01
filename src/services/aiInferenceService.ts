@@ -1,4 +1,5 @@
 import type { AiCapability, AiInferenceResponse } from "./fastApiTypes";
+import { generateUuid } from "../utils/uuid";
 
 export interface RunAiInferenceInput {
   serviceId: string;
@@ -10,7 +11,7 @@ export interface RunAiInferenceInput {
 }
 
 export function createInferenceRequestId(): string {
-  return crypto.randomUUID();
+  return generateUuid();
 }
 
 export async function runAiInference(

@@ -88,6 +88,19 @@ export function AIServiceManagementPage() {
         nextModels.map(async (model) => [model.model_id, (await aiApi.getModel(model.model_id)).versions] as const)
       );
       setVersionsByModel(Object.fromEntries(versionEntries));
+      const enabledServices = nextOverview.services.filter((svc) => svc.enabled);
+      if (enabledServices.length) {
+        void Promise.allSettled(
+          enabledServices.map(async (svc) => [svc.ai_service_id, await aiApi.testService(svc.ai_service_id)] as const)
+        ).then((results) => {
+          const entries = results
+            .filter((r): r is PromiseFulfilledResult<readonly [string, AiServiceHealthProbe]> => r.status === "fulfilled")
+            .map((r) => r.value);
+          if (entries.length) {
+            setHealthByService((current) => ({ ...current, ...Object.fromEntries(entries) }));
+          }
+        });
+      }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "AI service registry could not be loaded.");
     } finally {
@@ -486,12 +499,12 @@ export function AIServiceManagementPage() {
 
                           <h5 className="ai-engine-name">
                             {hasClassification
-                              ? (classifierModel?.model_name ?? "Mangrove Species Classification")
+                              ? (classifierModel?.model_name ?? "Integrated YOLO26-Seg Species Classification")
                               : "Species Classification (Not Configured)"}
                           </h5>
                           <p className="ai-engine-desc">
                             {hasClassification
-                              ? (classifierModel?.description ?? "Fine-grained deep taxonomic classifier discerning Rhizophora, Avicennia, Sonneratia, Bruguiera, and Ceriops with probabilistic confidence.")
+                              ? (classifierModel?.description ?? "Integrated YOLO26 instance segmentation classifier discerning Rhizophora, Avicennia, Sonneratia, Bruguiera, Ceriops, and Nypa with probabilistic confidence.")
                               : "Species classification is not configured in the active checkpoint. This inference node operates in dedicated tree detection & canopy counting mode."}
                           </p>
 
@@ -1051,7 +1064,7 @@ export function AIServiceManagementPage() {
             <AppInput
               id="edit-model-framework"
               value={editFramework}
-              placeholder="e.g. PyTorch, YOLOv8, ONNX"
+              placeholder="e.g. PyTorch, YOLO26-Seg, ONNX"
               onChange={(event) => setEditFramework(event.target.value)}
             />
           </AppFormField>

@@ -23,18 +23,20 @@ export function SystemHealthWidget({ compact = false, className = "" }: SystemHe
   const { checking, fastApiHealth, serviceStatus, overallStatus, refresh } = usePlatform();
   const [expanded, setExpanded] = useState(false);
 
-  const getStatusColor = (status: "operational" | "degraded" | "offline") => {
+  const getStatusColor = (status: "operational" | "degraded" | "disabled" | "offline") => {
     switch (status) {
       case "operational":
         return "var(--green, #10b981)";
       case "degraded":
         return "var(--amber, #f59e0b)";
+      case "disabled":
+        return "#6b7280";
       case "offline":
         return "var(--danger, #ef4444)";
     }
   };
 
-  const getStatusBadge = (status: "operational" | "degraded" | "offline") => {
+  const getStatusBadge = (status: "operational" | "degraded" | "disabled" | "offline") => {
     switch (status) {
       case "operational":
         return (
@@ -70,6 +72,24 @@ export function SystemHealthWidget({ compact = false, className = "" }: SystemHe
             }}
           >
             <AlertTriangle size={12} /> Degraded
+          </span>
+        );
+      case "disabled":
+        return (
+          <span
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 4,
+              fontSize: 12,
+              fontWeight: 600,
+              color: "#4b5563",
+              backgroundColor: "rgba(107, 114, 128, 0.12)",
+              padding: "2px 8px",
+              borderRadius: 999,
+            }}
+          >
+            <Activity size={12} /> Detection-Only
           </span>
         );
       case "offline":
@@ -125,22 +145,30 @@ export function SystemHealthWidget({ compact = false, className = "" }: SystemHe
       status: serviceStatus.fastApi,
     },
     {
-      name: "YOLO Tree Detection",
+      name: fastApiHealth?.microservices?.yolo_detection?.architecture
+        ? `YOLO26 Tree Segmentation (${fastApiHealth.microservices.yolo_detection.architecture})`
+        : "YOLO26 Tree Segmentation",
       desc: fastApiHealth?.microservices?.yolo_detection?.name
-        ? `${fastApiHealth.microservices.yolo_detection.name} (${fastApiHealth.microservices.yolo_detection.runtime || "ONNX"})`
+        ? `${fastApiHealth.microservices.yolo_detection.name} (${fastApiHealth.microservices.yolo_detection.task || fastApiHealth.microservices.yolo_detection.runtime || "PyTorch"})`
         : fastApiHealth?.models_loaded?.detection
-          ? "best.onnx (ONNX Runtime)"
+          ? "models/yolo26_mangrove_seg.pt (PyTorch Instance Segmentation)"
           : "Unloaded",
       icon: Sparkles,
       status: serviceStatus.yoloDetection,
     },
     {
       name: "Species Classification",
-      desc: fastApiHealth?.microservices?.species_classification?.name
-        ? `${fastApiHealth.microservices.species_classification.name} (${fastApiHealth.microservices.species_classification.device || "PyTorch"})`
-        : fastApiHealth?.models_loaded?.classification
-          ? "best.pt (PyTorch Device)"
-          : "Unloaded",
+      desc: fastApiHealth?.microservices?.species_classification?.loaded
+        ? `${fastApiHealth.microservices.species_classification.name} (${fastApiHealth.microservices.species_classification.runtime || fastApiHealth.microservices.species_classification.device || "PyTorch"}${
+            fastApiHealth.microservices.species_classification.classes_count
+              ? ` · ${fastApiHealth.microservices.species_classification.classes_count} taxa`
+              : ""
+          })`
+        : fastApiHealth?.models_loaded?.classification || serviceStatus.speciesClassification === "operational"
+          ? "Integrated via YOLO26-Seg (PyTorch)"
+          : serviceStatus.speciesClassification === "disabled"
+            ? "Optional model not configured"
+            : "Unloaded",
       icon: Activity,
       status: serviceStatus.speciesClassification,
     },

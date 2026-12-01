@@ -4,6 +4,7 @@ import { operationsApi, type FlightResource } from "../api/operations";
 import type { CapturedAsset } from "../types";
 import { formatLatLng, parseLatLng } from "../utils/geo";
 import { isVideoFile, parseSrtContent } from "../utils/srtParser";
+import { generateUuid } from "../utils/uuid";
 import type { Actor } from "./crudService";
 
 type DatasetType = SensorDatasetResource["dataset_type"];
@@ -270,9 +271,9 @@ export const capturedAssetsService = {
         file_size_bytes: input.file.size,
         capture_location: captureLocation,
         metadata,
-      }, crypto.randomUUID());
+      }, generateUuid());
       await uploadBytes(session.upload_url, input.file, input.onProgress);
-      const finalized = await mediaApi.finalizeMediaUpload(session.upload_id, {}, crypto.randomUUID());
+      const finalized = await mediaApi.finalizeMediaUpload(session.upload_id, {}, generateUuid());
       const asset = mediaEntity(finalized, flight.flight_code);
       return { id: asset.id, failed: false, asset };
     }
@@ -286,9 +287,9 @@ export const capturedAssetsService = {
       file_size_bytes: input.file.size,
       spatial_reference: "EPSG:4326",
       metadata: input.altitude !== undefined ? { altitude_m: input.altitude } : undefined,
-    }, crypto.randomUUID());
+    }, generateUuid());
     await uploadBytes(session.upload_url, input.file);
-    const finalized = await mediaApi.finalizeSensorUpload(session.upload_id, {}, crypto.randomUUID());
+    const finalized = await mediaApi.finalizeSensorUpload(session.upload_id, {}, generateUuid());
     const asset = sensorEntity(finalized, flight.flight_code, input.file.size);
     finalizedSensorDatasets.set(asset.id, asset);
     return { id: asset.id, failed: false, asset };

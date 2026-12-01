@@ -41,9 +41,13 @@ import { DetectionVisualInspector } from "../../components/evidence/DetectionVis
 import { SpatialWorkspaceMap, type SpatialLayer } from "../../components/maps/SpatialWorkspaceMap";
 import { hardwareApi } from "../../api/hardware";
 import { operationsApi } from "../../api/operations";
+import { queryClient } from "../../lib/queryClient";
+import { queryKeys, STALE_TIME } from "../../lib/queryKeys";
 import {
   getAnalysisPayload,
   getResearcherAnalysisScopes,
+  invalidateAnalysisCache,
+  type AnalysisFilters,
   type AnalysisKind,
   type AnalysisPayload,
   type AnalysisRecord,
@@ -242,12 +246,11 @@ export function AIAnalysisPage() {
   const copy = COPY[kind];
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [scope, setScope] = useState<ResearcherAnalysisScope | null>(null);
+  const cachedScope = queryClient.getQueryData<ResearcherAnalysisScope>(["analysis-scopes"]);
+  const [scope, setScope] = useState<ResearcherAnalysisScope | null>(cachedScope ?? null);
   const [scopeError, setScopeError] = useState("");
-  const [scopeLoading, setScopeLoading] = useState(true);
-  const [payload, setPayload] = useState<AnalysisPayload | null>(null);
+  const [scopeLoading, setScopeLoading] = useState(!cachedScope);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
   const [hasLidarSensor, setHasLidarSensor] = useState<boolean | null>(null);
   const [inspectedRecord, setInspectedRecord] = useState<AnalysisRecord | null>(null);
 
@@ -264,17 +267,40 @@ export function AIAnalysisPage() {
   const page = asNumber(searchParams.get("page"), 1);
   const pageSize = asNumber(searchParams.get("pageSize"), 25);
 
-  const loadScopes = () => {
-    setScopeLoading(true);
+  const analysisFilters = useMemo<AnalysisFilters>(() => ({
+    missionId,
+    flightId: flightId || undefined,
+    modelVersionId: modelVersionId || undefined,
+    dateFrom: dateFrom || undefined,
+    dateTo: dateTo || undefined,
+    validationStatus: validationStatus || undefined,
+    speciesFilter: speciesFilter || undefined,
+    confidenceMin: confidenceMin ? Number(confidenceMin) / 100 : undefined,
+    confidenceMax: confidenceMax ? Number(confidenceMax) / 100 : undefined,
+    page,
+    pageSize,
+  }), [confidenceMax, confidenceMin, dateFrom, dateTo, flightId, missionId, modelVersionId, page, pageSize, speciesFilter, validationStatus]);
+
+  const cachedPayload = missionId
+    ? queryClient.getQueryData<AnalysisPayload>(["analysis-payload", kind, analysisFilters])
+    : undefined;
+  const [rawPayload, setPayload] = useState<AnalysisPayload | null>(cachedPayload ?? null);
+  const payload = rawPayload?.kind === kind ? rawPayload : (cachedPayload ?? null);
+  const [loading, setLoading] = useState(Boolean(missionId && !cachedPayload));
+
+  const loadScopes = (forceRefresh = false) => {
+    const existing = forceRefresh ? undefined : queryClient.getQueryData<ResearcherAnalysisScope>(["analysis-scopes"]);
+    if (!existing) setScopeLoading(true);
     setScopeError("");
-    void getResearcherAnalysisScopes()
+    void (forceRefresh ? queryClient.invalidateQueries({ queryKey: ["analysis-scopes"] }) : Promise.resolve())
+      .then(() => getResearcherAnalysisScopes())
       .then(setScope)
       .catch((failure: unknown) => setScopeError(failure instanceof Error ? failure.message : "Analysis scopes unavailable"))
       .finally(() => setScopeLoading(false));
   };
-  useEffect(loadScopes, []);
+  useEffect(() => { loadScopes(false); }, []);
 
-  // Check hardware for LiDAR sensors
+  // Check hardware for LiDAR sensors using cached React Query keys
   useEffect(() => {
     if (!missionId) {
       setHasLidarSensor(null);
@@ -283,13 +309,25 @@ export function AIAnalysisPage() {
     let current = true;
     void (async () => {
       try {
-        const flights = await operationsApi.listFlights(missionId, { per_page: 50 });
+        const flights = await queryClient.fetchQuery({
+          queryKey: queryKeys.missions.flights(missionId),
+          queryFn: () => operationsApi.listFlights(missionId, { per_page: 50 }),
+          staleTime: STALE_TIME.STANDARD,
+        });
         const droneIds = Array.from(new Set(flights.map((f) => f.drone_id).filter(Boolean)));
         if (!droneIds.length) {
           if (current) setHasLidarSensor(false);
           return;
         }
-        const droneDetails = await Promise.all(droneIds.map((id) => hardwareApi.getDrone(id).catch(() => null)));
+        const droneDetails = await Promise.all(
+          droneIds.map((id) =>
+            queryClient.fetchQuery({
+              queryKey: queryKeys.drones.detail(id),
+              queryFn: () => hardwareApi.getDrone(id),
+              staleTime: STALE_TIME.REFERENCE,
+            }).catch(() => null),
+          ),
+        );
         const hasLidar = droneDetails.some((d) => d?.sensors.some((s) => s.sensor_type === "lidar" || s.sensor_type.toLowerCase().includes("lidar")));
         if (current) setHasLidarSensor(hasLidar);
       } catch {
@@ -305,28 +343,31 @@ export function AIAnalysisPage() {
   );
   const selectedMission = scope?.missions.find((mission) => mission.mission_id === missionId);
 
+  const reloadAnalysisPayload = () => {
+    if (!missionId) return;
+    void invalidateAnalysisCache(missionId).then(() => getAnalysisPayload(kind, analysisFilters)).then((result) => {
+      setPayload(result);
+    });
+  };
+
   useEffect(() => {
     if (!missionId) {
       setPayload(null);
+      setLoading(false);
       setError("");
       return;
     }
     let current = true;
-    setLoading(true);
+    const warm = queryClient.getQueryData<AnalysisPayload>(["analysis-payload", kind, analysisFilters]);
+    if (warm) {
+      setPayload(warm);
+      setLoading(false);
+    } else {
+      setPayload(null);
+      setLoading(true);
+    }
     setError("");
-    void getAnalysisPayload(kind, {
-      missionId,
-      flightId: flightId || undefined,
-      modelVersionId: modelVersionId || undefined,
-      dateFrom: dateFrom || undefined,
-      dateTo: dateTo || undefined,
-      validationStatus: validationStatus || undefined,
-      speciesFilter: speciesFilter || undefined,
-      confidenceMin: confidenceMin ? Number(confidenceMin) / 100 : undefined,
-      confidenceMax: confidenceMax ? Number(confidenceMax) / 100 : undefined,
-      page,
-      pageSize,
-    }).then((result) => {
+    void getAnalysisPayload(kind, analysisFilters).then((result) => {
       if (current) setPayload(result);
     }).catch((failure: unknown) => {
       if (current) setError(failure instanceof Error ? failure.message : "Analysis could not be loaded");
@@ -334,7 +375,7 @@ export function AIAnalysisPage() {
       if (current) setLoading(false);
     });
     return () => { current = false; };
-  }, [confidenceMax, confidenceMin, dateFrom, dateTo, flightId, kind, missionId, modelVersionId, page, pageSize, speciesFilter, validationStatus]);
+  }, [analysisFilters, kind, missionId]);
 
   const updateParams = (changes: Record<string, string | null>, resetPage = true) => {
     const next = new URLSearchParams(searchParams);
@@ -466,7 +507,7 @@ export function AIAnalysisPage() {
             <strong>Mission options could not be loaded</strong>
             <p>{scopeError}</p>
           </div>
-          <Button icon={<RefreshCw size={16} />} onClick={loadScopes} variant="outline">
+          <Button icon={<RefreshCw size={16} />} onClick={() => loadScopes(true)} variant="outline">
             Retry
           </Button>
         </section>
@@ -676,7 +717,7 @@ export function AIAnalysisPage() {
       {/* Main Mission Analysis Dashboard */}
       {missionId && (
         <>
-          {(loading || (scopeLoading && missionId)) && <AnalysisLoadingSkeleton />}
+          {(loading || (!payload && !error && !isLidarBlocked)) && <AnalysisLoadingSkeleton />}
 
           {error && (
             <section className="enterprise-error">
@@ -687,7 +728,7 @@ export function AIAnalysisPage() {
             </section>
           )}
 
-          {payload && !loading && !scopeLoading && !isLidarBlocked && (
+          {payload && payload.kind === kind && !loading && !isLidarBlocked && (
             <>
               {payload.missing_reasons.length > 0 && (
                 <section className="analysis-readiness-list" aria-label="Missing workflow steps">
@@ -814,7 +855,9 @@ export function AIAnalysisPage() {
                   <strong className="an-kpi-val an-kpi-val--amber">
                     {payload.summary.low_confidence.toLocaleString()}
                   </strong>
-                  <p className="an-kpi-sub">Below 65% &bull; flagged for review</p>
+                  <p className="an-kpi-sub">
+                    Below {Math.round((payload.context.conf_threshold ?? 0.65) * 100)}% &bull; flagged for review
+                  </p>
                 </article>
 
                 {kind !== "tree-detection" && kind !== "species-classification" && (
@@ -843,7 +886,7 @@ export function AIAnalysisPage() {
                     </span>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                    <span className="an-map-badge" data-testid="analysis-mapped-count">
+                    <span className="an-map-badge" data-kind={payload.kind} data-testid="analysis-mapped-count">
                       {payload.layers.results.features.length.toLocaleString()} mapped results
                     </span>
                     <Link
@@ -908,8 +951,8 @@ export function AIAnalysisPage() {
                         const confClass = confVal != null && confVal >= 85
                           ? "an-confidence-pill--high"
                           : confVal != null && confVal >= 65
-                          ? "an-confidence-pill--medium"
-                          : "an-confidence-pill--low";
+                            ? "an-confidence-pill--medium"
+                            : "an-confidence-pill--low";
                         const boxMeta = parseBoundingBoxMeta(record.bounding_box);
                         const videoPartLabel = formatVideoSegmentLabel(boxMeta, record.source_file_type);
                         const bboxText = formatBboxCoords(boxMeta);
@@ -921,13 +964,13 @@ export function AIAnalysisPage() {
                             onClick={() => navigate(`/results/trees/${record.tree_observation_id}?tab=${resultTab[kind]}`)}
                           >
                             <td>
-                              <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                                <span className="an-tree-pill">
-                                  <TreePine size={13} style={{ color: "var(--primary)" }} />
-                                  <span>{record.tree_code}</span>
+                              <div className="flex min-w-0 max-w-[240px] flex-col gap-1">
+                                <span className="an-tree-pill min-w-0 flex-wrap">
+                                  <TreePine size={13} style={{ color: "var(--primary)", flexShrink: 0 }} />
+                                  <span className="truncate">{record.tree_code}</span>
                                   <CopyButton text={record.tree_code} label="Copy tree code" />
                                 </span>
-                                <small className="table-subtext">
+                                <small className="table-subtext break-words" title={record.result_label}>
                                   {kind === "species-classification" ? (
                                     <em className="scientific-name">{record.result_label}</em>
                                   ) : (
@@ -945,15 +988,22 @@ export function AIAnalysisPage() {
                               </div>
                             </td>
                             <td>
-                              <span className={`an-confidence-pill ${confClass}`}>
-                                {pct(record.confidence)}
-                              </span>
+                              <div className="flex flex-col gap-0.5">
+                                <span className={`an-confidence-pill ${confClass}`}>
+                                  {pct(record.confidence)}
+                                </span>
+                                {record.ai_category ? (
+                                  <small className="table-subtext" title="Original AI output">
+                                    AI: {record.ai_category} ({pct(record.ai_confidence ?? record.confidence)})
+                                  </small>
+                                ) : null}
+                              </div>
                             </td>
                             <td>
                               <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-                                <span style={{ fontWeight: 600 }}>{record.model_name ?? "Mangrove YOLOv8"}</span>
+                                <span style={{ fontWeight: 600 }}>{record.model_name ?? "YOLO26-Seg"}</span>
                                 <small className="table-subtext" style={{ fontFamily: "var(--font-mono)" }}>
-                                  {record.version_label ?? "v1.0"} {record.processing_job_id ? `• ${record.processing_job_id.slice(0, 8)}` : ""}
+                                  {record.version_label ?? "yolo26_mangrove_seg"} {record.processing_job_id ? `• ${record.processing_job_id.slice(0, 8)}` : ""}
                                 </small>
                               </div>
                             </td>
@@ -977,10 +1027,16 @@ export function AIAnalysisPage() {
                               </div>
                             </td>
                             <td onClick={(e) => e.stopPropagation()}>
-                              <div style={{ display: "flex", flexDirection: "column", gap: "4px", alignItems: "flex-start" }}>
-                                <span className="table-subtext" style={{ fontFamily: "var(--font-mono)", fontSize: "11px" }}>
-                                  {bboxText}
-                                </span>
+                              <div className="flex flex-col items-start gap-1.5">
+                                {boxMeta.x1 != null ? (
+                                  <span className="table-subtext" style={{ fontFamily: "var(--font-mono)", fontSize: "11px" }}>
+                                    {bboxText}
+                                  </span>
+                                ) : (
+                                  <span className="status-badge status-badge--watch" title="Re-run detection on the source asset to record coordinates">
+                                    Missing bbox
+                                  </span>
+                                )}
                                 <button
                                   className="button button--outline button--sm"
                                   onClick={() => setInspectedRecord(record)}
@@ -988,12 +1044,34 @@ export function AIAnalysisPage() {
                                   type="button"
                                 >
                                   <Scan size={12} style={{ marginRight: 4 }} />
-                                  {boxMeta.segmentationPolygon.length >= 3 ? "View photo & mask" : "View photo / frame"}
+                                  {boxMeta.x1 == null
+                                    ? "Inspect / Re-run"
+                                    : boxMeta.segmentationPolygon.length >= 3
+                                      ? "View photo & mask"
+                                      : "View photo / frame"}
                                 </button>
                               </div>
                             </td>
                             <td>
-                              <StatusBadge status={record.validation_status} />
+                              <div className="flex flex-col items-start gap-1">
+                                <StatusBadge status={record.validation_status} />
+                                {record.requires_manual_verification ? (
+                                  <span className="status-badge status-badge--watch" title="Below confidence threshold">
+                                    AI-generated - Unverified
+                                  </span>
+                                ) : null}
+                                {record.verified_by_name ? (
+                                  <small className="table-subtext">
+                                    Verified by {record.verified_by_name}
+                                    {record.verified_at ? ` · ${new Date(record.verified_at).toLocaleDateString()}` : ""}
+                                  </small>
+                                ) : null}
+                                {record.rejection_reason ? (
+                                  <small className="table-subtext" style={{ color: "#dc2626" }}>
+                                    Reason: {record.rejection_reason}
+                                  </small>
+                                ) : null}
+                              </div>
                             </td>
                             <td style={{ textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
                               <RowActionsMenu
@@ -1032,34 +1110,53 @@ export function AIAnalysisPage() {
                     role="dialog"
                   >
                     <div
-                      className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-5"
+                      className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl p-4 shadow-2xl sm:p-5"
                       onClick={(event) => event.stopPropagation()}
+                      style={{
+                        backgroundColor: "var(--surface)",
+                        border: "1px solid var(--border)",
+                        color: "var(--text)",
+                      }}
                     >
                       <div className="mb-3 flex items-center justify-between gap-3">
-                        <div>
+                        <div className="min-w-0">
                           <span className="section-kicker">Detection Evidence</span>
-                          <h3 className="m-0 text-base font-semibold text-slate-900">
+                          <h3 className="m-0 truncate text-base font-semibold" style={{ color: "var(--text)" }}>
                             {inspectedRecord.tree_code} · {inspectedRecord.mission_code}
                           </h3>
                         </div>
                         <button
                           aria-label="Close detection visual preview"
-                          className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
+                          className="rounded-lg border p-1.5"
                           onClick={() => setInspectedRecord(null)}
+                          style={{
+                            borderColor: "var(--border)",
+                            color: "var(--text-muted)",
+                            backgroundColor: "var(--surface-muted)",
+                          }}
                           type="button"
                         >
                           <X size={16} />
                         </button>
                       </div>
                       <DetectionVisualInspector
+                        aiCategory={inspectedRecord.ai_category}
+                        aiConfidence={inspectedRecord.ai_confidence}
                         boundingBox={inspectedRecord.bounding_box}
                         confidence={inspectedRecord.confidence}
                         crownPolygon={inspectedRecord.crown_polygon}
+                        flightSessionId={inspectedRecord.flight_session_id}
+                        missionId={inspectedRecord.mission_id}
+                        onReprocessed={reloadAnalysisPayload}
+                        rejectionReason={inspectedRecord.rejection_reason}
                         sourceFileName={inspectedRecord.source_file_name}
                         sourceFileType={inspectedRecord.source_file_type}
                         sourceMediaId={inspectedRecord.source_media_id}
                         speciesLabel={inspectedRecord.species_name ?? inspectedRecord.result_label}
                         treeCode={inspectedRecord.tree_code}
+                        validationStatus={inspectedRecord.validation_status}
+                        verifiedAt={inspectedRecord.verified_at}
+                        verifiedByName={inspectedRecord.verified_by_name}
                       />
                     </div>
                   </div>

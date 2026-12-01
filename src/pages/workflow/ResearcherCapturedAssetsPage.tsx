@@ -32,7 +32,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { aiApi, type ProcessingJobDetail } from "../../api/ai";
 import { StartUploadModal } from "../../components/captured/StartUploadModal";
@@ -45,6 +45,7 @@ import { useAuth } from "../../context/AuthContext";
 import { researcherMediaService } from "../../services/researcherMediaService";
 import type { CapturedAsset, CapturedAssetDetail } from "../../services/researcherMediaTypes";
 import { parseLatLng } from "../../utils/geo";
+import { generateUuid } from "../../utils/uuid";
 import "../../styles/captured-assets.css";
 
 function dateTime(value: string | null): string {
@@ -497,6 +498,7 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
   const [busy, setBusy] = useState("");
   const [jobType, setJobType] = useState<"detection" | "classification" | "full_pipeline">("detection");
   const [job, setJob] = useState<ProcessingJobDetail>();
+  const [loadingJob, setLoadingJob] = useState(canReadJobs);
   const [refreshingJob, setRefreshingJob] = useState(false);
   const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(null);
   const [previewMode, setPreviewMode] = useState<"original" | "annotated">("original");
@@ -504,6 +506,7 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
   const [editingLocation, setEditingLocation] = useState(false);
   const [locationInput, setLocationInput] = useState("");
   const [locationError, setLocationError] = useState("");
+  const processingSubmitLockRef = useRef(false);
 
   const storageOrigin = useMemo(() => {
     try {
@@ -531,11 +534,16 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
 
   const load = useCallback(() => {
     setError("");
+    setJob(undefined);
+    setLoadingJob(canReadJobs);
     return researcherMediaService.detail(mediaId)
       .then((assetDetail) => {
         setDetail(assetDetail);
-        if (!canReadJobs) return;
-        // Defer AI jobs loading so screen and facts render instantly
+        if (!canReadJobs) {
+          setLoadingJob(false);
+          return;
+        }
+        // Defer AI jobs loading so screen and facts render instantly while Automated AI Processing displays a loader
         void (async () => {
           try {
             const jobs = await aiApi.listJobs({ mission_id: assetDetail.asset.missionId, per_page: 50 });
@@ -543,16 +551,22 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
               const input = j.input_summary as { media_ids?: string[] } | null;
               return Array.isArray(input?.media_ids) && input.media_ids.includes(mediaId);
             });
-            const matched = matchedJobs.find((j) => j.job_status === "completed" && j.output_summary) || matchedJobs[0];
+            const activeJob = matchedJobs.find((j) => ["pending", "queued", "running"].includes(j.job_status));
+            const matched = activeJob || matchedJobs[0];
             if (matched) {
               await fetchJob(matched.processing_job_id, true);
             }
           } catch {
             // List jobs failure is non-blocking for asset metadata display
+          } finally {
+            setLoadingJob(false);
           }
         })();
       })
-      .catch((failure) => setError(failure instanceof Error ? failure.message : "Media metadata could not be loaded."));
+      .catch((failure) => {
+        setLoadingJob(false);
+        setError(failure instanceof Error ? failure.message : "Media metadata could not be loaded.");
+      });
   }, [canReadJobs, mediaId, fetchJob]);
 
   useEffect(() => { void load(); }, [load]);
@@ -619,7 +633,8 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
   };
 
   const queue = async () => {
-    if (!detail) return;
+    if (!detail || processingSubmitLockRef.current) return;
+    processingSubmitLockRef.current = true;
     setBusy("queue");
     setError("");
     try {
@@ -629,7 +644,7 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
         job_type: jobType,
         media_ids: [detail.asset.id],
         parameters: {},
-      }, crypto.randomUUID());
+      }, generateUuid());
       const jobData = await fetchJob(queued.processing_job_id);
       if (jobData) {
         setJob(jobData);
@@ -644,6 +659,30 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Processing job could not be queued.");
     } finally {
+      processingSubmitLockRef.current = false;
+      setBusy("");
+    }
+  };
+
+  const retryFailedJob = async () => {
+    if (!job || !detail || processingSubmitLockRef.current) return;
+    processingSubmitLockRef.current = true;
+    setBusy("retry");
+    setError("");
+    try {
+      const retried = await aiApi.retryJob(
+        job.job.processing_job_id,
+        "Manual retry triggered after failure",
+        generateUuid(),
+      );
+      const jobData = await fetchJob(retried.processing_job_id);
+      if (jobData) {
+        setJob(jobData);
+      }
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "Processing job could not be retried.");
+    } finally {
+      processingSubmitLockRef.current = false;
       setBusy("");
     }
   };
@@ -854,7 +893,7 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
                       role="tab"
                       aria-selected={previewMode === "annotated"}
                     >
-                      <Eye size={12} /> AI Annotated (YOLOv8)
+                      <Eye size={12} /> AI Annotated (YOLO26-Seg)
                     </button>
                   </div>
                 ) : null}
@@ -1192,7 +1231,7 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
               <Sparkles size={18} style={{ color: "#10b981" }} /> Automated AI Canopy Processing
             </h2>
             <span className="ca-type-chip" style={{ background: "rgba(16, 185, 129, 0.1)", color: "#10b981", borderColor: "rgba(16, 185, 129, 0.25)" }}>
-              YOLOv8 Deep Learning Pipeline
+              YOLO26 Instance Segmentation Pipeline
             </span>
           </div>
 
@@ -1301,7 +1340,7 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
                     ? "Inference completed"
                     : isFailed
                     ? "Model execution failed"
-                    : "YOLOv8 Tree Detector"}
+                    : "YOLO26 Instance Segmentation"}
                 </span>
               </div>
             </div>
@@ -1325,7 +1364,11 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
           </div>
 
           {/* AI Execution Results / Banners */}
-          {job ? (
+          {loadingJob && !job ? (
+            <div role="status" aria-label="Loading Automated AI Processing status">
+              <LoadingState label="Loading automated AI processing status & model runs..." rows={3} />
+            </div>
+          ) : job ? (
             <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
               {isQueued && (
                 <div style={{ padding: "1.25rem", borderRadius: "var(--radius-md)", background: "rgba(245, 158, 11, 0.08)", border: "1px solid rgba(245, 158, 11, 0.25)", display: "flex", flexDirection: "column", gap: "0.5rem" }}>
@@ -1406,9 +1449,9 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
                     <div className="ca-kpi-card">
                       <span className="ca-kpi-label">Model Pipeline</span>
                       <span className="ca-kpi-val" style={{ fontSize: "1.125rem", paddingTop: "4px" }}>
-                        YOLOv8
+                        {typeof outputSummary?.model_architecture === "string" ? outputSummary.model_architecture : "YOLO26-Seg"}
                       </span>
-                      <span className="ca-kpi-sub">Tree detection &amp; density</span>
+                      <span className="ca-kpi-sub">Instance segmentation &amp; taxa</span>
                     </div>
                   </div>
 
@@ -1467,15 +1510,33 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
                   <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "8px" }}>
                     <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                       <AlertCircle size={18} style={{ color: "#ef4444" }} />
-                      <strong style={{ fontSize: "0.9375rem", color: "var(--text)" }}>Model Processing Failed</strong>
+                      <strong style={{ fontSize: "0.9375rem", color: "var(--text)" }}>
+                        Analysis failed. Please retry.
+                      </strong>
+                      {job.job.attempt_number ? (
+                        <span className="ca-mono-pill">Attempt #{job.job.attempt_number}</span>
+                      ) : null}
                     </div>
-                    <Button size="sm" variant="outline" onClick={() => void queue()}>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy === "retry" || busy === "queue"}
+                      loading={busy === "retry"}
+                      onClick={() => void retryFailedJob()}
+                    >
                       <RefreshCw size={13} style={{ marginRight: 4 }} /> Retry Job
                     </Button>
                   </div>
                   <p style={{ margin: 0, fontSize: "0.8125rem", color: "#ef4444", lineHeight: 1.5 }}>
-                    {job.job.error_message || "An unexpected error occurred during deep learning inference."}
+                    {typeof outputSummary?.failure_reason === "string"
+                      ? outputSummary.failure_reason
+                      : job.job.error_message || "Analysis failed. Please retry."}
                   </p>
+                  {job.job.failed_at ? (
+                    <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
+                      Failed at: {new Date(job.job.failed_at).toLocaleString()}
+                    </span>
+                  ) : null}
                 </div>
               )}
 
@@ -1497,7 +1558,7 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                         <strong style={{ fontSize: "0.8125rem", color: "var(--text)" }}>
                           {run.run_type === "tree_detection"
-                            ? "Mangrove Tree Detector (YOLOv8)"
+                            ? "Mangrove Tree Detector (YOLO26-Seg)"
                             : run.run_type === "species_classification"
                             ? "Species Classifier"
                             : run.run_type.replaceAll("_", " ")}
@@ -1536,22 +1597,27 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
                   onChange={(e) => setJobType(e.target.value as typeof jobType)}
                   className="ca-dispatch-select"
                 >
-                  <option value="detection">Tree Detection (Active YOLOv8 Model)</option>
+                  <option value="detection">Tree Segmentation (Active YOLO26-Seg Model)</option>
                   <option value="classification">Species Classification</option>
-                  <option value="full_pipeline">Full Pipeline (Detection + Classification)</option>
+                  <option value="full_pipeline">Full Pipeline (YOLO26-Seg Detection + Species)</option>
                 </select>
               </div>
 
               <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
                 <Button
-                  disabled={["rejected", "needs_recapture"].includes(asset.qualityStatus) || busy === "queue"}
+                  disabled={["rejected", "needs_recapture"].includes(asset.qualityStatus) || busy === "queue" || busy === "retry" || isQueued || isRunning}
                   loading={busy === "queue"}
                   onClick={() => void queue()}
                 >
-                  {job ? "Re-run AI Processing" : "Start AI Processing"}
+                  {isQueued || isRunning ? "Processing Active..." : job ? "Re-run AI Processing" : "Start AI Processing"}
                 </Button>
                 {job?.job.job_status === "failed" && (
-                  <Button onClick={() => void queue()} variant="outline">
+                  <Button
+                    disabled={busy === "retry" || busy === "queue"}
+                    loading={busy === "retry"}
+                    onClick={() => void retryFailedJob()}
+                    variant="outline"
+                  >
                     <RefreshCw size={14} style={{ marginRight: 4 }} /> Retry Failed Job
                   </Button>
                 )}
