@@ -102,12 +102,12 @@ export function AppRoutes() {
 
         <Route element={<PermissionRoute required={["drones.read"]}/>}>
           <Route path="/admin/hardware" element={<Navigate replace to="/admin/hardware/drones"/>}/>
-          <Route path="/admin/hardware/drones" element={<WorkspaceDataGate><Hardware/></WorkspaceDataGate>}/>
-          <Route path="/admin/hardware/drones/:droneId" element={<WorkspaceDataGate><Hardware/></WorkspaceDataGate>}/>
+          <Route path="/admin/hardware/drones" element={<WorkspaceDataGate scope="hardware"><Hardware/></WorkspaceDataGate>}/>
+          <Route path="/admin/hardware/drones/:droneId" element={<WorkspaceDataGate scope="hardware"><Hardware/></WorkspaceDataGate>}/>
         </Route>
         <Route element={<PermissionRoute required={["sensors.manage"]}/>}>
-          <Route path="/admin/hardware/sensors" element={<WorkspaceDataGate><Hardware/></WorkspaceDataGate>}/>
-          <Route path="/admin/hardware/sensors/:sensorId" element={<WorkspaceDataGate><Hardware/></WorkspaceDataGate>}/>
+          <Route path="/admin/hardware/sensors" element={<WorkspaceDataGate scope="hardware"><Hardware/></WorkspaceDataGate>}/>
+          <Route path="/admin/hardware/sensors/:sensorId" element={<WorkspaceDataGate scope="hardware"><Hardware/></WorkspaceDataGate>}/>
         </Route>
         <Route element={<PermissionRoute required={["sensor_calibrations.manage"]}/>}>
           <Route path="/admin/hardware/calibrations" element={<SensorCalibrations/>}/>
@@ -230,7 +230,7 @@ export function AppRoutes() {
           <Route path="/operator/uploads/:mediaId" element={<ResearcherCapturedAssets/>}/>
         </Route>
         <Route element={<PermissionRoute required={["drones.read"]}/>}>
-          <Route path="/operator/fleet" element={<WorkspaceDataGate><Hardware/></WorkspaceDataGate>}/>
+          <Route path="/operator/fleet" element={<WorkspaceDataGate scope="hardware"><Hardware/></WorkspaceDataGate>}/>
         </Route>
         <Route element={<PermissionRoute required={["validation.read"]}/>}>
           <Route path="/environment/validation-dashboard" element={<MissionApprovals/>}/>
