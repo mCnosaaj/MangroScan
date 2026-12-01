@@ -2,7 +2,8 @@ import { adminAccessApi, type OrganizationResource, type RoleResource, type User
 import { normalizeRole, type AppRole, type PermissionCode } from "../lib/authz";
 
 export interface Profile {
-  id: string; name: string; email: string; role: AppRole | null; permissions: PermissionCode[];
+  id: string; name: string; username?: string | null; department?: string | null;
+  email: string; role: AppRole | null; permissions: PermissionCode[];
   organization: string; status: string; lastLogin: string;
   activationPending?: boolean;
   avatar?: string | null; avatarUrl?: string | null;
@@ -18,6 +19,8 @@ function toProfile(user: UserResource, organization?: OrganizationResource, role
   return {
     id: user.user_id,
     name: fullName(user),
+    username: user.username ?? null,
+    department: user.department ?? null,
     email: user.email,
     role: normalizeRole(roles[0]?.role_code),
     permissions: [],
@@ -39,7 +42,7 @@ export const profilesService = {
   },
   async list(): Promise<Profile[]> {
     const [users, organizations] = await Promise.all([
-      adminAccessApi.listUsers({ per_page: 100, include: "roles,organization", include_activation: 1 }),
+      adminAccessApi.listUsers({ per_page: 100, include: "roles,organization", include_activation: 1, include_profile: 1 }),
       adminAccessApi.listOrganizations({ per_page: 100 }),
     ]);
     const organizationById = new Map(organizations.map((item) => [item.organization_id, item]));
@@ -72,13 +75,16 @@ export const profilesService = {
   },
   async updateRole(id: string, roleCode: string): Promise<void> {
     const role = (await adminAccessApi.listRoles()).find((item) => item.role_code === roleCode);
-    if (!role) throw new Error(`Role ${roleCode} is not available.`);
+    if (!role) throw new Error("Invalid role.");
     await adminAccessApi.setUserRoles(id, [role.role_id]);
   },
   async updateStatus(id: string, status: string): Promise<void> {
     await adminAccessApi.setUserActivation(id, status === "active");
   },
-  async inviteUser(input: { email: string; name: string; organization: string; role: string }): Promise<{ warning?: string }> {
+  async inviteUser(input: {
+    email: string; name: string; username: string; department: string;
+    organization: string; role: string; password?: string;
+  }): Promise<{ warning?: string }> {
     const [organizations, roles] = await Promise.all([
       adminAccessApi.listOrganizations({ per_page: 100 }),
       adminAccessApi.listRoles(),
@@ -88,15 +94,20 @@ export const profilesService = {
       || item.organization_name.toLowerCase() === input.organization.trim().toLowerCase(),
     );
     const role = roles.find((item) => item.role_id === input.role || item.role_code === input.role);
-    if (!organization) throw new Error("Select an organization by its exact name.");
-    if (!role) throw new Error("Select an available Laravel role.");
+    if (!organization) throw new Error("Select an active organization.");
+    if (!role) throw new Error("Invalid role.");
+    if (!input.department.trim()) throw new Error("Department is required.");
+    if (!input.username.trim()) throw new Error("Username is required.");
     const parts = input.name.trim().split(/\s+/).filter(Boolean);
     if (parts.length < 2) throw new Error("Enter the user's first and last name.");
     await adminAccessApi.createUser({
       organization_id: organization.organization_id,
       first_name: parts[0],
       last_name: parts.slice(1).join(" "),
+      username: input.username.trim(),
+      department: input.department.trim(),
       email: input.email.trim(),
+      ...(input.password?.trim() ? { password: input.password } : {}),
       roles: [role.role_id],
     });
     return {};

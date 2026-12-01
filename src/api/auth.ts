@@ -16,4 +16,7 @@ export type {
   OrganizationRegistrationPersonnel,
   OrganizationRegistrationResult,
   PasswordResetMessage,
+  RegistrationOptions,
+  UserRegistrationPayload,
+  UserRegistrationResult,
 } from "./authCore";

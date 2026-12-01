@@ -35,12 +35,34 @@ export interface OrganizationRequestResource {
 }
 export interface UserResource {
   user_id: string; organization_id: string; first_name: string; middle_name?: string | null;
-  last_name: string; position_title?: string | null; avatar_path?: string | null; avatar_url?: string | null;
+  last_name: string; username?: string | null; position_title?: string | null; department?: string | null;
+  avatar_path?: string | null; avatar_url?: string | null;
   email: string; is_active?: boolean;
   email_verified_at?: string | null; activation_pending?: boolean;
   roles?: RoleResource[];
   organization?: OrganizationResource;
   created_at?: string; updated_at?: string;
+}
+export interface UserRegistrationRequestResource {
+  registration_id: string;
+  organization_id: string;
+  organization_name?: string | null;
+  first_name: string;
+  middle_name?: string | null;
+  last_name: string;
+  username: string;
+  email: string;
+  requested_role_code: string;
+  requested_department: string;
+  position_title?: string | null;
+  status: "pending" | "approved" | "rejected";
+  rejection_reason?: string | null;
+  reviewed_by?: string | null;
+  reviewer_name?: string | null;
+  reviewed_at?: string | null;
+  created_user_id?: string | null;
+  created_at?: string;
+  updated_at?: string;
 }
 export interface RoleResource {
   role_id: string; organization_id?: string | null; role_name: string; role_code: string;
@@ -94,13 +116,27 @@ export function createAdminAccessApi(client: ApiClient) {
     listUsers: (query: ApiQuery = {}) => unwrap(client.request<Envelope<UserResource[]>>("/users", { query })),
     createUser: (body: {
       organization_id: string; first_name: string; last_name: string; email: string;
+      username?: string; department: string; password?: string;
       position_title?: string; roles: string[];
     }) => unwrap(client.request<Envelope<UserResource>>("/users", { method: "POST", body })),
     getUser: (id: string) => unwrap(client.request<Envelope<UserDetail>>(`/users/${id}`)),
     updateUser: (id: string, body: Pick<UserResource, "first_name" | "last_name" | "email"> & {
-      middle_name?: string | null; position_title?: string | null; avatar_path?: string | null;
+      middle_name?: string | null; username?: string | null; department?: string | null;
+      position_title?: string | null; avatar_path?: string | null; password?: string | null; roles?: string[];
     }) => unwrap(client.request<Envelope<UserResource>>(`/users/${id}`, { method: "PATCH", body })),
     deleteUser: (id: string) => client.request<void>(`/users/${id}`, { method: "DELETE" }),
+    listUserRegistrations: (query: ApiQuery = {}) =>
+      unwrap(client.request<Envelope<UserRegistrationRequestResource[]>>("/user-registrations", { query })),
+    approveUserRegistration: (id: string, body?: { role_code?: string; department?: string }) =>
+      unwrap(client.request<Envelope<UserRegistrationRequestResource>>(`/user-registrations/${id}/approve`, {
+        method: "POST",
+        body: body ?? {},
+      })),
+    rejectUserRegistration: (id: string, rejection_reason?: string) =>
+      unwrap(client.request<Envelope<UserRegistrationRequestResource>>(`/user-registrations/${id}/reject`, {
+        method: "POST",
+        body: rejection_reason ? { rejection_reason } : {},
+      })),
     setUserActivation: (id: string, isActive: boolean, reason?: string) =>
       unwrap(client.request<Envelope<UserResource>>(`/users/${id}/activation`, {
         method: "POST", body: { is_active: isActive, ...(reason ? { reason } : {}) },
