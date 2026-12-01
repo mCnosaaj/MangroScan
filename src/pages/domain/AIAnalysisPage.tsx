@@ -22,8 +22,10 @@ import {
   Ruler,
   SlidersHorizontal,
   Sparkles,
+  Scan,
   TreePine,
   Video,
+  X,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -35,6 +37,7 @@ import { PageHeader } from "../../components/common/PageHeader";
 import { RowActionsMenu } from "../../components/common/RowActionsMenu";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { TablePagination } from "../../components/common/TablePagination";
+import { DetectionVisualInspector } from "../../components/evidence/DetectionVisualInspector";
 import { SpatialWorkspaceMap, type SpatialLayer } from "../../components/maps/SpatialWorkspaceMap";
 import { hardwareApi } from "../../api/hardware";
 import { operationsApi } from "../../api/operations";
@@ -43,9 +46,15 @@ import {
   getResearcherAnalysisScopes,
   type AnalysisKind,
   type AnalysisPayload,
+  type AnalysisRecord,
   type ResearcherAnalysisMission,
   type ResearcherAnalysisScope,
 } from "../../services/analyticsService";
+import {
+  formatBboxCoords,
+  formatVideoSegmentLabel,
+  parseBoundingBoxMeta,
+} from "../../utils/detectionEvidence";
 import "../../styles/analysis-workspace.css";
 
 const COPY: Record<AnalysisKind, {
@@ -240,6 +249,7 @@ export function AIAnalysisPage() {
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [hasLidarSensor, setHasLidarSensor] = useState<boolean | null>(null);
+  const [inspectedRecord, setInspectedRecord] = useState<AnalysisRecord | null>(null);
 
   const siteId = searchParams.get("site") ?? "";
   const missionId = searchParams.get("mission") ?? "";
@@ -248,6 +258,7 @@ export function AIAnalysisPage() {
   const dateFrom = searchParams.get("from") ?? "";
   const dateTo = searchParams.get("to") ?? "";
   const validationStatus = searchParams.get("validation") ?? "";
+  const speciesFilter = searchParams.get("species") ?? "";
   const confidenceMin = searchParams.get("confidenceMin") ?? "";
   const confidenceMax = searchParams.get("confidenceMax") ?? "";
   const page = asNumber(searchParams.get("page"), 1);
@@ -310,6 +321,7 @@ export function AIAnalysisPage() {
       dateFrom: dateFrom || undefined,
       dateTo: dateTo || undefined,
       validationStatus: validationStatus || undefined,
+      speciesFilter: speciesFilter || undefined,
       confidenceMin: confidenceMin ? Number(confidenceMin) / 100 : undefined,
       confidenceMax: confidenceMax ? Number(confidenceMax) / 100 : undefined,
       page,
@@ -322,7 +334,7 @@ export function AIAnalysisPage() {
       if (current) setLoading(false);
     });
     return () => { current = false; };
-  }, [confidenceMax, confidenceMin, dateFrom, dateTo, flightId, kind, missionId, modelVersionId, page, pageSize, validationStatus]);
+  }, [confidenceMax, confidenceMin, dateFrom, dateTo, flightId, kind, missionId, modelVersionId, page, pageSize, speciesFilter, validationStatus]);
 
   const updateParams = (changes: Record<string, string | null>, resetPage = true) => {
     const next = new URLSearchParams(searchParams);
@@ -345,12 +357,13 @@ export function AIAnalysisPage() {
       from: null,
       to: null,
       validation: null,
+      species: null,
       confidenceMin: null,
       confidenceMax: null,
     });
   };
 
-  const hasActiveFilters = Boolean(flightId || modelVersionId || dateFrom || dateTo || validationStatus || confidenceMin || confidenceMax);
+  const hasActiveFilters = Boolean(flightId || modelVersionId || dateFrom || dateTo || validationStatus || speciesFilter || confidenceMin || confidenceMax);
 
   const layers = useMemo<SpatialLayer[]>(() => payload ? [
     { id: "main", label: "Site boundary", features: payload.layers.site_boundary?.features ?? [] },
@@ -475,9 +488,9 @@ export function AIAnalysisPage() {
               type="button"
               className="an-filter-clear-btn"
               onClick={clearFilters}
-              title="Reset flight, date, and confidence filters"
+              title="Reset flight, date, classification, and confidence filters"
             >
-              <RotateCcw size={12} /> Clear Filter Overrides
+              <RotateCcw size={12} /> Reset
             </button>
           )}
         </div>
@@ -574,6 +587,23 @@ export function AIAnalysisPage() {
               {["unvalidated", "validated", "corrected", "rejected"].map((status) => (
                 <option key={status} value={status}>
                   {status.replaceAll("_", " ")}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="an-field-label">
+            <span><Leaf size={11} /> Classification</span>
+            <select
+              aria-label="Classification"
+              className="an-field-select"
+              value={speciesFilter}
+              onChange={(event) => updateParams({ species: event.target.value })}
+            >
+              <option value="">All classifications</option>
+              {(payload?.available_species ?? []).map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
                 </option>
               ))}
             </select>
@@ -813,11 +843,11 @@ export function AIAnalysisPage() {
                     </span>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
-                    <span className="an-map-badge">
+                    <span className="an-map-badge" data-testid="analysis-mapped-count">
                       {payload.layers.results.features.length.toLocaleString()} mapped results
                     </span>
                     <Link
-                      to={`/research/missions/${missionId}/results`}
+                      to={`${basePrefix}/missions/${missionId}/results`}
                       className="button button--ghost button--sm"
                       title="Open full-screen mission spatial results map"
                     >
@@ -827,12 +857,15 @@ export function AIAnalysisPage() {
                 </div>
 
                 <SpatialWorkspaceMap
+                  emptyMessage={hasActiveFilters ? "No records match the selected filters." : undefined}
                   height={560}
+                  isFiltered={hasActiveFilters}
                   layers={layers}
                   onFeatureClick={(feature) => {
                     const id = feature.properties?.tree_observation_id;
                     if (id) navigate(`/results/trees/${id}?tab=${resultTab[kind]}`);
                   }}
+                  onResetFilters={hasActiveFilters ? clearFilters : undefined}
                 />
               </section>
 
@@ -863,7 +896,8 @@ export function AIAnalysisPage() {
                         <th>Mission / Flight</th>
                         <th>Confidence</th>
                         <th>Model Provenance</th>
-                        <th>Source Media</th>
+                        <th>Source Media &amp; Video Part</th>
+                        <th>Bounding Box &amp; Photo</th>
                         <th>Validation</th>
                         <th style={{ textAlign: "right" }}>Actions</th>
                       </tr>
@@ -876,6 +910,9 @@ export function AIAnalysisPage() {
                           : confVal != null && confVal >= 65
                           ? "an-confidence-pill--medium"
                           : "an-confidence-pill--low";
+                        const boxMeta = parseBoundingBoxMeta(record.bounding_box);
+                        const videoPartLabel = formatVideoSegmentLabel(boxMeta, record.source_file_type);
+                        const bboxText = formatBboxCoords(boxMeta);
 
                         return (
                           <tr
@@ -916,7 +953,7 @@ export function AIAnalysisPage() {
                               <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
                                 <span style={{ fontWeight: 600 }}>{record.model_name ?? "Mangrove YOLOv8"}</span>
                                 <small className="table-subtext" style={{ fontFamily: "var(--font-mono)" }}>
-                                  {record.version_label ?? "v1.0"} {record.processing_job_id ? `&bull; ${record.processing_job_id.slice(0, 8)}` : ""}
+                                  {record.version_label ?? "v1.0"} {record.processing_job_id ? `• ${record.processing_job_id.slice(0, 8)}` : ""}
                                 </small>
                               </div>
                             </td>
@@ -926,7 +963,7 @@ export function AIAnalysisPage() {
                                   {record.source_file_name ? (
                                     <span style={{ display: "flex", alignItems: "center", gap: "4px" }}>
                                       <Video size={12} style={{ color: "var(--primary)" }} />
-                                      {record.source_file_name.length > 20 ? `${record.source_file_name.slice(0, 18)}…` : record.source_file_name}
+                                      {record.source_file_name.length > 24 ? `${record.source_file_name.slice(0, 22)}…` : record.source_file_name}
                                     </span>
                                   ) : record.source_dataset_id ? (
                                     record.source_dataset_id
@@ -934,9 +971,25 @@ export function AIAnalysisPage() {
                                     "Aerial Sensor"
                                   )}
                                 </span>
-                                <small className="table-subtext" style={{ fontFamily: "var(--font-mono)" }}>
-                                  {record.model_run_id ? `Run: ${record.model_run_id.slice(0, 8)}` : "Verified run"}
+                                <small className="table-subtext" title={videoPartLabel}>
+                                  {videoPartLabel}
                                 </small>
+                              </div>
+                            </td>
+                            <td onClick={(e) => e.stopPropagation()}>
+                              <div style={{ display: "flex", flexDirection: "column", gap: "4px", alignItems: "flex-start" }}>
+                                <span className="table-subtext" style={{ fontFamily: "var(--font-mono)", fontSize: "11px" }}>
+                                  {bboxText}
+                                </span>
+                                <button
+                                  className="button button--outline button--sm"
+                                  onClick={() => setInspectedRecord(record)}
+                                  style={{ padding: "2px 8px", fontSize: "11px", minHeight: "26px" }}
+                                  type="button"
+                                >
+                                  <Scan size={12} style={{ marginRight: 4 }} />
+                                  {boxMeta.segmentationPolygon.length >= 3 ? "View photo & mask" : "View photo / frame"}
+                                </button>
                               </div>
                             </td>
                             <td>
@@ -959,10 +1012,10 @@ export function AIAnalysisPage() {
                       })}
                       {!payload.records.length && (
                         <tr>
-                          <td colSpan={7}>
+                          <td colSpan={8}>
                             <div className="table-empty">
-                              <strong>No records match these filters</strong>
-                              <span>Try broadening the flight, date range, validation status, or confidence bounds.</span>
+                              <strong>No records match the selected filters.</strong>
+                              <span>Try broadening the flight, date range, classification, validation status, or confidence bounds.</span>
                             </div>
                           </td>
                         </tr>
@@ -970,6 +1023,47 @@ export function AIAnalysisPage() {
                     </tbody>
                   </table>
                 </div>
+
+                {inspectedRecord && (
+                  <div
+                    aria-modal="true"
+                    className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4 backdrop-blur-sm"
+                    onClick={() => setInspectedRecord(null)}
+                    role="dialog"
+                  >
+                    <div
+                      className="max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white p-4 shadow-2xl sm:p-5"
+                      onClick={(event) => event.stopPropagation()}
+                    >
+                      <div className="mb-3 flex items-center justify-between gap-3">
+                        <div>
+                          <span className="section-kicker">Detection Evidence</span>
+                          <h3 className="m-0 text-base font-semibold text-slate-900">
+                            {inspectedRecord.tree_code} · {inspectedRecord.mission_code}
+                          </h3>
+                        </div>
+                        <button
+                          aria-label="Close detection visual preview"
+                          className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-slate-100"
+                          onClick={() => setInspectedRecord(null)}
+                          type="button"
+                        >
+                          <X size={16} />
+                        </button>
+                      </div>
+                      <DetectionVisualInspector
+                        boundingBox={inspectedRecord.bounding_box}
+                        confidence={inspectedRecord.confidence}
+                        crownPolygon={inspectedRecord.crown_polygon}
+                        sourceFileName={inspectedRecord.source_file_name}
+                        sourceFileType={inspectedRecord.source_file_type}
+                        sourceMediaId={inspectedRecord.source_media_id}
+                        speciesLabel={inspectedRecord.species_name ?? inspectedRecord.result_label}
+                        treeCode={inspectedRecord.tree_code}
+                      />
+                    </div>
+                  </div>
+                )}
 
                 <TablePagination
                   page={payload.page}
