@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
+import { operationsApi, type MissionResource } from "../../api/operations";
 import { useAuth } from "../../context/AuthContext";
 import { ApiError } from "../../api/client";
 import { RichTextEditor, MarkdownContent } from "../common/RichTextEditor";
@@ -26,6 +27,15 @@ import {
   type MissionSortieInput,
   type PlanningSite,
 } from "../../services/researcherWorkflowService";
+import {
+  MISSION_VALIDATION_MESSAGES,
+  endDatetimeMin,
+  parseCoordinateInput,
+  parseSurveyDateTime,
+  todayDatetimeMin,
+  validateMissionDetailsStep,
+  validateSurveyName,
+} from "../../utils/missionValidation";
 import { AppCallout } from "../common/AppCallout";
 import { Button } from "../common/Button";
 import { LoadingState } from "../common/LoadingState";
@@ -116,6 +126,26 @@ function plotCoverage(site: PlanningSite, plotIds: string[]): Coordinate[] {
   return [...lower.slice(0, -1), ...upper.slice(0, -1)];
 }
 
+function siteCenterCoordinates(site?: PlanningSite): { latitude: string; longitude: string } {
+  if (!site) return { latitude: "", longitude: "" };
+  if (site.center?.type === "Point" && Array.isArray(site.center.coordinates) && site.center.coordinates.length >= 2) {
+    const [lng, lat] = site.center.coordinates;
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      return { latitude: String(Number(lat.toFixed(6))), longitude: String(Number(lng.toFixed(6))) };
+    }
+  }
+  const ring = site.boundaries?.[0]?.geometry?.coordinates?.[0];
+  if (Array.isArray(ring) && ring.length > 1) {
+    const points = ring.slice(0, -1);
+    const avgLng = points.reduce((sum, [lng]) => sum + lng, 0) / points.length;
+    const avgLat = points.reduce((sum, [, lat]) => sum + lat, 0) / points.length;
+    if (Number.isFinite(avgLat) && Number.isFinite(avgLng)) {
+      return { latitude: String(Number(avgLat.toFixed(6))), longitude: String(Number(avgLng.toFixed(6))) };
+    }
+  }
+  return { latitude: "", longitude: "" };
+}
+
 export function MissionCreationJourney({
   onCreated,
   compact = false,
@@ -128,6 +158,7 @@ export function MissionCreationJourney({
   const requestedSiteId = searchParams.get("site") ?? "";
   const [step, setStep] = useState(0);
   const [options, setOptions] = useState<MissionPlanningOptions | null>(null);
+  const [existingMissions, setExistingMissions] = useState<MissionResource[]>([]);
   const [loadingError, setLoadingError] = useState("");
   const [siteId, setSiteId] = useState(requestedSiteId);
   const [details, setDetails] = useState({
@@ -136,10 +167,19 @@ export function MissionCreationJourney({
     objective: "",
     planned_start: "",
     planned_end: "",
+    latitude: "",
+    longitude: "",
     coverage_target_ha: "",
     priority: "medium" as "low" | "medium" | "high" | "urgent",
     notes: "",
   });
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [sortieErrors, setSortieErrors] = useState<Record<string, string>>({});
+  const [badDateInput, setBadDateInput] = useState<{
+    planned_start?: boolean;
+    planned_end?: boolean;
+    sortie_planned_start?: boolean;
+  }>({});
   const [coverage, setCoverage] = useState<Coordinate[]>([]);
   const [coverageSource, setCoverageSource] = useState<"researcher_map" | "monitoring_plots">("researcher_map");
   const [selectedPlots, setSelectedPlots] = useState<string[]>([]);
@@ -154,16 +194,144 @@ export function MissionCreationJourney({
   const [sortie, setSortie] = useState<SortieDraft>(newSortie);
   const [saveState, setSaveState] = useState({ saving: false, error: "" });
 
+  const clearFieldError = (key: string) => {
+    setFieldErrors((current) => {
+      if (!current[key] && !current.duplicate) return current;
+      const next = { ...current };
+      delete next[key];
+      delete next.duplicate;
+      return next;
+    });
+  };
+
+  const setFieldError = (key: string, message?: string) => {
+    setFieldErrors((current) => {
+      if (!message) {
+        if (!current[key] && !current.duplicate) return current;
+        const next = { ...current };
+        delete next[key];
+        delete next.duplicate;
+        return next;
+      }
+      return { ...current, [key]: message };
+    });
+  };
+
+  const handlePlannedStartChange = (nextValue: string, isBadInput: boolean) => {
+    setBadDateInput((current) => ({ ...current, planned_start: isBadInput }));
+    setDetails((current) => ({ ...current, planned_start: nextValue }));
+
+    if (isBadInput) {
+      setFieldError("planned_start", MISSION_VALIDATION_MESSAGES.invalidDateTime);
+      return;
+    }
+
+    if (!nextValue.trim()) {
+      clearFieldError("planned_start");
+      return;
+    }
+
+    const startCheck = parseSurveyDateTime(nextValue);
+    setFieldError("planned_start", startCheck.valid ? undefined : startCheck.error);
+
+    if (details.planned_end.trim() && !badDateInput.planned_end) {
+      const endCheck = parseSurveyDateTime(details.planned_end);
+      if (!endCheck.valid) {
+        setFieldError("planned_end", endCheck.error);
+      } else if (startCheck.valid && startCheck.date && endCheck.date && endCheck.date.getTime() <= startCheck.date.getTime()) {
+        setFieldError("planned_end", MISSION_VALIDATION_MESSAGES.endBeforeStart);
+      } else {
+        setFieldError("planned_end", undefined);
+      }
+    }
+  };
+
+  const handlePlannedEndChange = (nextValue: string, isBadInput: boolean) => {
+    setBadDateInput((current) => ({ ...current, planned_end: isBadInput }));
+    setDetails((current) => ({ ...current, planned_end: nextValue }));
+
+    if (isBadInput) {
+      setFieldError("planned_end", MISSION_VALIDATION_MESSAGES.invalidDateTime);
+      return;
+    }
+
+    if (!nextValue.trim()) {
+      clearFieldError("planned_end");
+      return;
+    }
+
+    const endCheck = parseSurveyDateTime(nextValue);
+    if (!endCheck.valid) {
+      setFieldError("planned_end", endCheck.error);
+      return;
+    }
+
+    const startCheck = parseSurveyDateTime(details.planned_start);
+    if (startCheck.valid && startCheck.date && endCheck.date && endCheck.date.getTime() <= startCheck.date.getTime()) {
+      setFieldError("planned_end", MISSION_VALIDATION_MESSAGES.endBeforeStart);
+      return;
+    }
+
+    setFieldError("planned_end", undefined);
+  };
+
+  const clearSortieError = (key: string) => {
+    setSortieErrors((current) => {
+      if (!current[key]) return current;
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  };
+
+  const handleSortieStartChange = (nextValue: string, isBadInput: boolean) => {
+    setBadDateInput((current) => ({ ...current, sortie_planned_start: isBadInput }));
+    setSortie((current) => ({ ...current, planned_start: nextValue }));
+
+    if (isBadInput) {
+      setSortieErrors((current) => ({ ...current, planned_start: MISSION_VALIDATION_MESSAGES.invalidDateTime }));
+      return;
+    }
+
+    if (!nextValue.trim()) {
+      clearSortieError("planned_start");
+      return;
+    }
+
+    const check = parseSurveyDateTime(nextValue);
+    setSortieErrors((current) => {
+      const next = { ...current };
+      if (check.valid || !check.error) {
+        delete next.planned_start;
+      } else {
+        next.planned_start = check.error;
+      }
+      return next;
+    });
+  };
+
   useEffect(() => {
     void researcherWorkflowService.planningOptions()
       .then((data) => {
         setOptions(data);
-        setSiteId((current) => current || requestedSiteId || data.sites[0]?.site_id || "");
+        const resolvedSiteId = requestedSiteId || data.sites[0]?.site_id || "";
+        setSiteId((current) => current || resolvedSiteId);
+        const initialSite = data.sites.find((candidate) => candidate.site_id === resolvedSiteId);
+        const coords = siteCenterCoordinates(initialSite);
+        if (coords.latitude || coords.longitude) {
+          setDetails((current) => (current.latitude || current.longitude
+            ? current
+            : { ...current, latitude: coords.latitude, longitude: coords.longitude }));
+        }
         const currentResearcher = data.people.find((person) => person.user_id === profile?.id)
           ?? data.people.find((person) => person.role_code === "researcher");
         setResearcherId((current) => current || currentResearcher?.user_id || "");
       })
       .catch((error: unknown) => setLoadingError(error instanceof Error ? error.message : "Mission planning options are unavailable."));
+
+    void operationsApi.listMissions({ per_page: 200 })
+      .then((missions) => setExistingMissions(missions))
+      .catch(() => undefined);
   }, [profile?.id, requestedSiteId]);
 
   const site = options?.sites.find((candidate) => candidate.site_id === siteId);
@@ -202,6 +370,14 @@ export function MissionCreationJourney({
 
   const selectSite = (nextSiteId: string) => {
     setSiteId(nextSiteId);
+    clearFieldError("siteId");
+    const nextSite = options?.sites.find((candidate) => candidate.site_id === nextSiteId);
+    const coords = siteCenterCoordinates(nextSite);
+    setDetails((current) => ({
+      ...current,
+      latitude: coords.latitude,
+      longitude: coords.longitude,
+    }));
     setCoverage([]);
     setCoverageSource("researcher_map");
     setSelectedPlots([]);
@@ -215,6 +391,7 @@ export function MissionCreationJourney({
     if (ring) {
       setCoverage(ring.slice(0, -1).map(([longitude, latitude]) => [longitude, latitude] as Coordinate));
       setCoverageSource("researcher_map");
+      clearFieldError("coverage");
     }
   };
 
@@ -224,31 +401,99 @@ export function MissionCreationJourney({
     if (nextCoverage.length >= 3) {
       setCoverage(nextCoverage);
       setCoverageSource("monitoring_plots");
+      clearFieldError("coverage");
     }
   };
 
   const addSortie = () => {
-    if (!sortie.sortie_code || !sortie.objective.trim() || !sortie.operator_user_id || !sortie.drone_id || !sortie.planned_start || sortie.route.length < 2) return;
-    setSorties((current) => [...current, sortie]);
+    const nextErrors: Record<string, string> = {};
+    if (!sortie.sortie_code.trim()) nextErrors.sortie_code = MISSION_VALIDATION_MESSAGES.required;
+    if (!sortie.objective.trim()) nextErrors.objective = MISSION_VALIDATION_MESSAGES.required;
+    if (!sortie.operator_user_id) nextErrors.operator_user_id = MISSION_VALIDATION_MESSAGES.required;
+    if (!sortie.drone_id) nextErrors.drone_id = MISSION_VALIDATION_MESSAGES.required;
+    const startCheck = badDateInput.sortie_planned_start
+      ? { valid: false, error: MISSION_VALIDATION_MESSAGES.invalidDateTime, isoLocal: undefined }
+      : parseSurveyDateTime(sortie.planned_start);
+    if (!startCheck.valid && startCheck.error) nextErrors.planned_start = startCheck.error;
+    const altitude = Number(sortie.altitude_m);
+    if (!sortie.altitude_m.trim() || !Number.isFinite(altitude) || altitude <= 0) {
+      nextErrors.altitude_m = "Altitude must be a positive number.";
+    }
+    if (sortie.route.length < 2) nextErrors.route = MISSION_VALIDATION_MESSAGES.required;
+
+    if (Object.keys(nextErrors).length > 0) {
+      setSortieErrors(nextErrors);
+      return;
+    }
+
+    const normalizedSortie = {
+      ...sortie,
+      planned_start: startCheck.isoLocal ?? sortie.planned_start,
+    };
+    setSortieErrors({});
+    clearFieldError("sorties");
+    setSorties((current) => [...current, normalizedSortie]);
     setSortie({
       ...newSortie(),
       operator_user_id: operatorId,
       drone_id: droneId,
-      planned_start: sortie.planned_start,
+      planned_start: normalizedSortie.planned_start,
       altitude_m: sortie.altitude_m,
     });
   };
 
-  const validStep = [
-    Boolean(site),
-    Boolean(details.mission_code.trim() && details.title.trim() && details.objective.trim() && details.planned_start && details.planned_end && details.planned_end > details.planned_start),
-    coverage.length >= 3,
-    Boolean(researcherId && operatorId && specialistId),
-    Boolean(droneId),
-    true,
-    sorties.length > 0,
-    true,
-  ][step];
+  const validateCurrentStep = (targetStep: number, missionList: MissionResource[] = existingMissions): boolean => {
+    const nextErrors: Record<string, string> = {};
+
+    if (targetStep === 0) {
+      if (!site) nextErrors.siteId = MISSION_VALIDATION_MESSAGES.required;
+    } else if (targetStep === 1) {
+      const detailErrors = validateMissionDetailsStep({
+        siteId,
+        mission_code: details.mission_code,
+        title: details.title,
+        objective: details.objective,
+        planned_start: details.planned_start,
+        planned_end: details.planned_end,
+        badDateStart: badDateInput.planned_start,
+        badDateEnd: badDateInput.planned_end,
+        latitude: details.latitude,
+        longitude: details.longitude,
+        coverage_target_ha: details.coverage_target_ha,
+        existingMissions: missionList,
+      });
+      Object.entries(detailErrors).forEach(([key, msg]) => {
+        if (msg) nextErrors[key] = msg;
+      });
+    } else if (targetStep === 2) {
+      if (coverage.length < 3) nextErrors.coverage = MISSION_VALIDATION_MESSAGES.required;
+    } else if (targetStep === 3) {
+      if (!researcherId) nextErrors.researcherId = MISSION_VALIDATION_MESSAGES.required;
+      if (!operatorId) nextErrors.operatorId = MISSION_VALIDATION_MESSAGES.required;
+      if (!specialistId) nextErrors.specialistId = MISSION_VALIDATION_MESSAGES.required;
+    } else if (targetStep === 4) {
+      if (!droneId) nextErrors.droneId = MISSION_VALIDATION_MESSAGES.required;
+    } else if (targetStep === 6) {
+      if (sorties.length === 0) nextErrors.sorties = MISSION_VALIDATION_MESSAGES.required;
+    }
+
+    setFieldErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
+  };
+
+  const handleContinue = async () => {
+    let missionsSnapshot = existingMissions;
+    if (step === 1 && siteId) {
+      try {
+        missionsSnapshot = await operationsApi.listMissions({ per_page: 200, site_id: siteId });
+        setExistingMissions(missionsSnapshot);
+      } catch {
+        // Fall back to preloaded mission list when network lookup is unavailable.
+      }
+    }
+    if (!validateCurrentStep(step, missionsSnapshot)) return;
+    setStep((current) => Math.min(steps.length - 1, current + 1));
+  };
 
   const reviewLayers = useMemo<SpatialLayer[]>(() => {
     const layers = siteLayers(site);
@@ -273,7 +518,56 @@ export function MissionCreationJourney({
   }, [coverage, details.mission_code, site, sorties]);
 
   const createMission = async () => {
-    if (!site || coverage.length < 3) return;
+    setSaveState({ saving: false, error: "" });
+    if (!site) {
+      setFieldErrors({ siteId: MISSION_VALIDATION_MESSAGES.required });
+      setStep(0);
+      return;
+    }
+
+    let latestMissions = existingMissions;
+    try {
+      latestMissions = await operationsApi.listMissions({ per_page: 200, site_id: site.site_id });
+      setExistingMissions(latestMissions);
+    } catch {
+      // Continue with client cache if offline or list endpoint temporarily unavailable.
+    }
+
+    const detailErrors = validateMissionDetailsStep({
+      siteId: site.site_id,
+      mission_code: details.mission_code,
+      title: details.title,
+      objective: details.objective,
+      planned_start: details.planned_start,
+      planned_end: details.planned_end,
+      badDateStart: badDateInput.planned_start,
+      badDateEnd: badDateInput.planned_end,
+      latitude: details.latitude,
+      longitude: details.longitude,
+      coverage_target_ha: details.coverage_target_ha,
+      existingMissions: latestMissions,
+    });
+
+    if (Object.keys(detailErrors).length > 0) {
+      const errorMap: Record<string, string> = {};
+      Object.entries(detailErrors).forEach(([key, msg]) => {
+        if (msg) errorMap[key] = msg;
+      });
+      setFieldErrors(errorMap);
+      setSaveState({
+        saving: false,
+        error: detailErrors.duplicate ?? "Please correct the highlighted mission details before saving.",
+      });
+      return;
+    }
+
+    if (coverage.length < 3 || !researcherId || !operatorId || !specialistId || !droneId || sorties.length === 0) {
+      setSaveState({ saving: false, error: MISSION_VALIDATION_MESSAGES.required });
+      return;
+    }
+
+    const parsedStart = parseSurveyDateTime(details.planned_start);
+    const parsedEnd = parseSurveyDateTime(details.planned_end);
     setSaveState({ saving: true, error: "" });
     try {
       const team = [
@@ -286,7 +580,13 @@ export function MissionCreationJourney({
       ];
       const result = await researcherWorkflowService.createMission({
         site_id: site.site_id,
-        ...details,
+        mission_code: details.mission_code.trim(),
+        title: details.title.trim(),
+        objective: details.objective.trim(),
+        planned_start: parsedStart.isoLocal ?? details.planned_start,
+        planned_end: parsedEnd.isoLocal ?? details.planned_end,
+        priority: details.priority,
+        notes: details.notes,
         coverage_target_ha: details.coverage_target_ha ? Number(details.coverage_target_ha) : undefined,
         coverage: { geometry: polygonFromCoordinates(coverage), source: coverageSource },
         excluded_areas: [],
@@ -337,7 +637,14 @@ export function MissionCreationJourney({
     <section className="mission-journey-body panel">
       {step === 0 && <div className="mission-step">
         <div className="mission-step__heading"><MapPinned/><div><h2>Select Survey Site</h2><p>Choose a mapped site and inspect its scientific context before planning.</p></div></div>
-        <label className="field"><span>Survey site <b>*</b></span><select aria-label="Survey site" value={siteId} onChange={(event) => selectSite(event.target.value)}><option value="">Select a registered site</option>{options.sites.map((candidate) => <option key={candidate.site_id} value={candidate.site_id}>{candidate.site_code} · {candidate.name}</option>)}</select></label>
+        <label className="field">
+          <span>Survey site <b>*</b></span>
+          <select aria-invalid={Boolean(fieldErrors.siteId)} aria-label="Survey site" value={siteId} onChange={(event) => selectSite(event.target.value)}>
+            <option value="">Select a registered site</option>
+            {options.sites.map((candidate) => <option key={candidate.site_id} value={candidate.site_id}>{candidate.site_code} · {candidate.name}</option>)}
+          </select>
+          {fieldErrors.siteId ? <small className="app-field__error" role="alert">{fieldErrors.siteId}</small> : null}
+        </label>
         {site ? <div className="site-selection-grid">
           <SpatialWorkspaceMap height={390} layers={siteLayers(site)}/>
           <aside className="panel mission-context-card">
@@ -348,25 +655,149 @@ export function MissionCreationJourney({
       </div>}
 
       {step === 1 && <div className="mission-step">
-        <div className="mission-step__heading"><ClipboardList/><div><h2>Mission Details</h2><p>Define the scientific objective, schedule, priority, and target coverage.</p></div></div>
+        <div className="mission-step__heading"><ClipboardList/><div><h2>Mission Details</h2><p>Define the scientific objective, schedule, GPS reference coordinates, and target coverage.</p></div></div>
+        {fieldErrors.duplicate ? <AppCallout description={fieldErrors.duplicate} title="Duplicate survey mission" tone="error" /> : null}
         <div className="form-grid">
-          <label className="field"><span>Mission code <b>*</b></span><input aria-label="Mission code" required value={details.mission_code} onChange={(event) => setDetails({ ...details, mission_code: event.target.value })}/></label>
-          <label className="field"><span>Mission title <b>*</b></span><input aria-label="Mission title" required value={details.title} onChange={(event) => setDetails({ ...details, title: event.target.value })}/></label>
+          <label className="field">
+            <span>Mission code <b>*</b></span>
+            <input
+              aria-invalid={Boolean(fieldErrors.mission_code)}
+              aria-label="Mission code"
+              required
+              value={details.mission_code}
+              onChange={(event) => {
+                clearFieldError("mission_code");
+                setDetails({ ...details, mission_code: event.target.value });
+              }}
+            />
+            {fieldErrors.mission_code ? <small className="app-field__error" role="alert">{fieldErrors.mission_code}</small> : null}
+          </label>
+          <label className="field">
+            <span>Mission title <b>*</b></span>
+            <input
+              aria-invalid={Boolean(fieldErrors.title)}
+              aria-label="Mission title"
+              required
+              value={details.title}
+              onChange={(event) => {
+                clearFieldError("title");
+                const nextTitle = event.target.value;
+                setDetails({ ...details, title: nextTitle });
+                if (nextTitle.trim()) {
+                  setFieldError("title", validateSurveyName(nextTitle));
+                }
+              }}
+            />
+            {fieldErrors.title ? <small className="app-field__error" role="alert">{fieldErrors.title}</small> : null}
+          </label>
           <div className="field field--wide">
             <span>Scientific objective <b>*</b></span>
             <RichTextEditor
               ariaLabel="Mission objective"
+              className={fieldErrors.objective ? "rich-text-editor--error" : ""}
               compact
               id="mission-objective"
               maxLength={10_000}
-              onChange={(value) => setDetails({ ...details, objective: value })}
+              onChange={(value) => {
+                clearFieldError("objective");
+                setDetails({ ...details, objective: value });
+              }}
               placeholder="Define the scientific purpose, hypotheses, and protocol targets…"
               value={details.objective}
             />
+            {fieldErrors.objective ? <small className="app-field__error" role="alert">{fieldErrors.objective}</small> : null}
           </div>
-          <label className="field"><span>Planned start <b>*</b></span><input aria-label="Planned start" required type="datetime-local" value={details.planned_start} onChange={(event) => setDetails({ ...details, planned_start: event.target.value })}/></label>
-          <label className="field"><span>Planned end <b>*</b></span><input aria-label="Planned end" required type="datetime-local" value={details.planned_end} onChange={(event) => setDetails({ ...details, planned_end: event.target.value })}/></label>
-          <label className="field"><span>Target coverage (ha)</span><input min=".01" step=".01" type="number" value={details.coverage_target_ha} onChange={(event) => setDetails({ ...details, coverage_target_ha: event.target.value })}/></label>
+          <label className="field">
+            <span>Planned start <b>*</b></span>
+            <input
+              aria-invalid={Boolean(fieldErrors.planned_start)}
+              aria-label="Planned start"
+              min={todayDatetimeMin()}
+              required
+              type="datetime-local"
+              value={details.planned_start}
+              onBlur={(event) => handlePlannedStartChange(event.target.value, event.currentTarget.validity.badInput)}
+              onChange={(event) => handlePlannedStartChange(event.target.value, event.currentTarget.validity.badInput)}
+              onInput={(event) => handlePlannedStartChange(event.currentTarget.value, event.currentTarget.validity.badInput)}
+            />
+            {fieldErrors.planned_start ? <small className="app-field__error" role="alert">{fieldErrors.planned_start}</small> : null}
+          </label>
+          <label className="field">
+            <span>Planned end <b>*</b></span>
+            <input
+              aria-invalid={Boolean(fieldErrors.planned_end)}
+              aria-label="Planned end"
+              min={endDatetimeMin(details.planned_start)}
+              required
+              type="datetime-local"
+              value={details.planned_end}
+              onBlur={(event) => handlePlannedEndChange(event.target.value, event.currentTarget.validity.badInput)}
+              onChange={(event) => handlePlannedEndChange(event.target.value, event.currentTarget.validity.badInput)}
+              onInput={(event) => handlePlannedEndChange(event.currentTarget.value, event.currentTarget.validity.badInput)}
+            />
+            {fieldErrors.planned_end ? <small className="app-field__error" role="alert">{fieldErrors.planned_end}</small> : null}
+          </label>
+          <label className="field">
+            <span>GPS Latitude <b>*</b></span>
+            <input
+              aria-invalid={Boolean(fieldErrors.latitude)}
+              aria-label="Latitude"
+              inputMode="decimal"
+              placeholder="e.g. 9.074296"
+              required
+              type="text"
+              value={details.latitude}
+              onChange={(event) => {
+                const nextLat = event.target.value;
+                setDetails({ ...details, latitude: nextLat });
+                if (nextLat.trim()) {
+                  const res = parseCoordinateInput(nextLat, "lat");
+                  setFieldError("latitude", res.valid ? undefined : res.error);
+                } else {
+                  clearFieldError("latitude");
+                }
+              }}
+            />
+            {fieldErrors.latitude ? <small className="app-field__error" role="alert">{fieldErrors.latitude}</small> : null}
+          </label>
+          <label className="field">
+            <span>GPS Longitude <b>*</b></span>
+            <input
+              aria-invalid={Boolean(fieldErrors.longitude)}
+              aria-label="Longitude"
+              inputMode="decimal"
+              placeholder="e.g. 123.154055"
+              required
+              type="text"
+              value={details.longitude}
+              onChange={(event) => {
+                const nextLng = event.target.value;
+                setDetails({ ...details, longitude: nextLng });
+                if (nextLng.trim()) {
+                  const res = parseCoordinateInput(nextLng, "lng");
+                  setFieldError("longitude", res.valid ? undefined : res.error);
+                } else {
+                  clearFieldError("longitude");
+                }
+              }}
+            />
+            {fieldErrors.longitude ? <small className="app-field__error" role="alert">{fieldErrors.longitude}</small> : null}
+          </label>
+          <label className="field">
+            <span>Target coverage (ha)</span>
+            <input
+              aria-invalid={Boolean(fieldErrors.coverage_target_ha)}
+              min=".01"
+              step=".01"
+              type="number"
+              value={details.coverage_target_ha}
+              onChange={(event) => {
+                clearFieldError("coverage_target_ha");
+                setDetails({ ...details, coverage_target_ha: event.target.value });
+              }}
+            />
+            {fieldErrors.coverage_target_ha ? <small className="app-field__error" role="alert">{fieldErrors.coverage_target_ha}</small> : null}
+          </label>
           <label className="field"><span>Priority</span><select value={details.priority} onChange={(event) => setDetails({ ...details, priority: event.target.value as typeof details.priority })}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="urgent">Urgent</option></select></label>
           <div className="field field--wide">
             <span>Planning notes</span>
@@ -386,23 +817,45 @@ export function MissionCreationJourney({
       {step === 2 && <div className="mission-step">
         <div className="mission-step__heading"><MapPinned/><div><h2>Define Coverage</h2><p>Use the entire site boundary or draw the exact polygon to survey.</p></div></div>
         <div className="coverage-toolbar"><div className="coverage-toolbar__actions"><Button disabled={!site?.boundaries.length} onClick={useMainBoundary} type="button" variant="outline">Use entire site boundary</Button><Button disabled={!selectedPlots.length} onClick={useSelectedPlots} type="button" variant="outline">Use selected plots as coverage</Button></div><span>{coverage.length >= 3 ? coverageSource === "monitoring_plots" ? "Monitoring-plot coverage ready" : "Coverage polygon ready" : "Draw at least three vertices"}</span></div>
-        <GeometryEditorMap contextFeatures={contextFeatures} label="Draw planned mission coverage" mode="polygon" onChange={(next) => { setCoverage(next); setCoverageSource("researcher_map"); }} value={coverage}/>
+        <GeometryEditorMap contextFeatures={contextFeatures} label="Draw planned mission coverage" mode="polygon" onChange={(next) => { clearFieldError("coverage"); setCoverage(next); setCoverageSource("researcher_map"); }} value={coverage}/>
+        {fieldErrors.coverage ? <small className="app-field__error" role="alert">{fieldErrors.coverage}</small> : null}
         <div className="mission-choice-section"><strong>Monitoring plots included</strong><small className="mission-choice-section__hint">Selected plots are highlighted on the map and can be used as the mission coverage.</small><div className="select-card-grid">{site?.plots.map((plot) => <label className={`select-card ${selectedPlots.includes(plot.plot_id) ? "selected" : ""}`} key={plot.plot_id}><input checked={selectedPlots.includes(plot.plot_id)} onChange={(event) => setSelectedPlots((current) => event.target.checked ? [...current, plot.plot_id] : current.filter((id) => id !== plot.plot_id))} type="checkbox"/><span className="choice-card__box"><Check size={13}/></span><span><strong>{plot.plot_code}</strong><small>{plot.name} · {plot.area_square_meters ?? 0} m²</small></span></label>)}</div></div>
       </div>}
 
       {step === 3 && <div className="mission-step">
         <div className="mission-step__heading"><Users/><div><h2>Assign Team</h2><p>Connect accountable organization users to mission roles.</p></div></div>
         <div className="form-grid">
-          <label className="field"><span>Lead Researcher <b>*</b></span><select aria-label="Lead Researcher" value={researcherId} onChange={(event) => setResearcherId(event.target.value)}>{researchers.map((person) => <option key={person.user_id} value={person.user_id}>{person.user_id === profile?.id ? `${person.name} (Myself)` : person.name}</option>)}</select></label>
-          <label className="field"><span>Drone Operator <b>*</b></span><select aria-label="Drone Operator" value={operatorId} onChange={(event) => setOperatorId(event.target.value)}><option value="">Select operator</option>{operators.map((person) => <option key={person.user_id} value={person.user_id}>{person.name}</option>)}</select></label>
-          <label className="field"><span>Environmental Specialist <b>*</b></span><select aria-label="Environmental Specialist" required value={specialistId} onChange={(event) => setSpecialistId(event.target.value)}><option value="">Select specialist</option>{specialists.map((person) => <option key={person.user_id} value={person.user_id}>{person.name}</option>)}</select></label>
+          <label className="field">
+            <span>Lead Researcher <b>*</b></span>
+            <select aria-invalid={Boolean(fieldErrors.researcherId)} aria-label="Lead Researcher" value={researcherId} onChange={(event) => { clearFieldError("researcherId"); setResearcherId(event.target.value); }}>
+              {researchers.map((person) => <option key={person.user_id} value={person.user_id}>{person.user_id === profile?.id ? `${person.name} (Myself)` : person.name}</option>)}
+            </select>
+            {fieldErrors.researcherId ? <small className="app-field__error" role="alert">{fieldErrors.researcherId}</small> : null}
+          </label>
+          <label className="field">
+            <span>Drone Operator <b>*</b></span>
+            <select aria-invalid={Boolean(fieldErrors.operatorId)} aria-label="Drone Operator" value={operatorId} onChange={(event) => { clearFieldError("operatorId"); setOperatorId(event.target.value); }}>
+              <option value="">Select operator</option>
+              {operators.map((person) => <option key={person.user_id} value={person.user_id}>{person.name}</option>)}
+            </select>
+            {fieldErrors.operatorId ? <small className="app-field__error" role="alert">{fieldErrors.operatorId}</small> : null}
+          </label>
+          <label className="field">
+            <span>Environmental Specialist <b>*</b></span>
+            <select aria-invalid={Boolean(fieldErrors.specialistId)} aria-label="Environmental Specialist" required value={specialistId} onChange={(event) => { clearFieldError("specialistId"); setSpecialistId(event.target.value); }}>
+              <option value="">Select specialist</option>
+              {specialists.map((person) => <option key={person.user_id} value={person.user_id}>{person.name}</option>)}
+            </select>
+            {fieldErrors.specialistId ? <small className="app-field__error" role="alert">{fieldErrors.specialistId}</small> : null}
+          </label>
           <div className="field field--wide"><span>Observers / supporting members</span><div className="select-card-grid">{options.people.filter((person) => ![researcherId, operatorId, specialistId].includes(person.user_id)).map((person) => <label className={`select-card ${supportIds.includes(person.user_id) ? "selected" : ""}`} key={person.user_id}><input checked={supportIds.includes(person.user_id)} onChange={(event) => setSupportIds((current) => event.target.checked ? [...current, person.user_id] : current.filter((id) => id !== person.user_id))} type="checkbox"/><span className="choice-card__box"><Check size={13}/></span><span><strong>{person.name}</strong><small>{person.role_name}</small></span></label>)}</div></div>
         </div>
       </div>}
 
       {step === 4 && <div className="mission-step">
         <div className="mission-step__heading"><Plane/><div><h2>Assign Drone & Sensors</h2><p>Only organization equipment with compatible sensor mounting is available.</p></div></div>
-        <div className="resource-card-grid">{options.drones.map((drone) => <button className={`resource-card ${droneId === drone.drone_id ? "selected" : ""}`} disabled={drone.status !== "available"} key={drone.drone_id} onClick={() => setDroneId(drone.drone_id)} type="button"><Plane/><span><strong>{drone.name}</strong><small>{drone.asset_code} · {drone.model ?? "Model not recorded"}</small></span><em>{drone.status}</em></button>)}</div>
+        <div className="resource-card-grid">{options.drones.map((drone) => <button className={`resource-card ${droneId === drone.drone_id ? "selected" : ""}`} disabled={drone.status !== "available"} key={drone.drone_id} onClick={() => { clearFieldError("droneId"); setDroneId(drone.drone_id); }} type="button"><Plane/><span><strong>{drone.name}</strong><small>{drone.asset_code} · {drone.model ?? "Model not recorded"}</small></span><em>{drone.status}</em></button>)}</div>
+        {fieldErrors.droneId ? <small className="app-field__error" role="alert">{fieldErrors.droneId}</small> : null}
         {selectedDrone && <div className="mission-choice-section"><strong>Compatible sensors for {selectedDrone.name}</strong><div className="resource-card-grid">{compatibleSensors.map((sensor) => {
           const calibrationValid = sensor.calibration?.is_valid && (!sensor.calibration.valid_until || new Date(sensor.calibration.valid_until) > new Date());
           return <label className={`resource-card ${sensorIds.includes(sensor.sensor_id) ? "selected" : ""}`} key={sensor.sensor_id}><input checked={sensorIds.includes(sensor.sensor_id)} onChange={(event) => setSensorIds((current) => event.target.checked ? [...current, sensor.sensor_id] : current.filter((id) => id !== sensor.sensor_id))} type="checkbox"/><ShieldCheck/><span><strong>{sensor.name}</strong><small>{sensor.sensor_type} · {sensor.asset_code}</small></span><em className={calibrationValid ? "success" : "warning"}>{sensor.calibration ? calibrationValid ? "Calibration valid" : "Calibration attention" : "No calibration record"}</em></label>;
@@ -455,27 +908,60 @@ export function MissionCreationJourney({
       {step === 6 && <div className="mission-step">
         <div className="mission-step__heading"><CalendarClock/><div><h2>Plan Sorties</h2><p>Add one or more spatially defined flights under this mission.</p></div></div>
         <div className="form-grid">
-          <label className="field"><span>Sortie code <b>*</b></span><input aria-label="Sortie code" value={sortie.sortie_code} onChange={(event) => setSortie({ ...sortie, sortie_code: event.target.value })}/></label>
-          <label className="field"><span>Assigned operator <b>*</b></span><select aria-label="Sortie operator" value={sortie.operator_user_id} onChange={(event) => setSortie({ ...sortie, operator_user_id: event.target.value })}><option value="">Select operator</option>{operators.filter((person) => person.user_id === operatorId || supportIds.includes(person.user_id)).map((person) => <option key={person.user_id} value={person.user_id}>{person.name}</option>)}</select></label>
+          <label className="field">
+            <span>Sortie code <b>*</b></span>
+            <input aria-invalid={Boolean(sortieErrors.sortie_code)} aria-label="Sortie code" value={sortie.sortie_code} onChange={(event) => { clearSortieError("sortie_code"); setSortie({ ...sortie, sortie_code: event.target.value }); }}/>
+            {sortieErrors.sortie_code ? <small className="app-field__error" role="alert">{sortieErrors.sortie_code}</small> : null}
+          </label>
+          <label className="field">
+            <span>Assigned operator <b>*</b></span>
+            <select aria-invalid={Boolean(sortieErrors.operator_user_id)} aria-label="Sortie operator" value={sortie.operator_user_id} onChange={(event) => { clearSortieError("operator_user_id"); setSortie({ ...sortie, operator_user_id: event.target.value }); }}><option value="">Select operator</option>{operators.filter((person) => person.user_id === operatorId || supportIds.includes(person.user_id)).map((person) => <option key={person.user_id} value={person.user_id}>{person.name}</option>)}</select>
+            {sortieErrors.operator_user_id ? <small className="app-field__error" role="alert">{sortieErrors.operator_user_id}</small> : null}
+          </label>
           <div className="field field--wide">
             <span>Flight objective <b>*</b></span>
             <RichTextEditor
               ariaLabel="Flight objective"
+              className={sortieErrors.objective ? "rich-text-editor--error" : ""}
               compact
               id="sortie-objective"
               maxLength={5_000}
-              onChange={(value) => setSortie({ ...sortie, objective: value })}
+              onChange={(value) => { clearSortieError("objective"); setSortie({ ...sortie, objective: value }); }}
               placeholder="Flight goals, sensor passes, and coverage specifics…"
               value={sortie.objective}
             />
+            {sortieErrors.objective ? <small className="app-field__error" role="alert">{sortieErrors.objective}</small> : null}
           </div>
-          <label className="field"><span>Planned drone <b>*</b></span><select aria-label="Sortie drone" value={sortie.drone_id} onChange={(event) => setSortie({ ...sortie, drone_id: event.target.value })}><option value="">Select drone</option>{options.drones.filter((drone) => drone.drone_id === droneId).map((drone) => <option key={drone.drone_id} value={drone.drone_id}>{drone.name}</option>)}</select></label>
-          <label className="field"><span>Planned start <b>*</b></span><input aria-label="Sortie planned start" type="datetime-local" value={sortie.planned_start} onChange={(event) => setSortie({ ...sortie, planned_start: event.target.value })}/></label>
-          <label className="field"><span>Altitude (meters) <b>*</b></span><input aria-label="Sortie altitude" min="10" step="1" type="number" value={sortie.altitude_m} onChange={(event) => setSortie({ ...sortie, altitude_m: event.target.value })}/></label>
+          <label className="field">
+            <span>Planned drone <b>*</b></span>
+            <select aria-invalid={Boolean(sortieErrors.drone_id)} aria-label="Sortie drone" value={sortie.drone_id} onChange={(event) => { clearSortieError("drone_id"); setSortie({ ...sortie, drone_id: event.target.value }); }}><option value="">Select drone</option>{options.drones.filter((drone) => drone.drone_id === droneId).map((drone) => <option key={drone.drone_id} value={drone.drone_id}>{drone.name}</option>)}</select>
+            {sortieErrors.drone_id ? <small className="app-field__error" role="alert">{sortieErrors.drone_id}</small> : null}
+          </label>
+          <label className="field">
+            <span>Planned start <b>*</b></span>
+            <input
+              aria-invalid={Boolean(sortieErrors.planned_start)}
+              aria-label="Sortie planned start"
+              min={todayDatetimeMin()}
+              type="datetime-local"
+              value={sortie.planned_start}
+              onBlur={(event) => handleSortieStartChange(event.target.value, event.currentTarget.validity.badInput)}
+              onChange={(event) => handleSortieStartChange(event.target.value, event.currentTarget.validity.badInput)}
+              onInput={(event) => handleSortieStartChange(event.currentTarget.value, event.currentTarget.validity.badInput)}
+            />
+            {sortieErrors.planned_start ? <small className="app-field__error" role="alert">{sortieErrors.planned_start}</small> : null}
+          </label>
+          <label className="field">
+            <span>Altitude (meters) <b>*</b></span>
+            <input aria-invalid={Boolean(sortieErrors.altitude_m)} aria-label="Sortie altitude" min="10" step="1" type="number" value={sortie.altitude_m} onChange={(event) => { clearSortieError("altitude_m"); setSortie({ ...sortie, altitude_m: event.target.value }); }}/>
+            {sortieErrors.altitude_m ? <small className="app-field__error" role="alert">{sortieErrors.altitude_m}</small> : null}
+          </label>
           <label className="field"><span>Flight mode <b>*</b></span><select aria-label="Flight mode" value={sortie.flight_mode} onChange={(event) => setSortie({ ...sortie, flight_mode: event.target.value as SortieDraft["flight_mode"] })}><option value="autonomous">Autonomous</option><option value="manual">Manual</option></select></label>
         </div>
-        <GeometryEditorMap contextFeatures={contextFeatures} label={sortie.flight_mode === "manual" ? "Draw manual flight reference route" : "Draw planned sortie route"} mode="line" onChange={(route) => setSortie({ ...sortie, route })} value={sortie.route}/>
-        <Button disabled={!sortie.sortie_code || !sortie.objective.trim() || !sortie.operator_user_id || !sortie.drone_id || !sortie.planned_start || sortie.route.length < 2} icon={<Plus size={16}/>} onClick={addSortie} type="button">Add Planned Sortie</Button>
+        <GeometryEditorMap contextFeatures={contextFeatures} label={sortie.flight_mode === "manual" ? "Draw manual flight reference route" : "Draw planned sortie route"} mode="line" onChange={(route) => { clearSortieError("route"); setSortie({ ...sortie, route }); }} value={sortie.route}/>
+        {sortieErrors.route ? <small className="app-field__error" role="alert">{sortieErrors.route}</small> : null}
+        <Button icon={<Plus size={16}/>} onClick={addSortie} type="button">Add Planned Sortie</Button>
+        {fieldErrors.sorties ? <small className="app-field__error" role="alert">{fieldErrors.sorties}</small> : null}
         <div className="planned-sorties">{sorties.map((item, index) => <article key={item.localId}><span>{index + 1}</span><div><strong>{item.sortie_code}</strong><small>{item.objective}</small><small>{item.flight_mode === "manual" ? "Manual" : "Autonomous"} · {item.route.length} waypoints · {item.altitude_m} m · {new Date(item.planned_start).toLocaleString()}</small></div><button aria-label={`Remove ${item.sortie_code}`} onClick={() => setSorties((current) => current.filter((candidate) => candidate.localId !== item.localId))} type="button">Remove</button></article>)}</div>
       </div>}
 
@@ -489,11 +975,21 @@ export function MissionCreationJourney({
               <strong style={{ fontSize: "11px", color: "var(--text-muted)", display: "block", marginBottom: "4px" }}>Scientific Objective Preview</strong>
               <MarkdownContent emptyText="No scientific objective recorded." value={details.objective}/>
             </div>
-            <dl><div><dt>Coverage route</dt><dd>{coverage.length} vertices · {selectedPlots.length} contextual plots</dd></div><div><dt>Team</dt><dd>{2 + Number(Boolean(specialistId)) + supportIds.length} members</dd></div><div><dt>Aircraft</dt><dd>{selectedDrone?.name}</dd></div><div><dt>Sensors</dt><dd>{sensorIds.length}</dd></div><div><dt>Batteries</dt><dd>{batteryIds.length ? `${batteryIds.length} packs assigned` : "None assigned"}</dd></div><div><dt>Sorties</dt><dd>{sorties.length}</dd></div><div><dt>Initial status</dt><dd>Planned</dd></div></dl>
+            <dl>
+              <div><dt>Schedule</dt><dd>{details.planned_start} → {details.planned_end}</dd></div>
+              <div><dt>GPS coordinates</dt><dd>{details.latitude}, {details.longitude}</dd></div>
+              <div><dt>Coverage route</dt><dd>{coverage.length} vertices · {selectedPlots.length} contextual plots</dd></div>
+              <div><dt>Team</dt><dd>{2 + Number(Boolean(specialistId)) + supportIds.length} members</dd></div>
+              <div><dt>Aircraft</dt><dd>{selectedDrone?.name}</dd></div>
+              <div><dt>Sensors</dt><dd>{sensorIds.length}</dd></div>
+              <div><dt>Batteries</dt><dd>{batteryIds.length ? `${batteryIds.length} packs assigned` : "None assigned"}</dd></div>
+              <div><dt>Sorties</dt><dd>{sorties.length}</dd></div>
+              <div><dt>Initial status</dt><dd>Planned</dd></div>
+            </dl>
             <AppCallout
               description="Creation saves the mission, team, sorties, and ordered route waypoints securely."
               icon={<ShieldCheck size={18} />}
-              title="Documented operations are ready"
+              title="All required assignments are complete"
               tone="success"
             />
           </aside>
@@ -503,10 +999,10 @@ export function MissionCreationJourney({
     </section>
 
     <footer className="mission-journey-actions">
-      <Button disabled={step === 0 || saveState.saving} icon={<ChevronLeft size={16}/>} onClick={() => setStep((current) => current - 1)} type="button" variant="outline">Back</Button>
+      <Button disabled={step === 0 || saveState.saving} icon={<ChevronLeft size={16}/>} onClick={() => { setFieldErrors({}); setStep((current) => current - 1); }} type="button" variant="outline">Back</Button>
       <span>Step {step + 1} of {steps.length}</span>
       {step < steps.length - 1
-        ? <Button disabled={!validStep} onClick={() => setStep((current) => current + 1)} type="button">Continue <ChevronRight size={16}/></Button>
+        ? <Button onClick={() => void handleContinue()} type="button">Continue <ChevronRight size={16}/></Button>
         : <Button disabled={saveState.saving} icon={<Check size={16}/>} onClick={() => void createMission()} type="button">{saveState.saving ? "Creating Mission…" : "Create Mission"}</Button>}
     </footer>
   </div>;
