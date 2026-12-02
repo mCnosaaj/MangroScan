@@ -18,6 +18,18 @@ import { formatDateTime } from "../../utils/date";
 const value = (record: Record<string, unknown>, key: string) => String(record[key] ?? "—");
 const JOURNEY_STAGES = ["Site", "Mission", "Flight", "Capture", "Processing", "Results", "Validation"];
 
+function resolveGpsCoordinates(site: Record<string, unknown>, flights: Record<string, unknown>[]): string {
+  const point = (site.center_point ?? flights[0]?.takeoff_location) as { type?: string; coordinates?: unknown } | undefined;
+  if (point?.type === "Point" && Array.isArray(point.coordinates) && point.coordinates.length >= 2) {
+    const lng = Number(point.coordinates[0]);
+    const lat = Number(point.coordinates[1]);
+    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+      return `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+    }
+  }
+  return "Not recorded";
+}
+
 function workflowErrorMessage(error: unknown, fallback: string, isOperatorPath = false): string {
   const raw = error instanceof Error
     ? error.message
@@ -191,13 +203,54 @@ export function MissionWorkspacePage() {
           </article>
           <article className="panel mission-reading-card">
             <div className="mission-reading-card__heading"><span>Evidence index</span><Compass aria-hidden="true" size={16}/></div>
-            <dl><div><dt>Flights</dt><dd>{data.flights.length}</dd></div><div><dt>Processing jobs</dt><dd>{data.processing_jobs.length}</dd></div><div><dt>Tree results</dt><dd>{data.result_counts.trees ?? 0}</dd></div><div><dt>Validated</dt><dd>{data.result_counts.validated ?? 0}</dd></div></dl>
+            <dl>
+              <div><dt>Flights</dt><dd>{data.flights.length}</dd></div>
+              <div><dt>Uploaded images</dt><dd>{data.media?.length ?? 0}</dd></div>
+              <div><dt>Tree results</dt><dd>{data.result_counts.trees ?? 0}</dd></div>
+              <div><dt>Validated</dt><dd>{data.result_counts.validated ?? 0}</dd></div>
+            </dl>
           </article>
           <article className="panel mission-reading-card mission-reading-card--exceptions">
             <div className="mission-reading-card__heading"><span>Exceptions</span><AlertTriangle aria-hidden="true" size={16}/></div>
             {exceptions.length ? <div className="mission-exception-list">{exceptions.slice(0, 3).map((item) => <div key={item.title}><strong>{item.title}</strong><p>{item.detail}</p></div>)}</div> : <div className="mission-all-clear"><Check aria-hidden="true" size={15}/><span>No active exceptions</span></div>}
           </article>
         </aside>
+      </section>
+
+      <section className="panel" aria-label="Mission record summary" style={{ marginBottom: "var(--space-4)" }}>
+        <div className="panel__header">
+          <div>
+            <h2>Survey record details</h2>
+          </div>
+          <StatusBadge status={missionStatus}/>
+        </div>
+        <dl className="resource-summary-list" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px 20px" }}>
+          <div><dt>Mission ID</dt><dd><code>{value(mission, "mission_id")}</code></dd></div>
+          <div><dt>Mission name</dt><dd>{value(mission, "title")} ({value(mission, "mission_code")})</dd></div>
+          <div><dt>Date and time</dt><dd>{formatDateTime(mission.planned_start_at as string | undefined)} — {formatDateTime(mission.planned_end_at as string | undefined)}</dd></div>
+          <div><dt>Location</dt><dd>{[site.name, site.barangay, site.city_municipality, site.province].filter((part) => typeof part === "string" && part.trim() && part !== String(mission.site_id)).join(", ") || value(site, "name")}</dd></div>
+          <div><dt>GPS coordinates</dt><dd>{resolveGpsCoordinates(site, data.flights)}</dd></div>
+          <div><dt>Assigned operator</dt><dd>{data.team.filter((member) => ["pilot", "drone_operator"].includes(String(member.role ?? ""))).map((member) => String(member.name ?? member.user_name ?? member.user_id ?? "")).filter(Boolean).join(", ") || "Not assigned"}</dd></div>
+          <div><dt>Status</dt><dd>{missionStatus.replaceAll("_", " ")}</dd></div>
+          <div><dt>Uploaded images</dt><dd>{data.media?.length ? `${data.media.length} file${data.media.length === 1 ? "" : "s"}` : "0 uploaded images"}</dd></div>
+          <div><dt>Results</dt><dd>{data.result_counts.trees ?? 0} detected · {data.result_counts.validated ?? 0} validated</dd></div>
+        </dl>
+        {data.media?.length ? (
+          <div style={{ marginTop: "14px", paddingTop: "12px", borderTop: "1px solid var(--border)" }}>
+            <strong style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", marginBottom: "8px" }}>Uploaded images & flight captures</strong>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+              {data.media.slice(0, 12).map((item) => (
+                <Link
+                  className="button button--outline button--sm"
+                  key={value(item, "media_asset_id")}
+                  to={`/missions/${missionId}/flights/${value(item, "flight_session_id")}`}
+                >
+                  {value(item, "file_name")} ({value(item, "flight_code")})
+                </Link>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </section>
 
       <section className="panel table-panel mission-flight-band" id="flight-evidence">

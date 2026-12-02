@@ -35,6 +35,7 @@ export function MissionIndexPage() {
 
   const operator = profile?.role === APP_ROLE.droneOperator;
   const specialist = profile?.role === APP_ROLE.environmentalSpecialist;
+  const isAdminPath = location.pathname.startsWith("/admin");
   const resourceView = location.pathname.endsWith("/resources");
   const flightView = location.pathname.endsWith("/flight-progress");
   const title = operator ? "Assigned Missions" : specialist ? "Mission context" : resourceView ? "Team & Resources" : flightView ? "Flight Progress" : "Survey Missions";
@@ -42,12 +43,12 @@ export function MissionIndexPage() {
     ? "Missions visible to this authenticated identity."
     : specialist
       ? "Open mission, flight, capture, result, and validation evidence without exposing planning controls."
-    : resourceView
-      ? "Open a mission to inspect its team and sorties."
-      : flightView
-        ? "Open mission workspaces to monitor sorties and completed coverage."
-        : "Plan and open mission-scoped flights, data, processing, results, validation, and reports.";
-  const rolePrefix = operator ? "/operator" : specialist ? "/environment" : "/research";
+      : resourceView
+        ? "Open a mission to inspect its team and sorties."
+        : flightView
+          ? "Open mission workspaces to monitor sorties and completed coverage."
+          : "Plan and open mission-scoped flights, data, processing, results, validation, and reports.";
+  const rolePrefix = operator ? "/operator" : specialist ? "/environment" : isAdminPath ? "/admin" : "/research";
   const missionPath = (id: string) => `${rolePrefix}/missions/${id}`;
 
   return <div className="page">
@@ -62,7 +63,7 @@ export function MissionIndexPage() {
     <AppToolbar actions={<ViewToggle onChange={setView} value={view} />} aria-label="Mission display controls" />
     {siteLookupUnavailable ? <div className="prototype-warning" role="status"><strong>Site names are temporarily unavailable.</strong> Mission records remain available by their linked site identifiers.</div> : null}
     {error ? <div className="enterprise-error" role="alert"><strong>Missions could not be loaded</strong><p>{error}</p></div> : null}
-    {loading ? <LoadingState label="Loading visible missions" rows={4}/> : view === "list" ? <section className="panel table-panel">
+    {loading ? <LoadingState label="Loading visible missions" rows={4} /> : view === "list" ? <section className="panel table-panel">
       <div className="table-scroll"><table><thead><tr><th>Mission</th><th>Site</th><th>Planned start</th><th>Coverage</th><th>Status</th>{flightView ? <th>Flight Progress</th> : null}</tr></thead><tbody>
         {rows.map((mission) => {
           const isApproved = Boolean(mission.approved_by) || ["approved", "in_progress", "completed"].includes(mission.status);
@@ -124,7 +125,7 @@ export function MissionIndexPage() {
           </tr>;
         })}
       </tbody></table></div>
-      {!rows.length && !error ? <EmptyState description={specialist ? "No mission context is currently visible to your account." : "Create a survey mission after registering a site."} title="No missions are visible"/> : null}
+      {!rows.length && !error ? <EmptyState description={specialist ? "No mission context is currently visible to your account." : "Create a survey mission after registering a site."} title="No missions are visible" /> : null}
     </section> : rows.length ? <section className="collection-grid" aria-label="Missions grid">
       {rows.map((mission) => {
         const isApproved = Boolean(mission.approved_by) || ["approved", "in_progress", "completed"].includes(mission.status);
@@ -173,6 +174,6 @@ export function MissionIndexPage() {
           </div>
         </article>;
       })}
-    </section> : !error ? <EmptyState description={specialist ? "No mission context is currently visible to your account." : "Create a survey mission after registering a site."} title="No missions are visible"/> : null}
+    </section> : !error ? <EmptyState description={specialist ? "No mission context is currently visible to your account." : "Create a survey mission after registering a site."} title="No missions are visible" /> : null}
   </div>;
 }

@@ -19,6 +19,7 @@ export interface MissionWorkspace {
   plots: Record<string, unknown>[];
   coverage: Record<string, unknown>[];
   flights: Record<string, unknown>[];
+  media: Record<string, unknown>[];
   processing_jobs: Record<string, unknown>[];
   result_counts: Record<string, number>;
 }
@@ -47,7 +48,7 @@ export const workflowService = {
       queryFn: () => operationsApi.getMission(id),
       staleTime: STALE_TIME.FAST,
     });
-    const [siteDetail, plots, flights] = await Promise.all([
+    const [siteDetail, plots, flights, treeCounts, treeList] = await Promise.all([
       can(permissions, "sites.read")
         ? queryClient.fetchQuery({
             queryKey: queryKeys.sites.detail(detail.mission.site_id),
@@ -69,7 +70,29 @@ export const workflowService = {
             staleTime: STALE_TIME.FAST,
           })
         : Promise.resolve([]),
+      can(permissions, "results.read")
+        ? resultsApi.getTreeCounts(id).catch(() => [])
+        : Promise.resolve([]),
+      can(permissions, "results.read")
+        ? resultsApi.listTrees({ mission_id: id, per_page: 100 }).catch(() => [])
+        : Promise.resolve([]),
     ]);
+
+    const media = can(permissions, "media.read") && flights.length
+      ? (await Promise.all(
+          flights.map((flight) =>
+            mediaApi.listMedia(flight.flight_session_id, { per_page: 50 })
+              .then((items) => items.map((item) => ({ ...item, flight_code: flight.flight_code })))
+              .catch(() => []),
+          ),
+        )).flat()
+      : [];
+
+    const summaryTrees = treeCounts.reduce((sum, row) => sum + Number(row.total_detected_trees ?? 0), 0);
+    const summaryValidated = treeCounts.reduce((sum, row) => sum + Number(row.validated_tree_count ?? 0), 0);
+    const detectedTrees = summaryTrees || treeList.length;
+    const validatedTrees = summaryValidated
+      || treeList.filter((item) => item.validation_status === "validated" || item.validation_status === "corrected").length;
 
     const isApproved = Boolean(detail.mission.approved_by) || detail.mission.status === "approved";
     const missionStatus = isApproved && detail.mission.status === "planned" ? "approved" : detail.mission.status;
@@ -88,7 +111,11 @@ export const workflowService = {
           ? String(siteDetail.site.site_name)
           : detail.mission.site_id,
       },
-      team: detail.team.map((member) => ({ ...member, name: member.user_id, role: member.team_role })),
+      team: detail.team.map((member) => ({
+        ...member,
+        name: member.user_name ?? member.user_id,
+        role: member.team_role,
+      })),
       resources: { drones: [], sensors: [], batteries: [] },
       plots: plots as unknown as Record<string, unknown>[],
       coverage: [],
@@ -99,8 +126,9 @@ export const workflowService = {
         review_status: "not_exposed",
         revision: 1,
       })),
+      media: media as unknown as Record<string, unknown>[],
       processing_jobs: [],
-      result_counts: { trees: 0, validated: 0 },
+      result_counts: { trees: detectedTrees, validated: validatedTrees },
     };
   },
 
