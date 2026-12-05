@@ -15,7 +15,7 @@ if (captureDir) await mkdir(captureDir, { recursive: true });
 const identity = {
   user: { user_id: "user-researcher", first_name: "Rina", last_name: "Researcher", email: "browser.researcher@example.test", is_active: true },
   roles: ["Researcher"],
-  permissions: ["results.read", "sites.read", "missions.read", "reports.read", "reports.create"],
+  permissions: ["results.read", "sites.read", "missions.read", "reports.read", "reports.create", "reports.generate", "exports.download"],
 };
 
 const mission = {
@@ -141,6 +141,30 @@ try {
     if (request.method() === "GET" && path === "/reports") return json(route, { data: [draftReport, approvedReport] });
     if (request.method() === "GET" && path === "/reports/report-draft") return json(route, { data: { report: draftReport, source_summary: sourceSummary } });
     if (request.method() === "GET" && path === "/reports/report-approved") return json(route, { data: { report: approvedReport, source_summary: sourceSummary } });
+    if (request.method() === "GET" && path === "/reports/report-draft/preview") {
+      return json(route, { data: {
+        report: draftReport,
+        mission: sourceSummary.mission,
+        totals: { total_detections: 128, manually_verified: 96, ai_generated: 30, species_breakdown: [] },
+        detections: [],
+        map_geojson: { type: "FeatureCollection", features: [] },
+        limitations: draftReport.limitations,
+      } });
+    }
+    if (request.method() === "GET" && path === "/reports/report-approved/preview") {
+      return json(route, { data: {
+        report: approvedReport,
+        mission: sourceSummary.mission,
+        totals: { total_detections: 128, manually_verified: 96, ai_generated: 30, species_breakdown: [] },
+        detections: [],
+        map_geojson: { type: "FeatureCollection", features: [] },
+        limitations: approvedReport.limitations,
+      } });
+    }
+    if (request.method() === "GET" && path === "/user/settings") return json(route, { data: null });
+    if (request.method() === "PUT" && path === "/user/settings") {
+      return json(route, { data: request.postDataJSON() });
+    }
     if (request.method() === "PATCH" && path === "/reports/report-draft") {
       savedPatch = request.postDataJSON();
       draftReport = { ...draftReport, ...savedPatch, updated_at: "2026-08-25T03:00:00Z" };
@@ -162,9 +186,11 @@ try {
   await navigation.getByRole("link", { name: "Report Center" }).click();
   await page.getByRole("heading", { name: "Evidence reports" }).waitFor({ timeout: 15_000 });
 
+  await page.getByRole("button", { name: "Estuary evidence report" }).click();
+  await page.getByRole("heading", { name: "Estuary evidence report" }).waitFor();
   const summaryEditor = page.getByRole("textbox", { name: "Report summary" });
   await summaryEditor.waitFor();
-  await summaryEditor.getByRole("heading", { name: "Findings" }).waitFor();
+  await summaryEditor.getByText("Findings", { exact: true }).waitFor();
   await summaryEditor.click();
   await page.keyboard.press("Control+End");
   await page.keyboard.type(" Durable");

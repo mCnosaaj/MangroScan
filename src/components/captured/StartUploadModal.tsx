@@ -3,8 +3,10 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { ApiError } from "../../api/client";
 import { operationsApi, type FlightResource, type MissionResource } from "../../api/operations";
 import { useApp } from "../../context/AppContext";
+import { usePlatform } from "../../context/PlatformContext";
 import type { CapturedAsset } from "../../types";
 import { parseLatLng } from "../../utils/geo";
+import { formatImageBytes, imageFileAccept, imageUploadLimitLabel } from "../../utils/imageUpload";
 import { isSrtFile, parseSrtContent, type SrtParseResult } from "../../utils/srtParser";
 import { Button } from "../common/Button";
 import { Modal } from "../common/Modal";
@@ -15,9 +17,17 @@ interface StartUploadModalProps {
   defaultEntity?: CapturedAsset["entity"];
   defaultMissionId?: string;
   defaultFlightCode?: string;
+  imagesOnly?: boolean;
+  onUploaded?: () => void;
 }
 
 type UploadCategory = "media_assets" | "video_telemetry" | "sensor_datasets";
+type ImageUploadResult = { status: "Uploading" | "Uploaded" | "Rejected"; message?: string };
+
+function flightCanAcceptUpload(flight: FlightResource, category: UploadCategory) {
+  return flight.status === "flying" || flight.status === "completed"
+    || (category === "media_assets" && flight.status === "planned");
+}
 
 const CATEGORY_OPTIONS: { value: UploadCategory; label: string }[] = [
   { value: "video_telemetry", label: "Drone Video with .SRT Telemetry" },
@@ -59,8 +69,14 @@ export function StartUploadModal({
   defaultEntity,
   defaultMissionId,
   defaultFlightCode,
+  imagesOnly = false,
+  onUploaded,
 }: StartUploadModalProps) {
   const { missions: appMissions, flightSessions: appFlightSessions, sensors, uploadCapturedAsset } = useApp();
+  const { capabilities } = usePlatform();
+  const imageMaxBytes = capabilities?.limits?.image_upload_max_bytes;
+  const initialCategory = imagesOnly || defaultEntity === "media_assets" ? "media_assets"
+    : defaultEntity === "sensor_datasets" ? "sensor_datasets" : "video_telemetry";
 
   // Database missions and flight sessions state
   const [missions, setMissions] = useState<MissionResource[]>([]);
@@ -75,9 +91,7 @@ export function StartUploadModal({
   const [flightsError, setFlightsError] = useState<string | null>(null);
 
   // Upload category & metadata
-  const [category, setCategory] = useState<UploadCategory>(
-    defaultEntity === "sensor_datasets" ? "sensor_datasets" : "video_telemetry"
-  );
+  const [category, setCategory] = useState<UploadCategory>(initialCategory);
   const [fileType, setFileType] = useState("");
   const [location, setLocation] = useState("");
   const [altitude, setAltitude] = useState("");
@@ -93,7 +107,7 @@ export function StartUploadModal({
 
   // Live upload progress tracking
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
-  const [completedFileKeys, setCompletedFileKeys] = useState<string[]>([]);
+  const [imageResults, setImageResults] = useState<Record<number, ImageUploadResult>>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -101,15 +115,18 @@ export function StartUploadModal({
   useEffect(() => {
     if (!open) return;
 
-    if (defaultEntity) {
-      setCategory(defaultEntity === "sensor_datasets" ? "sensor_datasets" : "video_telemetry");
-    }
+    setCategory(initialCategory);
 
     setLoadingMissions(true);
     setMissionsError(null);
 
-    operationsApi.listMissions({ per_page: 100 })
+    const request = imagesOnly && defaultMissionId
+      ? operationsApi.getMission(defaultMissionId).then(({ mission }) => [mission])
+      : operationsApi.listMissions({ per_page: 100 });
+    let active = true;
+    request
       .then((items) => {
+        if (!active) return;
         setMissions(items);
         if (defaultMissionId && items.some((m) => m.mission_id === defaultMissionId)) {
           setSelectedMissionId(defaultMissionId);
@@ -118,6 +135,7 @@ export function StartUploadModal({
         }
       })
       .catch((err) => {
+        if (!active) return;
         console.warn("Could not load missions from API, falling back to cached context:", err);
         if (appMissions.length > 0) {
           const fallbackMissions: MissionResource[] = appMissions.map((m) => ({
@@ -136,9 +154,10 @@ export function StartUploadModal({
         }
       })
       .finally(() => {
-        setLoadingMissions(false);
+        if (active) setLoadingMissions(false);
       });
-  }, [open, defaultEntity, defaultMissionId, appMissions]);
+    return () => { active = false; };
+  }, [open, initialCategory, imagesOnly, defaultMissionId, appMissions]);
 
   // 2. Fetch actual flight sessions for selected mission from the database
   useEffect(() => {
@@ -154,8 +173,10 @@ export function StartUploadModal({
     setLoadingFlights(true);
     setFlightsError(null);
 
+    let active = true;
     operationsApi.listFlights(selectedMissionId, { per_page: 100 })
       .then((items) => {
+        if (!active) return;
         setFlights(items);
         if (defaultFlightCode && items.some((f) => f.flight_code === defaultFlightCode)) {
           const matched = items.find((f) => f.flight_code === defaultFlightCode);
@@ -172,11 +193,12 @@ export function StartUploadModal({
         }
       })
       .catch((err) => {
+        if (!active) return;
         console.warn("Could not load flights from API, falling back to cached context:", err);
         const currentMission = missions.find((m) => m.mission_id === selectedMissionId);
         const missionCode = currentMission?.mission_code;
         const fallbackFlights = appFlightSessions
-          .filter((f) => !missionCode || f.missionCode === missionCode)
+          .filter((f) => missionCode && f.missionCode === missionCode)
           .map((f): FlightResource => ({
             flight_session_id: f.id,
             mission_id: selectedMissionId,
@@ -194,8 +216,9 @@ export function StartUploadModal({
         }
       })
       .finally(() => {
-        setLoadingFlights(false);
+        if (active) setLoadingFlights(false);
       });
+    return () => { active = false; };
   }, [open, selectedMissionId, defaultFlightCode, missions, appFlightSessions]);
 
   // 3. Auto-populate flight telemetry attributes if available
@@ -207,22 +230,25 @@ export function StartUploadModal({
       const alt = selectedFlight.actual_avg_altitude_meters ?? selectedFlight.planned_altitude_meters;
       if (alt) setAltitude(String(alt));
     }
-    if (!location && selectedFlight.takeoff_location?.coordinates) {
+    if (category !== "media_assets" && !location && selectedFlight.takeoff_location?.coordinates) {
       const [lng, lat] = selectedFlight.takeoff_location.coordinates;
       setLocation(`${lat.toFixed(6)}, ${lng.toFixed(6)}`);
     }
-  }, [selectedFlightId, flights, altitude, location]);
+  }, [selectedFlightId, flights, altitude, location, category]);
 
   const close = () => {
     setSelectedMissionId(defaultMissionId ?? "");
     setSelectedFlightId("");
     setFlightCode(defaultFlightCode ?? "");
-    setCategory("video_telemetry");
+    setCategory(initialCategory);
     setFileType("");
     setLocation("");
     setAltitude("");
     setSensorId("");
     setFiles(null);
+    setImageResults({});
+    setMissions([]);
+    setFlights([]);
     setVideoFile(null);
     setSrtFile(null);
     setSrtParseResult(null);
@@ -276,6 +302,7 @@ export function StartUploadModal({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    if (submitting || !isFormValid) return;
     setError(null);
 
     if (category === "video_telemetry") {
@@ -328,38 +355,40 @@ export function StartUploadModal({
 
       setSubmitting(true);
       setUploadProgress(0);
+      let uploaded = false;
       try {
         const fileList = Array.from(files);
-        const alreadyDone = new Set(completedFileKeys);
         for (let i = 0; i < fileList.length; i++) {
           const file = fileList[i];
-          const fileKey = `${selectedFlightId}:${file.name}:${file.size}:${file.lastModified}`;
-          if (alreadyDone.has(fileKey)) {
+          if (imageResults[i]?.status === "Uploaded") {
             setUploadProgress(Math.round(((i + 1) / fileList.length) * 100));
             continue;
           }
-          await uploadCapturedAsset({
-            file,
-            flightCode,
-            flightSessionId: selectedFlightId,
-            entity: "media_assets",
-            fileType: fileType || file.type || "image/jpeg",
-            location,
-            altitude: altitude ? Number(altitude) : undefined,
-            onProgress: (percent) => {
-              const overallPercent = Math.round(((i + percent / 100) / fileList.length) * 100);
-              setUploadProgress(overallPercent);
-            },
-          });
-          alreadyDone.add(fileKey);
-          setCompletedFileKeys(Array.from(alreadyDone));
+          setImageResults((items) => ({ ...items, [i]: { status: "Uploading" } }));
+          try {
+            await uploadCapturedAsset({
+              file,
+              flightCode,
+              flightSessionId: selectedFlightId,
+              entity: "media_assets",
+              imageOnly: true,
+              fileType: fileType || file.type || "image/jpeg",
+              location,
+              altitude: altitude ? Number(altitude) : undefined,
+              onProgress: (percent) => setUploadProgress(Math.round(((i + percent / 100) / fileList.length) * 100)),
+            });
+            uploaded = true;
+            setImageResults((items) => ({ ...items, [i]: { status: "Uploaded" } }));
+          } catch (failure) {
+            const message = formatUploadError(failure, "The upload could not be finalized.");
+            setImageResults((items) => ({ ...items, [i]: { status: "Rejected", message } }));
+          } finally {
+            setUploadProgress(Math.round(((i + 1) / fileList.length) * 100));
+          }
         }
-        setCompletedFileKeys([]);
-        close();
-      } catch (failure) {
-        setError(formatUploadError(failure, "The upload could not be finalized."));
       } finally {
         setSubmitting(false);
+        if (uploaded) onUploaded?.();
       }
       return;
     }
@@ -403,26 +432,30 @@ export function StartUploadModal({
   };
 
   const selectedMission = missions.find((m) => m.mission_id === selectedMissionId);
-  const isMissionEligible = selectedMission ? !["failed", "cancelled"].includes(selectedMission.status) : true;
+  const blockedMissionStatuses = category === "media_assets" ? ["processing", "completed", "failed", "cancelled"] : ["failed", "cancelled"];
+  const isMissionEligible = selectedMission ? !blockedMissionStatuses.includes(selectedMission.status) : false;
   const selectedFlight = flights.find((f) => f.flight_session_id === selectedFlightId);
-  const isFlightEligible = selectedFlight ? ["flying", "completed"].includes(selectedFlight.status) : false;
+  const isFlightEligible = selectedFlight ? flightCanAcceptUpload(selectedFlight, category) : false;
+  const imageFiles = category === "media_assets" && files ? Array.from(files) : [];
+  const allImagesUploaded = imageFiles.length > 0 && imageFiles.every((_, i) => imageResults[i]?.status === "Uploaded");
+  const hasImageResults = Object.keys(imageResults).length > 0;
 
   const isFormValid = (() => {
     if (!selectedMissionId || !selectedFlightId || !flightCode) return false;
-    if (!isMissionEligible || !isFlightEligible) return false;
+    if (loadingMissions || loadingFlights || !isMissionEligible || !isFlightEligible) return false;
     if (category === "video_telemetry") {
       return Boolean(videoFile && srtFile);
     }
     if (category === "sensor_datasets") {
       return Boolean(files?.length && sensorId);
     }
-    return Boolean(files?.length);
+    return Boolean(files?.length) && !allImagesUploaded;
   })();
 
   return (
-    <Modal description="Select an active mission and flight session from the database, then attach captured evidence." onClose={close} open={open} title="Upload Dataset">
+    <Modal description="Select a flight session and attach captured evidence." onClose={() => { if (!submitting) close(); }} open={open} title={imagesOnly ? "Upload images" : "Upload Dataset"}>
       <form className="form-grid" onSubmit={submit}>
-        {error && <p className="auth-error field--wide">{error}</p>}
+        {error && <p className="auth-error field--wide" role="alert">{error}</p>}
 
         {/* Mission Selector from Database */}
         <label className="field field--wide">
@@ -436,12 +469,13 @@ export function StartUploadModal({
           </span>
           <select
             required
-            disabled={loadingMissions}
+            disabled={submitting || loadingMissions || imagesOnly}
             value={selectedMissionId}
             onChange={(e) => {
               setSelectedMissionId(e.target.value);
               setSelectedFlightId("");
               setFlightCode("");
+              setImageResults({});
             }}
           >
             <option value="">Select mission from database</option>
@@ -475,13 +509,14 @@ export function StartUploadModal({
           </span>
           <select
             required
-            disabled={!selectedMissionId || loadingFlights}
+            disabled={submitting || !selectedMissionId || loadingFlights}
             value={selectedFlightId}
             onChange={(e) => {
               const id = e.target.value;
               setSelectedFlightId(id);
               const found = flights.find((f) => f.flight_session_id === id);
               setFlightCode(found?.flight_code ?? "");
+              setImageResults({});
             }}
           >
             <option value="">
@@ -494,7 +529,7 @@ export function StartUploadModal({
                 : "Select flight session"}
             </option>
             {flights.map((f) => {
-              const eligible = ["flying", "completed"].includes(f.status);
+              const eligible = flightCanAcceptUpload(f, category);
               return (
                 <option key={f.flight_session_id} value={f.flight_session_id}>
                   {f.flight_code} · {f.status.toUpperCase()} ({f.flight_mode}){eligible ? " ✓" : " — Ineligible"}
@@ -541,21 +576,29 @@ export function StartUploadModal({
                   Ineligible Flight Session: {selectedFlight.flight_code} ({selectedFlight.status.toUpperCase()})
                 </span>
                 <span className="upload-telemetry-card__subtitle">
-                  The system requires flight sessions to be in <strong>flying</strong> or <strong>completed</strong> status to attach media or sensor datasets. Please select an active or completed flight session.
+                  {category === "media_assets"
+                    ? "Select a planned, flying, or completed flight session to upload images."
+                    : "Select a flying or completed flight session to upload this dataset."}
                 </span>
               </div>
             </div>
           </div>
         )}
 
-        <label className="field field--wide">
+        {!imagesOnly && <label className="field field--wide">
           <span>Dataset category <b>*</b></span>
-          <select required value={category} onChange={(e) => setCategory(e.target.value as UploadCategory)}>
+          <select required disabled={submitting} value={category} onChange={(e) => {
+            setCategory(e.target.value as UploadCategory);
+            setFiles(null);
+            setImageResults({});
+            setLocation("");
+            setError(null);
+          }}>
             {CATEGORY_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
           </select>
-        </label>
+        </label>}
 
         {/* Video + .SRT Telemetry Slots */}
         {category === "video_telemetry" && (
@@ -636,12 +679,31 @@ export function StartUploadModal({
             <span>Select file(s) <b>*</b></span>
             <input
               required
-              accept=".jpg,.jpeg,.png,.tif,.tiff,.webp"
+              accept={imageFileAccept}
+              disabled={submitting}
               multiple
               type="file"
-              onChange={(e) => setFiles(e.target.files)}
+              onChange={(e) => {
+                setFiles(e.target.files);
+                setImageResults({});
+                setError(null);
+              }}
             />
+            {imageMaxBytes ? <small className="field__helper">JPEG, PNG, TIFF, or WebP. Up to {imageUploadLimitLabel(imageMaxBytes)} per image.</small> : null}
           </label>
+        )}
+
+        {imageFiles.length > 0 && (
+          <ul className="field--wide image-upload-results" aria-label="Image upload results" aria-live="polite">
+            {imageFiles.map((file, index) => (
+              <li key={index} className="image-upload-results__item">
+                <span className="image-upload-results__name">{file.name}</span>
+                <span className="image-upload-results__size">{formatImageBytes(file.size)}</span>
+                <span>{imageResults[index]?.status ?? "Ready"}</span>
+                {imageResults[index]?.message && <p className="image-upload-results__error">{imageResults[index].message}</p>}
+              </li>
+            ))}
+          </ul>
         )}
 
         {/* Sensor Datasets Multi-file & Controls */}
@@ -706,9 +768,11 @@ export function StartUploadModal({
             }}
           />
           <small className="field__helper">
-            {category === "video_telemetry" && srtParseResult?.valid
-              ? "Coordinates auto-extracted from .SRT telemetry center."
-              : "Optional WGS84 latitude, longitude coordinates."}
+            {category === "media_assets"
+              ? "Optional latitude, longitude override. Leave blank to use GPS embedded in each image."
+              : category === "video_telemetry" && srtParseResult?.valid
+                ? "Coordinates auto-extracted from .SRT telemetry center."
+                : "Optional WGS84 latitude, longitude coordinates."}
           </small>
         </label>
 
@@ -729,16 +793,20 @@ export function StartUploadModal({
         )}
 
         <div className="modal-actions field--wide">
-          <Button disabled={submitting} type="button" variant="ghost" onClick={close}>Cancel</Button>
-          <Button disabled={submitting || !isFormValid} icon={<Upload size={16} />} type="submit">
+          <Button disabled={submitting} type="button" variant={allImagesUploaded ? "primary" : "ghost"} onClick={close}>
+            {allImagesUploaded ? "Done" : hasImageResults ? "Close" : "Cancel"}
+          </Button>
+          {!allImagesUploaded && <Button disabled={submitting || !isFormValid} icon={<Upload size={16} />} type="submit">
             {submitting
               ? (uploadProgress !== null ? `Uploading (${uploadProgress}%)...` : "Finalizing...")
               : selectedMission && !isMissionEligible
               ? `Mission Status Is ${selectedMission.status}`
               : selectedFlight && !isFlightEligible
-              ? "Flight Must Be Flying or Completed"
-              : "Upload Dataset"}
-          </Button>
+              ? "Select an eligible flight"
+              : category === "media_assets"
+                ? hasImageResults ? "Retry rejected images" : "Upload images"
+                : "Upload Dataset"}
+          </Button>}
         </div>
       </form>
     </Modal>

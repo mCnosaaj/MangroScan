@@ -3,6 +3,7 @@ import { mediaApi, type MediaResource, type SensorDatasetResource } from "../api
 import { operationsApi, type FlightResource } from "../api/operations";
 import type { CapturedAsset } from "../types";
 import { formatLatLng, parseLatLng } from "../utils/geo";
+import { imageMimeType, unsupportedImageType } from "../utils/imageUpload";
 import { isVideoFile, parseSrtContent } from "../utils/srtParser";
 import { generateUuid } from "../utils/uuid";
 import type { Actor } from "./crudService";
@@ -21,6 +22,7 @@ export interface CapturedUploadInput {
   sensorId?: string;
   datasetType?: DatasetType;
   srtFile?: File;
+  imageOnly?: boolean;
   onProgress?: (percent: number) => void;
 }
 
@@ -95,18 +97,6 @@ async function findFlightByCode(code: string): Promise<FlightResource> {
   return flight;
 }
 
-async function resolveFlight(flightCode: string, flightSessionId?: string): Promise<FlightResource> {
-  if (flightSessionId) {
-    try {
-      const detail = await operationsApi.getFlight(flightSessionId);
-      if (detail?.flight) return detail.flight;
-    } catch {
-      // Fallback to code search
-    }
-  }
-  return findFlightByCode(flightCode);
-}
-
 function normalizeUploadUrl(uploadUrl: string): string {
   try {
     const parsed = new URL(uploadUrl);
@@ -166,7 +156,9 @@ async function uploadBytes(
         reject(
           new Error(
             `Private storage rejected the file upload (HTTP ${xhr.status})${
-              xhr.responseText ? `: ${xhr.responseText}` : ""
+              xhr.responseText && xhr.getResponseHeader("content-type")?.includes("application/json")
+                ? `: ${xhr.responseText.slice(0, 240)}`
+                : ""
             }`
           )
         );
@@ -201,27 +193,25 @@ export const capturedAssetsService = {
   },
 
   async upload(input: CapturedUploadInput, _actor?: Actor): Promise<{ id: string; failed: boolean; asset: CapturedAsset }> {
-    const flight = await resolveFlight(input.flightCode, input.flightSessionId);
     if (input.entity === "photogrammetry_products") {
       throw new Error("Photogrammetry-product upload is not exposed by the Laravel API.");
     }
+    const flight = input.flightSessionId
+      ? { flight_session_id: input.flightSessionId, flight_code: input.flightCode }
+      : await findFlightByCode(input.flightCode);
 
     if (input.entity === "media_assets") {
       const isVideo = isVideoFile(input.file.name, input.file.type);
-      const supportedImageMimes = ["image/jpeg", "image/png", "image/tiff", "image/webp"];
+      const imageMime = imageMimeType(input.file.name);
       const supportedVideoExts = [".mp4", ".mov", ".avi", ".webm", ".mkv", ".m4v"];
 
-      const isRecognizedVideo =
-        isVideo ||
-        supportedVideoExts.some((ext) => input.file.name.toLowerCase().endsWith(ext));
-      const isRecognizedImage =
-        supportedImageMimes.includes(input.file.type) ||
-        [".jpg", ".jpeg", ".png", ".tif", ".tiff", ".webp"].some((ext) =>
-          input.file.name.toLowerCase().endsWith(ext)
-        );
-
-      if (!isRecognizedVideo && !isRecognizedImage) {
-        throw new Error("MEDIA-02 accepts JPEG, PNG, TIFF, WebP images, or MP4, MOV, WebM, AVI videos.");
+      const isRecognizedVideo = !input.imageOnly && !imageMime
+        && (isVideo || supportedVideoExts.some((ext) => input.file.name.toLowerCase().endsWith(ext)));
+      if (input.file.size === 0) {
+        throw new Error("The selected file is empty.");
+      }
+      if (!isRecognizedVideo && !imageMime) {
+        throw new Error(unsupportedImageType);
       }
 
       let metadata: Record<string, unknown> = {
@@ -262,7 +252,7 @@ export const capturedAssetsService = {
       }
 
       const fileType = isRecognizedVideo ? "video" : "image";
-      const mimeType = input.file.type || (isRecognizedVideo ? "video/mp4" : "image/jpeg");
+      const mimeType = imageMime ?? (input.file.type || "video/mp4");
 
       const session = await mediaApi.initiateMediaUpload(flight.flight_session_id, {
         file_name: input.file.name,

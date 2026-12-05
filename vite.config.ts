@@ -22,7 +22,23 @@ export default defineConfig(({ mode }) => {
         },
       },
     },
-    plugins: [react(), tailwindcss()],
+    plugins: [
+      {
+        name: "mangroscan-dev-dependencies",
+        config(config, { command, isPreview }) {
+          if (command !== "serve" || isPreview) return;
+          const host = String(config.server?.host ?? "127.0.0.1").replace(/[^a-zA-Z0-9.-]/g, "-");
+          const port = config.server?.port ?? 5173;
+          return {
+            // Separate the LAN app's optimized modules from browser-test dev servers.
+            cacheDir: config.cacheDir ?? `node_modules/.vite/dev-${host}-${port}`,
+            optimizeDeps: { include: ["recharts"] },
+          };
+        },
+      },
+      react(),
+      tailwindcss(),
+    ],
     server: {
       host: "127.0.0.1",
       port: 5173,

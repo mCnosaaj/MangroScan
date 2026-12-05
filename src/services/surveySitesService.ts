@@ -40,8 +40,15 @@ export const surveySitesService = {
       queryFn: () => surveyPlanningApi.listSites({ per_page: 100, include: "boundaries,plots" }),
       staleTime: STALE_TIME.REFERENCE,
     });
-    const siteArray = Array.isArray(rawSites) ? rawSites : ((rawSites as any)?.data ?? []);
-    return siteArray.map((site: any) => entity(site, site.boundaries?.length ?? 0, site.plots?.length ?? 0));
+    const siteArray = Array.isArray(rawSites)
+      ? rawSites as Array<SiteResource | SurveySite>
+      : ((rawSites as { data?: Array<SiteResource | SurveySite> }).data ?? []);
+    return siteArray.map((site) => {
+      if (isSurveySite(site)) {
+        return entity(site);
+      }
+      return entity(site, (site as SiteResource).boundaries?.length ?? 0, (site as SiteResource).plots?.length ?? 0);
+    });
   },
   async create(site: SurveySite, actor: Actor): Promise<void> {
     if (!actor.id) throw new Error("An authenticated user is required.");

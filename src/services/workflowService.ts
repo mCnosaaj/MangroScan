@@ -1,5 +1,5 @@
 import { aiApi } from "../api/ai";
-import { mediaApi } from "../api/media";
+import { mediaApi, type MediaResource } from "../api/media";
 import { operationsApi } from "../api/operations";
 import { resultsApi } from "../api/results";
 import { surveyPlanningApi } from "../api/surveyPlanning";
@@ -41,6 +41,15 @@ export interface FlightWorkspace {
 const can = (permissions: readonly PermissionCode[], permission: PermissionCode) =>
   permissions.includes(permission);
 
+async function listFlightCaptures(flightId: string): Promise<MediaResource[]> {
+  const media: MediaResource[] = [];
+  for (let page = 1; ; page++) {
+    const result = await mediaApi.listMediaPage(flightId, { page, per_page: 100 });
+    media.push(...result.data);
+    if (typeof result.meta?.last_page !== "number" || page >= result.meta.last_page) return media;
+  }
+}
+
 export const workflowService = {
   mission: async (id: string, permissions: readonly PermissionCode[]): Promise<MissionWorkspace> => {
     const detail = await queryClient.fetchQuery({
@@ -81,7 +90,7 @@ export const workflowService = {
     const media = can(permissions, "media.read") && flights.length
       ? (await Promise.all(
           flights.map((flight) =>
-            mediaApi.listMedia(flight.flight_session_id, { per_page: 50 })
+            listFlightCaptures(flight.flight_session_id)
               .then((items) => items.map((item) => ({ ...item, flight_code: flight.flight_code })))
               .catch(() => []),
           ),

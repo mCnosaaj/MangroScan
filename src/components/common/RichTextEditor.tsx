@@ -72,9 +72,9 @@ export function RichTextEditor({
   const [linkError, setLinkError] = useState("");
   const ariaInvalid = Boolean(error || limitMessage);
   const ariaInvalidRef = useRef(ariaInvalid);
-  ariaInvalidRef.current = ariaInvalid;
 
   useEffect(() => { onChangeRef.current = onChange; }, [onChange]);
+  useEffect(() => { ariaInvalidRef.current = ariaInvalid; }, [ariaInvalid]);
 
   const editor = useEditor({
     extensions: [

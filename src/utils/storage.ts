@@ -1,3 +1,5 @@
+const isLoopback = (host: string) => host === "localhost" || host === "127.0.0.1" || host === "[::1]";
+
 /**
  * Utility for resolving relative file storage paths to absolute URLs.
  * Works seamlessly with local storage symlinks, dedicated file servers,
@@ -44,15 +46,16 @@ export function resolveStorageUrl(path?: string | null): string {
       return trimmed;
     }
 
-    // Align localhost vs 127.0.0.1 if backend returned localhost:8000 but frontend is on 127.0.0.1
+    // An API can advertise a loopback /storage URL even when the browser connects over the LAN.
     try {
       const parsed = new URL(trimmed);
       const configuredBase = new URL(baseUrl);
       if (
-        (parsed.hostname === "localhost" && configuredBase.hostname === "127.0.0.1") ||
-        (parsed.hostname === "127.0.0.1" && configuredBase.hostname === "localhost")
+        isLoopback(parsed.hostname) &&
+        parsed.pathname.startsWith("/storage/") &&
+        parsed.origin !== configuredBase.origin
       ) {
-        return `${configuredBase.origin}${parsed.pathname}${parsed.search}`;
+        return `${baseUrl}${parsed.pathname.slice("/storage".length)}${parsed.search}${parsed.hash}`;
       }
     } catch {
       // ignore
