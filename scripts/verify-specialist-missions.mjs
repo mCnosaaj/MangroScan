@@ -70,14 +70,17 @@ try {
   ]);
   assert.doesNotMatch(missionIndex, /surveyPlanningApi/);
   assert.match(missionIndex, /specialist \? "\/environment"/);
+  assert.match(missionIndex, /location\.pathname === "\/research\/missions"/);
+  assert.match(missionIndex, /permissions\.includes\("missions\.delete"\)/);
+  assert.match(missionIndex, /operationsApi\.deleteMission\(missionToDelete\.mission_id\)/);
   assert.match(missionWorkspace, /mission_team\.manage/);
   assert.match(missionWorkspace, /analyticsPrefix.*missions.*results/);
   assert.match(workflowService, /can\(permissions, "sites\.read"\)/);
   assert.match(workflowService, /can\(permissions, "flights\.read"\)/);
   assert.match(mapService, /permissions\.includes\("sites\.read"\)/);
-  assert.match(routes, /path="\/environment\/missions" element=\{<MissionIndex\/>\}/);
-  assert.match(routes, /path="\/environment\/missions\/:missionId" element=\{<MissionWorkspace\/>\}/);
-  assert.match(routes, /path="\/environment\/missions\/:missionId\/results" element=\{<MissionResultsMap\/>\}/);
+  assert.match(routes, /path="\/environment\/missions" element=\{<MissionIndex\s*\/>\}/);
+  assert.match(routes, /path="\/environment\/missions\/:missionId" element=\{<MissionWorkspace\s*\/>\}/);
+  assert.match(routes, /path="\/environment\/missions\/:missionId\/results" element=\{<MissionStatusGuard><MissionResultsMap\s*\/><\/MissionStatusGuard>\}/);
   assert.match(manual, /Environmental Specialist[\s\S]*?Seeded permissions:[^\n]*`missions\.read`/);
 
   console.log(JSON.stringify({

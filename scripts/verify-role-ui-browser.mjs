@@ -261,6 +261,10 @@ async function createRolePage(browser, label) {
     if (request.method() === "GET" && path === "/validation/scopes") return json(route, { data: validationScopes });
     if (request.method() === "GET" && path === "/validation-sessions") return json(route, { data: [validationSession] });
     if (request.method() === "GET" && path === "/validation-sessions/validation-1") return json(route, { data: validationWorkspace });
+    if (request.method() === "GET" && path === "/user/settings") return json(route, { data: null });
+    if (request.method() === "PUT" && path === "/user/settings") {
+      return json(route, { data: request.postDataJSON() });
+    }
 
     failures.push(`${label}: unexpected ${request.method()} ${path}`);
     return json(route, { message: "Unexpected browser-test request." }, 404);
@@ -343,7 +347,8 @@ try {
       await datasetDialog.getByLabel("Dataset name").fill("Mangrove canopy benchmark");
       await datasetDialog.getByLabel("Dataset type").fill("tree_detection");
       await datasetDialog.getByLabel("Source").fill("validated_mission_media");
-      await datasetDialog.getByLabel("Description").fill("Validated mission-linked canopy observations.");
+      await datasetDialog.getByRole("textbox", { name: "Dataset description", exact: true })
+        .fill("Validated mission-linked canopy observations.");
       await datasetDialog.getByRole("button", { name: "Create dataset" }).click();
       await page.getByText("Mangrove canopy benchmark was added to the dataset registry.").waitFor();
 
@@ -351,7 +356,7 @@ try {
       const projectDialog = page.getByRole("dialog", { name: "Create annotation project" });
       await projectDialog.getByLabel("Project name").fill("Canopy benchmark annotations");
       await projectDialog.getByLabel("Dataset type").fill("tree_detection");
-      await projectDialog.getByLabel("Status").fill("draft");
+      await projectDialog.getByLabel("Status").selectOption("draft");
       await projectDialog.getByRole("button", { name: "Create project" }).click();
       await page.getByText("Canopy benchmark annotations was added to the annotation queue.").waitFor();
 
@@ -404,7 +409,7 @@ try {
       await page.getByRole("heading", { name: "Validation Sessions" }).waitFor();
       await page.getByText("MSN-BROWSER-001 validation", { exact: true }).waitFor();
       assert.equal(await page.getByRole("link", { name: "Create validation session" }).count(), 0);
-      await page.getByRole("link", { name: "Open validation workspace" }).click();
+      await page.getByRole("link", { name: "Open session", exact: true }).click();
       await page.getByRole("heading", { name: "MSN-BROWSER-001 validation" }).waitFor();
       await page.getByText("Estuary monitoring site · MSN-BROWSER-001", { exact: true }).waitFor();
       assert.equal(await page.getByRole("button", { name: "Save ground-truth record" }).isDisabled(), true);

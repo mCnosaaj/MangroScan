@@ -1,4 +1,4 @@
-import { AlertTriangle, Check, Circle, Compass, Users } from "lucide-react";
+import { AlertTriangle, Check, Circle, Compass, Upload, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { operationsApi } from "../../api/operations";
@@ -9,11 +9,14 @@ import { Modal } from "../../components/common/Modal";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { RichTextEditor } from "../../components/common/RichTextEditor";
+import { StartUploadModal } from "../../components/captured/StartUploadModal";
 import { MissionCoverageMap } from "../../components/maps/DomainMaps";
 import { useApp } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
 import { workflowService, type MissionWorkspace } from "../../services/workflowService";
+import { researcherMediaService } from "../../services/researcherMediaService";
 import { formatDateTime } from "../../utils/date";
+import { formatImageBytes } from "../../utils/imageUpload";
 
 const value = (record: Record<string, unknown>, key: string) => String(record[key] ?? "—");
 const JOURNEY_STAGES = ["Site", "Mission", "Flight", "Capture", "Processing", "Results", "Validation"];
@@ -58,6 +61,8 @@ export function MissionWorkspacePage() {
   const [busy, setBusy] = useState("");
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectionNotes, setRejectionNotes] = useState("");
+  const [imageUploadOpen, setImageUploadOpen] = useState(false);
+  const [captureRevision, setCaptureRevision] = useState(0);
 
   const load = useCallback(() => workflowService.mission(missionId, profile?.permissions ?? [])
     .then((data) => setState({ data }))
@@ -75,6 +80,11 @@ export function MissionWorkspacePage() {
   const rawStatus = value(mission, "status");
   const missionApproved = Boolean(mission.approved_by) || rawStatus === "approved";
   const missionStatus = (rawStatus === "planned" && Boolean(mission.approved_by)) || rawStatus === "approved" ? "approved" : rawStatus;
+  const images = data?.media.filter((item) => item.file_type === "image") ?? [];
+  const videos = data?.media.filter((item) => item.file_type !== "image") ?? [];
+  const researcherMission = location.pathname.startsWith("/research/missions/");
+  const canUploadImages = researcherMission && profile?.permissions.includes("media.upload");
+  const displayMissionStatus = researcherMission && missionStatus === "planned" ? "pending" : missionStatus;
   const allFlightsCompleted = Boolean(data?.flights.length)
     && data!.flights.every((flight) => value(flight, "status") === "completed");
   const captured = data?.flights.some((flight) => value(flight, "status") === "completed") ?? false;
@@ -129,13 +139,20 @@ export function MissionWorkspacePage() {
     }
   };
 
+  const refreshCapturedImages = () => {
+    setCaptureRevision((revision) => revision + 1);
+    void researcherMediaService.invalidate();
+    void load();
+  };
+
   return <div className="page mission-workspace-page">
     <PageHeader
       eyebrow={data ? `${value(site, "name")} · ${value(mission, "mission_code")}` : "Mission journey"}
       title={data ? value(mission, "title") : "Mission workspace"}
       description={data ? value(mission, "objective") : "Loading mission-linked field and analysis evidence."}
       actions={data ? <>
-        <StatusBadge status={missionStatus} />
+        <StatusBadge status={displayMissionStatus} />
+        {canUploadImages && <Button icon={<Upload size={16} />} onClick={() => setImageUploadOpen(true)}>Upload images</Button>}
         {profile?.permissions.includes("missions.approve") && missionStatus === "planned" && !missionApproved ? <><Button loading={busy === "approve"} onClick={() => void runMissionAction("approve")}>Approve</Button><Button loading={busy === "reject"} variant="danger" onClick={() => setRejectModalOpen(true)}>Reject</Button></> : null}
         {profile?.permissions.includes("missions.update") && (missionStatus === "approved" || (missionStatus === "planned" && missionApproved)) ? <Button loading={busy === "start"} onClick={() => void runMissionAction("start")}>Start mission</Button> : null}
         {profile?.permissions.includes("missions.complete") && missionStatus === "in_progress" && allFlightsCompleted ? <Button loading={busy === "complete"} onClick={() => void runMissionAction("complete")}>Complete mission</Button> : null}
@@ -192,11 +209,11 @@ export function MissionWorkspacePage() {
       <section className="mission-observation-deck">
         <div className="mission-observation-map" key={`evidence-stage-${currentStage}`}>
           <div className="mission-observation-map__heading"><div><h2>Mission map · Field evidence footprint</h2></div><span>{data.flights.length} flight{data.flights.length === 1 ? "" : "s"} linked</span></div>
-          <MissionCoverageMap missionId={missionId}/>
+          <MissionCoverageMap key={captureRevision} missionId={missionId}/>
         </div>
         <aside className="mission-readings-rail">
           <article className="panel mission-reading-card mission-reading-card--coverage">
-            <div className="mission-reading-card__heading"><span>Coverage</span><StatusBadge status={missionStatus}/></div>
+            <div className="mission-reading-card__heading"><span>Coverage</span><StatusBadge status={displayMissionStatus}/></div>
             <strong>{coverage}%</strong>
             <div aria-label={`${coverage}% mission coverage`} className="dataset-progress"><span style={{ width: `${coverage}%` }}/></div>
             <dl><div><dt>Target</dt><dd>{target.toFixed(1)} ha</dd></div><div><dt>Recorded</dt><dd>{covered.toFixed(1)} ha</dd></div><div><dt>Planned start</dt><dd>{formatDateTime(value(mission, "planned_start_at"))}</dd></div></dl>
@@ -205,7 +222,7 @@ export function MissionWorkspacePage() {
             <div className="mission-reading-card__heading"><span>Evidence index</span><Compass aria-hidden="true" size={16}/></div>
             <dl>
               <div><dt>Flights</dt><dd>{data.flights.length}</dd></div>
-              <div><dt>Uploaded images</dt><dd>{data.media?.length ?? 0}</dd></div>
+              <div><dt>Uploaded images</dt><dd>{images.length}</dd></div>
               <div><dt>Tree results</dt><dd>{data.result_counts.trees ?? 0}</dd></div>
               <div><dt>Validated</dt><dd>{data.result_counts.validated ?? 0}</dd></div>
             </dl>
@@ -222,7 +239,7 @@ export function MissionWorkspacePage() {
           <div>
             <h2>Survey record details</h2>
           </div>
-          <StatusBadge status={missionStatus}/>
+          <StatusBadge status={displayMissionStatus}/>
         </div>
         <dl className="resource-summary-list" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px 20px" }}>
           <div><dt>Mission ID</dt><dd><code>{value(mission, "mission_id")}</code></dd></div>
@@ -231,15 +248,31 @@ export function MissionWorkspacePage() {
           <div><dt>Location</dt><dd>{[site.name, site.barangay, site.city_municipality, site.province].filter((part) => typeof part === "string" && part.trim() && part !== String(mission.site_id)).join(", ") || value(site, "name")}</dd></div>
           <div><dt>GPS coordinates</dt><dd>{resolveGpsCoordinates(site, data.flights)}</dd></div>
           <div><dt>Assigned operator</dt><dd>{data.team.filter((member) => ["pilot", "drone_operator"].includes(String(member.role ?? ""))).map((member) => String(member.name ?? member.user_name ?? member.user_id ?? "")).filter(Boolean).join(", ") || "Not assigned"}</dd></div>
-          <div><dt>Status</dt><dd>{missionStatus.replaceAll("_", " ")}</dd></div>
-          <div><dt>Uploaded images</dt><dd>{data.media?.length ? `${data.media.length} file${data.media.length === 1 ? "" : "s"}` : "0 uploaded images"}</dd></div>
+          <div><dt>Status</dt><dd>{displayMissionStatus.replaceAll("_", " ")}</dd></div>
+          <div><dt>Uploaded images</dt><dd>{images.length}</dd></div>
           <div><dt>Results</dt><dd>{data.result_counts.trees ?? 0} detected · {data.result_counts.validated ?? 0} validated</dd></div>
         </dl>
-        {data.media?.length ? (
+        {images.length > 0 && (
+          <ul className="image-upload-results" aria-label="Uploaded images">
+            {images.map((image) => (
+              <li className="image-upload-results__item" key={value(image, "media_asset_id")}>
+                <span className="image-upload-results__name">
+                  {researcherMission
+                    ? <Link to={`/research/captured-assets/${value(image, "media_asset_id")}`}>{value(image, "file_name")}</Link>
+                    : value(image, "file_name")}
+                  {image.capture_location == null && <small className="table-subtext">Location unavailable</small>}
+                </span>
+                <span className="image-upload-results__size">{formatImageBytes(Number(image.file_size_bytes ?? 0))}</span>
+                <span><StatusBadge status="uploaded" /></span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {videos.length > 0 ? (
           <div style={{ marginTop: "14px", paddingTop: "12px", borderTop: "1px solid var(--border)" }}>
-            <strong style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", marginBottom: "8px" }}>Uploaded images & flight captures</strong>
+            <strong style={{ display: "block", fontSize: "12px", color: "var(--text-muted)", marginBottom: "8px" }}>Flight videos</strong>
             <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
-              {data.media.slice(0, 12).map((item) => (
+              {videos.slice(0, 12).map((item) => (
                 <Link
                   className="button button--outline button--sm"
                   key={value(item, "media_asset_id")}
@@ -276,6 +309,17 @@ export function MissionWorkspacePage() {
         </article>
       </section>
     </> : null}
+
+    {canUploadImages && (
+      <StartUploadModal
+        key={missionId}
+        defaultMissionId={missionId}
+        imagesOnly
+        onClose={() => setImageUploadOpen(false)}
+        onUploaded={refreshCapturedImages}
+        open={imageUploadOpen}
+      />
+    )}
 
     <Modal onClose={() => setRejectModalOpen(false)} open={rejectModalOpen} title="Reject Mission">
       <form onSubmit={(event) => { event.preventDefault(); void runMissionAction("reject", rejectionNotes); }}>

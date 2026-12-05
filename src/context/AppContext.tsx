@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type PropsWithChildren } from "react";
 import { annotationService } from "../services/annotationService";
-import { capturedAssetsService } from "../services/capturedAssetsService";
+import { capturedAssetsService, type CapturedUploadInput } from "../services/capturedAssetsService";
 import type { Actor } from "../services/crudService";
 import { dronesService } from "../services/dronesService";
 import { droneTelemetryService } from "../services/droneTelemetryService";
@@ -54,20 +54,7 @@ import type {
 import { useAuth } from "./AuthContext";
 
 interface ToastMessage { id: number; message: string; type: "success" | "error" | "info"; }
-export interface StartUploadInput {
-  file: File;
-  flightCode: string;
-  flightSessionId?: string;
-  entity: CapturedAsset["entity"];
-  fileType: string;
-  location: string;
-  altitude?: number;
-  resolution?: string;
-  sensorId?: string;
-  datasetType?: "lidar_point_cloud" | "depth_map" | "gps_log" | "imu_log";
-  srtFile?: File;
-  onProgress?: (percent: number) => void;
-}
+export type StartUploadInput = CapturedUploadInput;
 interface AnnotationImageUploadInput { file: File; flightCode: string; fileType: string; location: string; resolution: string; altitude?: number; }
 type NewAnnotationProject = Omit<AnnotationProject, "id" | "createdBy">;
 type NewAnnotationItem = Omit<AnnotationItem, "id" | "createdBy">;

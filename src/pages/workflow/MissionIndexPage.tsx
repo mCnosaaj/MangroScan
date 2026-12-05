@@ -1,8 +1,9 @@
-import { Plus } from "lucide-react";
+import { Plus, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AppToolbar } from "../../components/common/AppToolbar";
 import { Button } from "../../components/common/Button";
+import { ConfirmDeleteModal } from "../../components/common/ConfirmDeleteModal";
 import { EmptyState } from "../../components/common/EmptyState";
 import { ExpandableText } from "../../components/common/ExpandableText";
 import { LoadingState } from "../../components/common/LoadingState";
@@ -11,7 +12,10 @@ import { StatusBadge } from "../../components/common/StatusBadge";
 import { ViewToggle, useCollectionView } from "../../components/common/ViewToggle";
 import { useApp } from "../../context/AppContext";
 import { useAuth } from "../../context/AuthContext";
+import { operationsApi } from "../../api/operations";
 import { APP_ROLE } from "../../lib/authz";
+import { queryClient } from "../../lib/queryClient";
+import { queryKeys } from "../../lib/queryKeys";
 import { loadMissionDirectory, type MissionDirectoryRow } from "../../services/missionDirectoryService";
 
 export function MissionIndexPage() {
@@ -23,6 +27,7 @@ export function MissionIndexPage() {
   const [siteLookupUnavailable, setSiteLookupUnavailable] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [missionToDelete, setMissionToDelete] = useState<MissionDirectoryRow | null>(null);
   const [view, setView] = useCollectionView("missions");
 
   useEffect(() => {
@@ -36,8 +41,10 @@ export function MissionIndexPage() {
   const operator = profile?.role === APP_ROLE.droneOperator;
   const specialist = profile?.role === APP_ROLE.environmentalSpecialist;
   const isAdminPath = location.pathname.startsWith("/admin");
+  const isResearchMissionIndex = location.pathname === "/research/missions";
   const resourceView = location.pathname.endsWith("/resources");
   const flightView = location.pathname.endsWith("/flight-progress");
+  const canDeleteMissions = isResearchMissionIndex && Boolean(profile?.permissions.includes("missions.delete"));
   const title = operator ? "Assigned Missions" : specialist ? "Mission context" : resourceView ? "Team & Resources" : flightView ? "Flight Progress" : "Survey Missions";
   const description = operator
     ? "Missions visible to this authenticated identity."
@@ -50,6 +57,18 @@ export function MissionIndexPage() {
           : "Plan and open mission-scoped flights, data, processing, results, validation, and reports.";
   const rolePrefix = operator ? "/operator" : specialist ? "/environment" : isAdminPath ? "/admin" : "/research";
   const missionPath = (id: string) => `${rolePrefix}/missions/${id}`;
+  const canArchiveMission = (mission: MissionDirectoryRow) => ["planned", "approved"].includes(mission.status);
+
+  const handleDeleteMission = async () => {
+    if (!missionToDelete) return;
+
+    await operationsApi.deleteMission(missionToDelete.mission_id);
+    setRows((current) => current.filter((mission) => mission.mission_id !== missionToDelete.mission_id));
+    queryClient.removeQueries({ queryKey: queryKeys.missions.detail(missionToDelete.mission_id) });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.missions.all });
+    void queryClient.invalidateQueries({ queryKey: queryKeys.dashboard.all });
+    showToast(`${missionToDelete.mission_code} was archived.`, "success");
+  };
 
   return <div className="page">
     <PageHeader
@@ -64,7 +83,7 @@ export function MissionIndexPage() {
     {siteLookupUnavailable ? <div className="prototype-warning" role="status"><strong>Site names are temporarily unavailable.</strong> Mission records remain available by their linked site identifiers.</div> : null}
     {error ? <div className="enterprise-error" role="alert"><strong>Missions could not be loaded</strong><p>{error}</p></div> : null}
     {loading ? <LoadingState label="Loading visible missions" rows={4} /> : view === "list" ? <section className="panel table-panel">
-      <div className="table-scroll"><table><thead><tr><th>Mission</th><th>Site</th><th>Planned start</th><th>Coverage</th><th>Status</th>{flightView ? <th>Flight Progress</th> : null}</tr></thead><tbody>
+      <div className="table-scroll"><table><thead><tr><th>Mission</th><th>Site</th><th>Planned start</th><th>Coverage</th><th>Status</th>{flightView ? <th>Flight Progress</th> : null}{canDeleteMissions ? <th>Actions</th> : null}</tr></thead><tbody>
         {rows.map((mission) => {
           const isApproved = Boolean(mission.approved_by) || ["approved", "in_progress", "completed"].includes(mission.status);
           const isFlightRestricted = flightView && !isApproved;
@@ -122,6 +141,24 @@ export function MissionIndexPage() {
                 )}
               </td>
             ) : null}
+            {canDeleteMissions ? (
+              <td>
+                <Button
+                  aria-label={`Delete ${mission.mission_title}`}
+                  disabled={!canArchiveMission(mission)}
+                  icon={<Trash2 size={15} />}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setMissionToDelete(mission);
+                  }}
+                  size="sm"
+                  title={canArchiveMission(mission) ? `Archive ${mission.mission_code}` : "Only planned missions can be archived."}
+                  variant="danger"
+                >
+                  Delete
+                </Button>
+              </td>
+            ) : null}
           </tr>;
         })}
       </tbody></table></div>
@@ -171,9 +208,32 @@ export function MissionIndexPage() {
                 Open mission
               </Button>
             )}
+            {canDeleteMissions ? (
+              <Button
+                aria-label={`Delete ${mission.mission_title}`}
+                disabled={!canArchiveMission(mission)}
+                icon={<Trash2 size={15} />}
+                onClick={() => setMissionToDelete(mission)}
+                size="sm"
+                title={canArchiveMission(mission) ? `Archive ${mission.mission_code}` : "Only planned missions can be archived."}
+                variant="danger"
+              >
+                Delete
+              </Button>
+            ) : null}
           </div>
         </article>;
       })}
     </section> : !error ? <EmptyState description={specialist ? "No mission context is currently visible to your account." : "Create a survey mission after registering a site."} title="No missions are visible" /> : null}
+    <ConfirmDeleteModal
+      itemName={missionToDelete ? `${missionToDelete.mission_code} — ${missionToDelete.mission_title}` : "Mission"}
+      itemType="mission"
+      key={missionToDelete?.mission_id ?? "no-mission-selected"}
+      message="This archives the mission and removes it from active mission views. Linked operational history and audit records are retained."
+      onClose={() => setMissionToDelete(null)}
+      onConfirm={handleDeleteMission}
+      open={Boolean(missionToDelete)}
+      title="Delete survey mission?"
+    />
   </div>;
 }

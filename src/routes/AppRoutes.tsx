@@ -175,9 +175,11 @@ export function AppRoutes() {
           <Route path="/research/sites/:siteId" element={<SurveySiteWorkspace />} />
           <Route path="/research/sites/*" element={<Sites />} />
         </Route>
+        <Route element={<PermissionRoute required={["missions.read", "missions.create"]} />}>
+          <Route path="/research/missions/new" element={<ResearcherMissionCreate />} />
+        </Route>
         <Route element={<PermissionRoute required={["missions.read"]} />}>
           <Route path="/research/missions" element={<MissionIndex />} />
-          <Route path="/research/missions/new" element={<ResearcherMissionCreate />} />
           <Route path="/research/missions/flight-progress" element={<MissionIndex />} />
           <Route path="/research/missions/resources" element={<MissionIndex />} />
           <Route path="/research/missions/:missionId" element={<MissionWorkspace />} />

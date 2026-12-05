@@ -1,7 +1,7 @@
 export function parseLatLng(value: string): [number, number] | null {
-  const parts = value.split(",").map((part) => Number(part.trim()));
-  if (parts.length !== 2 || parts.some((part) => Number.isNaN(part))) return null;
-  const [latitude, longitude] = parts;
+  const parts = value.split(",").map((part) => part.trim());
+  if (parts.length !== 2 || parts.some((part) => !part || !Number.isFinite(Number(part)))) return null;
+  const [latitude, longitude] = parts.map(Number);
   if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) return null;
   return [latitude, longitude];
 }

@@ -44,7 +44,7 @@ function Fit({ features }: { features: Feature[] }) {
       map.stop();
       map.fitBounds(bounds, { animate: false, padding: [28, 28], maxZoom: 18 });
     }
-  }, [boundsSignature, map]);
+  }, [boundsSignature, features, map]);
   return null;
 }
 

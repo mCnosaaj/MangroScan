@@ -38,6 +38,7 @@ export function PlatformProvider({ children }: PropsWithChildren) {
   const [error, setError] = useState<string | null>(null);
   const startupRetriesRef = useRef(0);
   const retryTimerRef = useRef<number | null>(null);
+  const refreshRef = useRef<(() => Promise<void>) | null>(null);
 
   const refresh = useCallback(async () => {
     if (retryTimerRef.current !== null) {
@@ -80,7 +81,7 @@ export function PlatformProvider({ children }: PropsWithChildren) {
       ) {
         startupRetriesRef.current += 1;
         retryTimerRef.current = window.setTimeout(() => {
-          void refresh();
+          void refreshRef.current?.();
         }, 3500);
       } else if (nextHealth?.status === "ok" && nextFastApi?.status === "healthy") {
         startupRetriesRef.current = 0;
@@ -94,6 +95,10 @@ export function PlatformProvider({ children }: PropsWithChildren) {
       setChecking(false);
     }
   }, []);
+
+  useEffect(() => {
+    refreshRef.current = refresh;
+  }, [refresh]);
 
   useEffect(() => {
     void refresh();

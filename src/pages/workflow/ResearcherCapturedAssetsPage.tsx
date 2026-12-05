@@ -81,20 +81,26 @@ function formatAltitude(alt: unknown): string | null {
   return `${num.toFixed(1)} m AGL`;
 }
 
-function formatCaptureLocation(captureLocation: unknown): { label: string; available: boolean } {
+function captureCoordinates(captureLocation: unknown): [number, number] | null {
   if (!captureLocation || typeof captureLocation !== "object") {
-    return { label: "Unavailable", available: false };
+    return null;
   }
   const coords = (captureLocation as { coordinates?: unknown }).coordinates;
   if (!Array.isArray(coords) || coords.length < 2) {
-    return { label: "Unavailable", available: false };
+    return null;
   }
-  const lng = Number(coords[0]);
-  const lat = Number(coords[1]);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    return { label: "Unavailable", available: false };
+  const [lng, lat] = coords;
+  if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return null;
   }
-  return { label: `${lat.toFixed(6)}, ${lng.toFixed(6)}`, available: true };
+  return [lat, lng];
+}
+
+function formatCaptureLocation(captureLocation: unknown): { label: string; available: boolean } {
+  const coordinates = captureCoordinates(captureLocation);
+  return coordinates
+    ? { label: coordinates.map((value) => value.toFixed(4)).join(", "), available: true }
+    : { label: "Unavailable", available: false };
 }
 
 function isUuid(val: string | null | undefined): boolean {
@@ -363,7 +369,9 @@ function CapturedAssetDirectory() {
                           <MapPin size={11} /> {asset.siteName}
                         </span>
                         <span style={{ fontSize: "0.72rem", color: "var(--text-muted)", fontFamily: "var(--font-mono)" }}>
-                          GPS: {formatCaptureLocation(asset.captureLocation).label}
+                          {formatCaptureLocation(asset.captureLocation).available
+                            ? "GPS: " + formatCaptureLocation(asset.captureLocation).label
+                            : "Location unavailable"}
                           {asset.metadata?.location_source === "manual" ? " · Manually entered" : ""}
                         </span>
                       </div>
@@ -377,7 +385,7 @@ function CapturedAssetDirectory() {
                       <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
                         <span style={{ color: "var(--text)", fontWeight: 500 }}>{dateTime(asset.capturedAt)}</span>
                         <span style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                          Uploaded {dateTime(asset.uploadedAt)}
+                          <StatusBadge status={asset.uploadStatus} /> {dateTime(asset.uploadedAt)}
                         </span>
                       </div>
                     </td>
@@ -595,8 +603,7 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
   };
 
   const openLocationEditor = () => {
-    const formatted = formatCaptureLocation(detail?.asset.captureLocation);
-    setLocationInput(formatted.available ? formatted.label : "");
+    setLocationInput(captureCoordinates(detail?.asset.captureLocation)?.join(", ") ?? "");
     setLocationError("");
     setEditingLocation(true);
   };

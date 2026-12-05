@@ -14,6 +14,8 @@ export default [
       "dist",
       "dist/**",
       "dist/**/*",
+      "build-qa-audit-baseline/**",
+      "build-qa-audit-baseline/**/*",
       "ux-build/**",
       "ux-artifacts/**",
       "node_modules/**",

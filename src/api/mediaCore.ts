@@ -106,6 +106,8 @@ export function createMediaApi(client: ApiClient) {
   const unwrap = async <T,>(request: Promise<Envelope<T>>) => (await request).data;
   return {
     listMedia: (flightId: string, query: ApiQuery = {}) => unwrap(client.request<Envelope<MediaResource[]>>(`/flights/${flightId}/media`, { query })),
+    listMediaPage: (flightId: string, query: ApiQuery) =>
+      client.request<Envelope<MediaResource[]>>(`/flights/${flightId}/media`, { query }),
     initiateMediaUpload: (flightId: string, body: MediaUploadWrite, idempotencyKey: string) => unwrap(client.request<Envelope<UploadSession>>(`/flights/${flightId}/media/uploads`, { method: "POST", body, idempotencyKey })),
     finalizeMediaUpload: (uploadId: string, body: { parts?: Array<{ part_number: number; etag: string }>; checksum_sha256?: string }, idempotencyKey: string) => unwrap(client.request<Envelope<MediaResource>>(`/media/uploads/${uploadId}/complete`, { method: "POST", body, idempotencyKey })),
     getMedia: (id: string) => unwrap(client.request<Envelope<MediaResource>>(`/media/${id}`)),
