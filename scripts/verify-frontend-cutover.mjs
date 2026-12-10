@@ -19,12 +19,20 @@ for (const forbidden of ["@supabase/supabase-js", "services/supabaseClient", "VI
 }
 assert.equal(existsSync("src/services/supabaseClient.ts"), false, "Legacy browser client still exists");
 
-const directFetchFiles = sourceFiles.filter((path) => {
-  if (path.endsWith(join("src", "api", "clientCore.ts"))) return false;
-  if (path.endsWith(join("src", "services", "capturedAssetsService.ts"))) return false;
-  return /\bfetch\s*\(/.test(read(path));
-});
-assert.deepEqual(directFetchFiles, [], "Undocumented frontend fetch calls bypass the Laravel client");
+// Keep the JSON client as the default and account for existing non-JSON transports.
+const directFetchLimits = new Map([
+  [join("src", "api", "clientCore.ts"), Infinity],
+  [join("src", "api", "governance.ts"), 1], // Laravel report download bytes
+  [join("src", "api", "platformCore.ts"), 1], // Health probe
+  [join("src", "api", "spatial.ts"), 1], // Laravel's bearer-authenticated PLY and cubemap proxy
+  [join("src", "pages", "workflow", "ResearcherCapturedAssetsPage.tsx"), 1], // Annotated media download
+  [join("src", "services", "capturedAssetsService.ts"), 1], // PUT to a private, signed upload target
+  [join("src", "services", "uploadService.ts"), 2], // Multipart image and avatar uploads
+]);
+const undocumentedFetches = sourceFiles.filter((path) =>
+  [...read(path).matchAll(/\bfetch\s*\(/g)].length > (directFetchLimits.get(path) ?? 0),
+);
+assert.deepEqual(undocumentedFetches, [], "Undocumented frontend fetch calls bypass the Laravel client");
 
 const packageJson = JSON.parse(read("package.json"));
 assert.equal(packageJson.dependencies?.["@supabase/supabase-js"], undefined);
