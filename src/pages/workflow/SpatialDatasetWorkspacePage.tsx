@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { mediaApi, type SensorDatasetDetailResource } from "../../api/media";
+import type { SensorDatasetDetailResource } from "../../api/media";
 import { spatialApi } from "../../api/spatial";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
@@ -94,6 +94,10 @@ function stageIndexFor(status?: string | null, stage?: string | null): number {
 
 export function SpatialDatasetWorkspacePage() {
   const { sensorDatasetId = "" } = useParams();
+  return <SpatialDatasetWorkspace key={sensorDatasetId} sensorDatasetId={sensorDatasetId} />;
+}
+
+function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string }) {
   const location = useLocation();
   const { profile } = useAuth();
   const { showToast } = useApp();
@@ -141,7 +145,7 @@ export function SpatialDatasetWorkspacePage() {
   const loadDatasetStatus = useCallback(async () => {
     if (!sensorDatasetId) return;
     try {
-      const detail = await spatialApi.getStatus(sensorDatasetId).catch(() => mediaApi.getSensorDataset(sensorDatasetId));
+      const detail = await spatialApi.getStatus(sensorDatasetId);
       setDataset(detail);
       setDatasetError(null);
     } catch (err) {
@@ -159,10 +163,10 @@ export function SpatialDatasetWorkspacePage() {
       const [analysisData, manifestData, scenesData, pcData, treesData, previewData] = await Promise.all([
         spatialApi.getAnalysis(sensorDatasetId),
         spatialApi.getManifest(sensorDatasetId),
-        spatialApi.getScenes(sensorDatasetId).catch(() => []),
-        spatialApi.getPointCloud(sensorDatasetId).catch(() => null),
-        spatialApi.getTrees(sensorDatasetId).catch(() => []),
-        spatialApi.getTreeInstancesPreview(sensorDatasetId).catch(() => ({ sampling_stride: 12, instances: [] })),
+        spatialApi.getScenes(sensorDatasetId),
+        spatialApi.getPointCloud(sensorDatasetId),
+        spatialApi.getTrees(sensorDatasetId),
+        spatialApi.getTreeInstancesPreview(sensorDatasetId),
       ]);
       setAnalysis(analysisData);
       setManifest(manifestData);
@@ -274,7 +278,7 @@ export function SpatialDatasetWorkspacePage() {
   const refreshAfterTreeMutation = async (updatedTree?: SpatialTreeRecord) => {
     const [freshTrees, freshInstances, freshAnalysis] = await Promise.all([
       spatialApi.getTrees(sensorDatasetId),
-      spatialApi.getTreeInstancesPreview(sensorDatasetId).catch(() => ({ sampling_stride: 12, instances: [] })),
+      spatialApi.getTreeInstancesPreview(sensorDatasetId),
       spatialApi.getAnalysis(sensorDatasetId),
     ]);
     setTrees(freshTrees);
