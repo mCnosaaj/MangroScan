@@ -141,10 +141,13 @@ export const workflowService = {
 
   flight: async (id: string, permissions: readonly PermissionCode[]): Promise<FlightWorkspace> => {
     const detail = await operationsApi.getFlight(id);
-    const [mission, media] = await Promise.all([
+    const [mission, media, sensorData] = await Promise.all([
       operationsApi.getMission(detail.flight.mission_id),
       can(permissions, "media.read")
         ? mediaApi.listMedia(id, { per_page: 100 })
+        : Promise.resolve([]),
+      can(permissions, "media.read")
+        ? mediaApi.listFlightSensorDatasets(id).catch(() => [])
         : Promise.resolve([]),
     ]);
     const site = can(permissions, "sites.read")
@@ -167,7 +170,7 @@ export const workflowService = {
       checklists: detail.checklists as unknown as Record<string, unknown>[],
       waypoints: [],
       media: media as unknown as Record<string, unknown>[],
-      sensor_data: [],
+      sensor_data: sensorData as unknown as Record<string, unknown>[],
       processing_jobs: [],
     };
   },

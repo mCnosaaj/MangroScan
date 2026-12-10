@@ -14,6 +14,7 @@ export default [
       "dist",
       "dist/**",
       "dist/**/*",
+      "public/vendor/**",
       "build-qa-audit-baseline/**",
       "build-qa-audit-baseline/**/*",
       "ux-build/**",

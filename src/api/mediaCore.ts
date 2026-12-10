@@ -30,13 +30,35 @@ export interface SensorDatasetResource {
   dataset_type: "lidar_point_cloud" | "depth_map" | "gps_log" | "imu_log";
   file_name: string;
   file_format: string;
+  checksum_sha256?: string | null;
+  file_size_bytes?: number | null;
   recorded_start_at?: string | null;
   recorded_end_at?: string | null;
   spatial_reference?: string | null;
   metadata?: Record<string, unknown> | null;
   quality_status?: string | null;
+  processing_status?: string | null;
+  processing_stage?: string | null;
+  progress_percent?: number | null;
+  processing_profile?: string | null;
+  spatial_dataset_id?: string | null;
+  active_processing_job_id?: string | null;
+  processing_error?: string | null;
+  processed_at?: string | null;
   created_at?: string;
   updated_at?: string;
+}
+
+export interface SensorDatasetDetailResource extends SensorDatasetResource {
+  flight_code?: string | null;
+  mission_id?: string | null;
+  mission_code?: string | null;
+  mission_title?: string | null;
+  site_id?: string | null;
+  site_name?: string | null;
+  organization_id?: string | null;
+  sensor_name?: string | null;
+  sensor_type?: string | null;
 }
 
 export interface UploadSession {
@@ -117,6 +139,10 @@ export function createMediaApi(client: ApiClient) {
     updateMediaLocation: (id: string, body: { capture_location: Point; location_source?: "manual" | "exif" | "srt" }) => unwrap(client.request<Envelope<MediaResource>>(`/media/${id}`, { method: "PATCH", body })),
     deleteMedia: (id: string) => client.request<void>(`/media/${id}`, { method: "DELETE" }),
     initiateSensorUpload: (flightId: string, body: SensorUploadWrite, idempotencyKey: string) => unwrap(client.request<Envelope<UploadSession>>(`/flights/${flightId}/sensor-datasets/uploads`, { method: "POST", body, idempotencyKey })),
-    finalizeSensorUpload: (uploadId: string, body: { checksum_sha256?: string }, idempotencyKey: string) => unwrap(client.request<Envelope<SensorDatasetResource>>(`/sensor-datasets/uploads/${uploadId}/complete`, { method: "POST", body, idempotencyKey })),
+    finalizeSensorUpload: (uploadId: string, body: { checksum_sha256?: string }, idempotencyKey: string) => unwrap(client.request<Envelope<SensorDatasetDetailResource>>(`/sensor-datasets/uploads/${uploadId}/complete`, { method: "POST", body, idempotencyKey })),
+    listSensorDatasets: (query: ApiQuery = {}) => unwrap(client.request<Envelope<SensorDatasetDetailResource[]>>("/sensor-datasets", { query })),
+    listFlightSensorDatasets: (flightId: string, query: ApiQuery = {}) => unwrap(client.request<Envelope<SensorDatasetDetailResource[]>>(`/flights/${flightId}/sensor-datasets`, { query })),
+    listMissionSensorDatasets: (missionId: string, query: ApiQuery = {}) => unwrap(client.request<Envelope<SensorDatasetDetailResource[]>>(`/missions/${missionId}/sensor-datasets`, { query })),
+    getSensorDataset: (sensorDatasetId: string) => unwrap(client.request<Envelope<SensorDatasetDetailResource>>(`/sensor-datasets/${sensorDatasetId}`)),
   };
 }

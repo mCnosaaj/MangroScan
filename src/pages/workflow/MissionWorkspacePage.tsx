@@ -1,7 +1,9 @@
-import { AlertTriangle, Check, Circle, Compass, Upload, Users } from "lucide-react";
+import { AlertTriangle, Box, Check, Circle, Compass, RefreshCw, Upload, Users } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { mediaApi, type SensorDatasetDetailResource } from "../../api/media";
 import { operationsApi } from "../../api/operations";
+import { spatialApi } from "../../api/spatial";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { LoadingState } from "../../components/common/LoadingState";
@@ -62,14 +64,41 @@ export function MissionWorkspacePage() {
   const [rejectModalOpen, setRejectModalOpen] = useState(false);
   const [rejectionNotes, setRejectionNotes] = useState("");
   const [imageUploadOpen, setImageUploadOpen] = useState(false);
+  const [sensorUploadOpen, setSensorUploadOpen] = useState(false);
+  const [sensorDatasets, setSensorDatasets] = useState<SensorDatasetDetailResource[]>([]);
+  const [retryingDatasetId, setRetryingDatasetId] = useState<string | null>(null);
   const [captureRevision, setCaptureRevision] = useState(0);
 
+  const loadSensorDatasets = useCallback(() => {
+    if (!missionId || !profile?.permissions.includes("media.read")) {
+      setSensorDatasets([]);
+      return Promise.resolve();
+    }
+    return mediaApi.listMissionSensorDatasets(missionId)
+      .then(setSensorDatasets)
+      .catch(() => undefined);
+  }, [missionId, profile?.permissions]);
+
   const load = useCallback(() => workflowService.mission(missionId, profile?.permissions ?? [])
-    .then((data) => setState({ data }))
+    .then((data) => {
+      setState({ data });
+      return loadSensorDatasets();
+    })
     .catch((error: unknown) => setState({
       loadError: workflowErrorMessage(error, "Mission unavailable", location.pathname.startsWith("/operator")),
-    })), [missionId, profile?.permissions, location.pathname]);
+    })), [missionId, profile?.permissions, location.pathname, loadSensorDatasets]);
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    const hasActiveSpatial = sensorDatasets.some((ds) =>
+      ["uploaded", "queued", "processing", "retrying"].includes(ds.processing_status ?? ""),
+    );
+    if (!hasActiveSpatial) return;
+    const timer = globalThis.setInterval(() => {
+      void loadSensorDatasets();
+    }, 3000);
+    return () => globalThis.clearInterval(timer);
+  }, [sensorDatasets, loadSensorDatasets]);
 
   const data = state.data;
   const mission = data?.mission ?? {};
@@ -83,7 +112,8 @@ export function MissionWorkspacePage() {
   const images = data?.media.filter((item) => item.file_type === "image") ?? [];
   const videos = data?.media.filter((item) => item.file_type !== "image") ?? [];
   const researcherMission = location.pathname.startsWith("/research/missions/");
-  const canUploadImages = researcherMission && profile?.permissions.includes("media.upload");
+  const canUploadMedia = Boolean(profile?.permissions.includes("media.upload"));
+  const canUploadImages = researcherMission && canUploadMedia;
   const displayMissionStatus = researcherMission && missionStatus === "planned" ? "pending" : missionStatus;
   const allFlightsCompleted = Boolean(data?.flights.length)
     && data!.flights.every((flight) => value(flight, "status") === "completed");
@@ -145,6 +175,19 @@ export function MissionWorkspacePage() {
     void load();
   };
 
+  const retrySpatialDataset = async (sensorDatasetId: string) => {
+    setRetryingDatasetId(sensorDatasetId);
+    try {
+      await spatialApi.processDataset(sensorDatasetId, { force: false });
+      showToast("Spatial processing queued.");
+      await loadSensorDatasets();
+    } catch (error) {
+      showToast(workflowErrorMessage(error, "Could not start spatial processing"), "error");
+    } finally {
+      setRetryingDatasetId(null);
+    }
+  };
+
   return <div className="page mission-workspace-page">
     <PageHeader
       eyebrow={data ? `${value(site, "name")} · ${value(mission, "mission_code")}` : "Mission journey"}
@@ -153,6 +196,7 @@ export function MissionWorkspacePage() {
       actions={data ? <>
         <StatusBadge status={displayMissionStatus} />
         {canUploadImages && <Button icon={<Upload size={16} />} onClick={() => setImageUploadOpen(true)}>Upload images</Button>}
+        {canUploadMedia && <Button icon={<Box size={16} />} variant="outline" onClick={() => setSensorUploadOpen(true)}>Upload E57 / Dataset</Button>}
         {profile?.permissions.includes("missions.approve") && missionStatus === "planned" && !missionApproved ? <><Button loading={busy === "approve"} onClick={() => void runMissionAction("approve")}>Approve</Button><Button loading={busy === "reject"} variant="danger" onClick={() => setRejectModalOpen(true)}>Reject</Button></> : null}
         {profile?.permissions.includes("missions.update") && (missionStatus === "approved" || (missionStatus === "planned" && missionApproved)) ? <Button loading={busy === "start"} onClick={() => void runMissionAction("start")}>Start mission</Button> : null}
         {profile?.permissions.includes("missions.complete") && missionStatus === "in_progress" && allFlightsCompleted ? <Button loading={busy === "complete"} onClick={() => void runMissionAction("complete")}>Complete mission</Button> : null}
@@ -286,6 +330,89 @@ export function MissionWorkspacePage() {
         ) : null}
       </section>
 
+      <section className="panel table-panel" aria-label="LiDAR and E57 spatial datasets" style={{ marginBottom: "var(--space-4)" }}>
+        <div className="panel__header">
+          <div>
+            <h2>LiDAR &amp; E57 Spatial Datasets</h2>
+            <small className="table-subtext">Upload terrestrial or aerial E57 scans to unlock panoramic, point-cloud, biometric, and ecological analysis.</small>
+          </div>
+          {canUploadMedia && (
+            <Button size="sm" variant="outline" icon={<Upload size={14} />} onClick={() => setSensorUploadOpen(true)}>
+              Upload E57 / Dataset
+            </Button>
+          )}
+        </div>
+        {sensorDatasets.length > 0 ? (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Dataset file</th>
+                  <th>Flight</th>
+                  <th>Profile</th>
+                  <th>Processing status</th>
+                  <th style={{ textAlign: "right" }}>Spatial workspace</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sensorDatasets.map((item) => {
+                  const status = item.processing_status ?? "uploaded";
+                  const progress = Number(item.progress_percent ?? 0);
+                  const stageLabel = item.processing_stage ? item.processing_stage.replaceAll("_", " ") : status;
+                  return (
+                    <tr key={item.sensor_dataset_id}>
+                      <td data-label="Dataset file">
+                        <strong>{item.file_name}</strong>
+                        <small className="table-subtext">
+                          {item.file_format} · {formatImageBytes(Number(item.file_size_bytes ?? 0))}
+                        </small>
+                      </td>
+                      <td data-label="Flight">{item.flight_code ?? "—"}</td>
+                      <td data-label="Profile">{item.processing_profile ?? (status === "completed" ? "Generic E57 / No demo profile" : "Pending")}</td>
+                      <td data-label="Processing status">
+                        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+                          <StatusBadge status={status} />
+                          <small className="table-subtext">
+                            {status === "failed" ? (item.processing_error || "Failed") : `${stageLabel} (${progress}%)`}
+                          </small>
+                        </div>
+                      </td>
+                      <td data-label="Spatial workspace" style={{ textAlign: "right" }}>
+                        <div style={{ display: "inline-flex", gap: "8px", alignItems: "center" }}>
+                          {canUploadMedia && status === "failed" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              icon={<RefreshCw size={13} />}
+                              loading={retryingDatasetId === item.sensor_dataset_id}
+                              onClick={() => void retrySpatialDataset(item.sensor_dataset_id)}
+                            >
+                              Retry
+                            </Button>
+                          )}
+                          <Link
+                            className="button button--primary button--sm"
+                            to={`/${analyticsPrefix}/spatial-datasets/${item.sensor_dataset_id}`}
+                          >
+                            {status === "completed" ? "Open Spatial Viewer" : "View Status"}
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EmptyState
+            compact
+            title="No sensor or E57 datasets uploaded"
+            description="Upload a .e57 terrestrial or aerial LiDAR scan from an active or completed flight session to process spatial intelligence."
+          />
+        )}
+      </section>
+
       <section className="panel table-panel mission-flight-band" id="flight-evidence">
         <div className="panel__header"><div><h2>Recent mission flights</h2></div><span>{data.flights.length} total</span></div>
         <div className="table-scroll"><table><thead><tr><th>Flight / objective</th><th>Status</th><th>Planned start</th><th>Route</th><th>Lifecycle</th></tr></thead><tbody>
@@ -312,12 +439,25 @@ export function MissionWorkspacePage() {
 
     {canUploadImages && (
       <StartUploadModal
-        key={missionId}
+        key={`img-${missionId}`}
         defaultMissionId={missionId}
         imagesOnly
         onClose={() => setImageUploadOpen(false)}
         onUploaded={refreshCapturedImages}
         open={imageUploadOpen}
+      />
+    )}
+
+    {canUploadMedia && (
+      <StartUploadModal
+        key={`sensor-${missionId}`}
+        defaultEntity="sensor_datasets"
+        defaultMissionId={missionId}
+        onClose={() => setSensorUploadOpen(false)}
+        onUploaded={() => {
+          void loadSensorDatasets();
+        }}
+        open={sensorUploadOpen}
       />
     )}
 

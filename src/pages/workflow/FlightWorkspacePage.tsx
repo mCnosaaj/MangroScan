@@ -111,6 +111,27 @@ export function FlightWorkspacePage() {
       <section className="flight-evidence-grid" aria-label="Flight-linked record counts">
         {["checklists", "media", "sensor_data", "processing_jobs"].map((key) => <article className="panel" key={key}><span className="section-kicker">{key.replaceAll("_", " ")}</span><strong>{(data[key as keyof FlightWorkspace] as unknown[] | undefined)?.length ?? 0}</strong><p>records linked to this flight</p></article>)}
       </section>
+      {data.sensor_data.length > 0 && (
+        <section className="panel" aria-label="Flight LiDAR and sensor datasets" style={{ marginTop: "var(--space-4)" }}>
+          <div className="panel__header">
+            <div><h2>LiDAR &amp; E57 Spatial Datasets</h2></div>
+            <span>{data.sensor_data.length} datasets</span>
+          </div>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
+            {data.sensor_data.map((ds) => {
+              const id = String(ds.sensor_dataset_id ?? "");
+              const fileName = String(ds.file_name ?? id);
+              const dsStatus = String(ds.processing_status ?? "uploaded");
+              const dsPrefix = profile?.role === "drone_operator" ? "operator" : profile?.role === "environmental_specialist" ? "environment" : "research";
+              return (
+                <Link key={id} className="button button--outline button--sm" to={`/${dsPrefix}/spatial-datasets/${id}`}>
+                  {fileName} ({dsStatus})
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
     </> : null}
   </div>;
 }

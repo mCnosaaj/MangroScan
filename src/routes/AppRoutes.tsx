@@ -42,6 +42,7 @@ const ResearcherMissionCreate = lazy(() => import("../pages/workflow/ResearcherM
 const SurveySiteCreate = lazy(() => import("../pages/workflow/ResearcherSurveyPlanningPages").then((m) => ({ default: m.SurveySiteCreatePage })));
 const SiteGeometryManagement = lazy(() => import("../pages/workflow/ResearcherSurveyPlanningPages").then((m) => ({ default: m.SiteGeometryManagementPage })));
 const ResearcherCapturedAssets = lazy(() => import("../pages/workflow/ResearcherCapturedAssetsPage").then((m) => ({ default: m.ResearcherCapturedAssetsPage })));
+const SpatialDatasetWorkspace = lazy(() => import("../pages/workflow/SpatialDatasetWorkspacePage").then((m) => ({ default: m.SpatialDatasetWorkspacePage })));
 const RoleDashboard = lazy(() => import("../pages/workflow/RoleDashboardPage").then((m) => ({ default: m.RoleDashboardPage })));
 const OperatorDashboard = lazy(() => import("../pages/workflow/OperatorDashboardPage").then((m) => ({ default: m.OperatorDashboardPage })));
 const MissionAnalytics = lazy(() => import("../pages/workflow/MissionAnalyticsPage").then((m) => ({ default: m.MissionAnalyticsPage })));
@@ -193,6 +194,9 @@ export function AppRoutes() {
         <Route element={<PermissionRoute required={["media.read"]} />}>
           <Route path="/research/captured-assets" element={<ResearcherCapturedAssets />} />
           <Route path="/research/captured-assets/:mediaId" element={<ResearcherCapturedAssets />} />
+          <Route path="/research/spatial-datasets/:sensorDatasetId" element={<SpatialDatasetWorkspace />} />
+          <Route path="/environment/spatial-datasets/:sensorDatasetId" element={<SpatialDatasetWorkspace />} />
+          <Route path="/operator/spatial-datasets/:sensorDatasetId" element={<SpatialDatasetWorkspace />} />
         </Route>
         <Route element={<PermissionRoute required={["validation.read"]} />}>
           <Route path="/research/validation" element={<ValidationIndex />} />

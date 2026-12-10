@@ -78,10 +78,10 @@ function sensorEntity(item: SensorDatasetResource, flightCode: string, size?: nu
     entity: "sensor_datasets",
     fileType: `${item.dataset_type} · ${item.file_format}`,
     fileName: item.file_name,
-    size: formatBytes(size),
+    size: formatBytes(item.file_size_bytes ?? size),
     uploadStatus: "uploaded",
     location: item.spatial_reference ?? "EPSG:4326",
-    qualityStatus: "pending",
+    qualityStatus: (item.quality_status as CapturedAsset["qualityStatus"]) ?? "pending",
   };
 }
 
@@ -184,12 +184,21 @@ function fileFormat(file: File): string {
 
 export const capturedAssetsService = {
   async list(): Promise<CapturedAsset[]> {
-    const flights = await visibleFlights();
+    const [flights, persistedSensorDatasets] = await Promise.all([
+      visibleFlights(),
+      mediaApi.listSensorDatasets().catch(() => []),
+    ]);
+    const flightCodeById = new Map(flights.map((f) => [f.flight_session_id, f.flight_code]));
     const mediaGroups = await Promise.all(flights.map(async (flight) => {
       const items = await mediaApi.listMedia(flight.flight_session_id, { per_page: 100 });
       return items.map((item) => mediaEntity(item, flight.flight_code));
     }));
-    return [...mediaGroups.flat(), ...finalizedSensorDatasets.values()];
+    const persistedSensors = persistedSensorDatasets.map((item) =>
+      sensorEntity(item, item.flight_code ?? flightCodeById.get(item.flight_session_id) ?? "—", item.file_size_bytes ?? undefined),
+    );
+    const seen = new Set(persistedSensors.map((s) => s.id));
+    const extras = [...finalizedSensorDatasets.values()].filter((s) => !seen.has(s.id));
+    return [...mediaGroups.flat(), ...persistedSensors, ...extras];
   },
 
   async upload(input: CapturedUploadInput, _actor?: Actor): Promise<{ id: string; failed: boolean; asset: CapturedAsset }> {
@@ -269,16 +278,20 @@ export const capturedAssetsService = {
     }
 
     if (!input.sensorId || !input.datasetType) throw new Error("Select a registered sensor and dataset type.");
+    const isE57 = /\.e57$/i.test(input.file.name);
     const session = await mediaApi.initiateSensorUpload(flight.flight_session_id, {
       file_name: input.file.name,
-      dataset_type: input.datasetType,
-      file_format: fileFormat(input.file),
+      dataset_type: isE57 ? "lidar_point_cloud" : input.datasetType,
+      file_format: isE57 ? "E57" : fileFormat(input.file),
       sensor_id: input.sensorId,
       file_size_bytes: input.file.size,
-      spatial_reference: "EPSG:4326",
-      metadata: input.altitude !== undefined ? { altitude_m: input.altitude } : undefined,
+      spatial_reference: isE57 ? "LOCAL-E57" : "EPSG:4326",
+      metadata: {
+        ...(input.altitude !== undefined ? { altitude_m: input.altitude } : {}),
+        ...(input.location.trim() ? { capture_location_note: input.location.trim() } : {}),
+      },
     }, generateUuid());
-    await uploadBytes(session.upload_url, input.file);
+    await uploadBytes(session.upload_url, input.file, input.onProgress);
     const finalized = await mediaApi.finalizeSensorUpload(session.upload_id, {}, generateUuid());
     const asset = sensorEntity(finalized, flight.flight_code, input.file.size);
     finalizedSensorDatasets.set(asset.id, asset);

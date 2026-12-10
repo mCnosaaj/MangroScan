@@ -4,7 +4,8 @@ import { ApiError } from "../../api/client";
 import { operationsApi, type FlightResource, type MissionResource } from "../../api/operations";
 import { useApp } from "../../context/AppContext";
 import { usePlatform } from "../../context/PlatformContext";
-import type { CapturedAsset } from "../../types";
+import { sensorsService } from "../../services/sensorsService";
+import type { CapturedAsset, Sensor } from "../../types";
 import { parseLatLng } from "../../utils/geo";
 import { formatImageBytes, imageFileAccept, imageUploadLimitLabel } from "../../utils/imageUpload";
 import { isSrtFile, parseSrtContent, type SrtParseResult } from "../../utils/srtParser";
@@ -96,6 +97,7 @@ export function StartUploadModal({
   const [location, setLocation] = useState("");
   const [altitude, setAltitude] = useState("");
   const [sensorId, setSensorId] = useState("");
+  const [loadedSensors, setLoadedSensors] = useState<Sensor[]>([]);
   const [datasetType, setDatasetType] = useState<"lidar_point_cloud" | "depth_map" | "gps_log" | "imu_log">("lidar_point_cloud");
   const [files, setFiles] = useState<FileList | null>(null);
 
@@ -159,7 +161,27 @@ export function StartUploadModal({
     return () => { active = false; };
   }, [open, initialCategory, imagesOnly, defaultMissionId, appMissions]);
 
-  // 2. Fetch actual flight sessions for selected mission from the database
+  // 2.5 Fetch registered sensors when uploading sensor datasets if context hasn't loaded them yet
+  const availableSensors = sensors.length > 0 ? sensors : loadedSensors;
+  useEffect(() => {
+    if (!open || category !== "sensor_datasets" || sensors.length > 0) return;
+    let active = true;
+    sensorsService.list()
+      .then((items) => {
+        if (active) setLoadedSensors(items);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [open, category, sensors.length]);
+
+  useEffect(() => {
+    if (!open || category !== "sensor_datasets" || sensorId || availableSensors.length === 0) return;
+    const lidar = availableSensors.find((item) => item.type === "LiDAR");
+    if (lidar) setSensorId(lidar.id);
+    else if (availableSensors.length === 1) setSensorId(availableSensors[0].id);
+  }, [open, category, sensorId, availableSensors]);
+
+  // 3. Fetch actual flight sessions for selected mission from the database
   useEffect(() => {
     if (!open) return;
 
@@ -411,17 +433,18 @@ export function StartUploadModal({
             flightCode,
             flightSessionId: selectedFlightId,
             entity: "sensor_datasets",
-            fileType: fileType || file.type || "Unknown",
+            fileType: fileType || file.type || (/\.e57$/i.test(file.name) ? "E57" : "Unknown"),
             location,
             altitude: altitude ? Number(altitude) : undefined,
             sensorId,
-            datasetType,
+            datasetType: /\.e57$/i.test(file.name) ? "lidar_point_cloud" : datasetType,
             onProgress: (percent) => {
               const overallPercent = Math.round(((i + percent / 100) / fileList.length) * 100);
               setUploadProgress(overallPercent);
             },
           });
         }
+        onUploaded?.();
         close();
       } catch (failure) {
         setError(formatUploadError(failure, "The upload could not be finalized."));
@@ -713,22 +736,33 @@ export function StartUploadModal({
               <span>Select file(s) <b>*</b></span>
               <input
                 required
-                accept=".laz,.las,.csv,.bin,.tif,.tiff"
+                accept=".e57,.laz,.las,.csv,.bin,.tif,.tiff"
+                disabled={submitting}
                 multiple
                 type="file"
-                onChange={(e) => setFiles(e.target.files)}
+                onChange={(e) => {
+                  const selected = e.target.files;
+                  setFiles(selected);
+                  if (selected && Array.from(selected).some((f) => /\.e57$/i.test(f.name))) {
+                    setDatasetType("lidar_point_cloud");
+                  }
+                  setError(null);
+                }}
               />
+              <small className="field__helper">
+                Supports terrestrial/aerial LiDAR point clouds (<code>.e57</code>, <code>.laz</code>, <code>.las</code>), depth maps, and GPS/IMU logs. Uploading an <code>.e57</code> file automatically queues background spatial processing, panorama extraction, and fingerprint-verified profile matching.
+              </small>
             </label>
             <label className="field">
               <span>Registered sensor <b>*</b></span>
-              <select required value={sensorId} onChange={(event) => setSensorId(event.target.value)}>
+              <select required disabled={submitting} value={sensorId} onChange={(event) => setSensorId(event.target.value)}>
                 <option value="">Select sensor</option>
-                {sensors.map((sensor) => <option key={sensor.id} value={sensor.id}>{sensor.name} · {sensor.type}</option>)}
+                {availableSensors.map((sensor) => <option key={sensor.id} value={sensor.id}>{sensor.name} · {sensor.type}</option>)}
               </select>
             </label>
             <label className="field">
               <span>Dataset type <b>*</b></span>
-              <select required value={datasetType} onChange={(event) => setDatasetType(event.target.value as typeof datasetType)}>
+              <select required disabled={submitting} value={datasetType} onChange={(event) => setDatasetType(event.target.value as typeof datasetType)}>
                 <option value="lidar_point_cloud">LiDAR point cloud</option>
                 <option value="depth_map">Depth map</option>
                 <option value="gps_log">GPS log</option>

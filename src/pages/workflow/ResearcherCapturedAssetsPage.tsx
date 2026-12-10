@@ -35,6 +35,8 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { aiApi, type ProcessingJobDetail } from "../../api/ai";
+import { mediaApi, type SensorDatasetDetailResource } from "../../api/media";
+import { spatialApi } from "../../api/spatial";
 import { StartUploadModal } from "../../components/captured/StartUploadModal";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
@@ -141,24 +143,43 @@ export function ResearcherCapturedAssetsPage() {
 function CapturedAssetDirectory() {
   const { profile } = useAuth();
   const assetsBasePath = profile?.role === "drone_operator" ? "/operator/uploads" : "/research/captured-assets";
+  const spatialBasePath = profile?.role === "drone_operator" ? "/operator/spatial-datasets" : profile?.role === "environmental_specialist" ? "/environment/spatial-datasets" : "/research/spatial-datasets";
   const [assets, setAssets] = useState<CapturedAsset[]>([]);
+  const [sensorDatasets, setSensorDatasets] = useState<SensorDatasetDetailResource[]>([]);
+  const [retryingSensorId, setRetryingSensorId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [quality, setQuality] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [uploadDefaultEntity, setUploadDefaultEntity] = useState<"media_assets" | "sensor_datasets" | undefined>(undefined);
   const [view, setView] = useCollectionView("captured-media");
+
+  const loadSensorDatasets = useCallback(() => {
+    return mediaApi.listSensorDatasets().then(setSensorDatasets).catch(() => undefined);
+  }, []);
 
   const load = useCallback(() => {
     setLoading(true);
     setError("");
-    return researcherMediaService.list()
-      .then(setAssets)
+    return Promise.all([
+      researcherMediaService.list().then(setAssets),
+      loadSensorDatasets(),
+    ])
       .catch((failure) => setError(failure instanceof Error ? failure.message : "Captured media could not be loaded."))
       .finally(() => setLoading(false));
-  }, []);
+  }, [loadSensorDatasets]);
 
   useEffect(() => { void load(); }, [load]);
+
+  useEffect(() => {
+    const hasActive = sensorDatasets.some((ds) => ["uploaded", "queued", "processing", "retrying"].includes(ds.processing_status ?? ""));
+    if (!hasActive) return;
+    const timer = globalThis.setInterval(() => {
+      void loadSensorDatasets();
+    }, 3000);
+    return () => globalThis.clearInterval(timer);
+  }, [sensorDatasets, loadSensorDatasets]);
 
   const filtered = useMemo(() => assets.filter((asset) => {
     const search = `${asset.fileName} ${asset.missionCode} ${asset.siteName} ${asset.flightCode}`.toLowerCase();
@@ -194,13 +215,28 @@ function CapturedAssetDirectory() {
             </p>
           </div>
           {profile?.permissions.includes("media.upload") && (
-            <Button
-              icon={<Upload size={16} />}
-              onClick={() => setUploading(true)}
-              className="ca-upload-btn"
-            >
-              Upload Media &amp; Telemetry
-            </Button>
+            <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+              <Button
+                icon={<Upload size={16} />}
+                onClick={() => {
+                  setUploadDefaultEntity(undefined);
+                  setUploading(true);
+                }}
+                className="ca-upload-btn"
+              >
+                Upload Media &amp; Telemetry
+              </Button>
+              <Button
+                variant="outline"
+                icon={<Compass size={16} />}
+                onClick={() => {
+                  setUploadDefaultEntity("sensor_datasets");
+                  setUploading(true);
+                }}
+              >
+                Upload E57 / LiDAR
+              </Button>
+            </div>
           )}
         </div>
 
@@ -300,6 +336,85 @@ function CapturedAssetDirectory() {
       ) : null}
 
       {loading ? <LoadingState label="Loading media vault records..." rows={4} /> : null}
+
+      {!loading && sensorDatasets.length > 0 && (
+        <section className="ca-table-card" aria-label="LiDAR and E57 spatial datasets" style={{ marginBottom: "1.25rem" }}>
+          <div style={{ padding: "0.9rem 1.25rem", borderBottom: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap" }}>
+            <div>
+              <strong style={{ display: "block" }}>LiDAR &amp; E57 Spatial Intelligence Datasets</strong>
+              <small style={{ color: "var(--text-muted)" }}>Terrestrial and aerial E57 scans queued for point-cloud, panorama, and biometric analysis.</small>
+            </div>
+            <span className="ca-type-chip">{sensorDatasets.length} registered</span>
+          </div>
+          <div className="ca-table-scroll">
+            <table className="ca-table">
+              <thead>
+                <tr>
+                  <th>Dataset File</th>
+                  <th>Mission &amp; Flight</th>
+                  <th>Size &amp; Checksum</th>
+                  <th>Spatial Processing</th>
+                  <th style={{ textAlign: "right" }}>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {sensorDatasets.map((ds) => {
+                  const status = ds.processing_status ?? "uploaded";
+                  const progress = Number(ds.progress_percent ?? 0);
+                  return (
+                    <tr key={ds.sensor_dataset_id}>
+                      <td>
+                        <div className="ca-asset-meta">
+                          <Link className="ca-asset-name" to={`${spatialBasePath}/${ds.sensor_dataset_id}`} style={{ textDecoration: "none" }}>
+                            {ds.file_name}
+                          </Link>
+                          <small className="table-subtext">{ds.file_format} · {ds.processing_profile ?? "Pending profile"}</small>
+                        </div>
+                      </td>
+                      <td>
+                        <span>{ds.mission_code ?? "—"}</span>
+                        <small className="table-subtext" style={{ display: "block" }}>{ds.flight_code ?? "—"}</small>
+                      </td>
+                      <td>
+                        <span>{humanFileSize(ds.file_size_bytes ?? null)}</span>
+                        <small className="table-subtext" style={{ display: "block" }}>{ds.checksum_sha256 ? truncateString(ds.checksum_sha256) : "—"}</small>
+                      </td>
+                      <td>
+                        <StatusBadge status={status} />
+                        <small className="table-subtext" style={{ display: "block" }}>
+                          {status === "failed" ? (ds.processing_error || "Failed") : `${(ds.processing_stage || status).replaceAll("_", " ")} (${progress}%)`}
+                        </small>
+                      </td>
+                      <td style={{ textAlign: "right" }}>
+                        <div style={{ display: "inline-flex", gap: "0.45rem" }}>
+                          {profile?.permissions.includes("media.upload") && status === "failed" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              loading={retryingSensorId === ds.sensor_dataset_id}
+                              onClick={() => {
+                                setRetryingSensorId(ds.sensor_dataset_id);
+                                void spatialApi.processDataset(ds.sensor_dataset_id)
+                                  .then(() => loadSensorDatasets())
+                                  .finally(() => setRetryingSensorId(null));
+                              }}
+                            >
+                              Retry
+                            </Button>
+                          )}
+                          <Link className="button button--primary button--sm" to={`${spatialBasePath}/${ds.sensor_dataset_id}`}>
+                            Open Spatial Viewer
+                          </Link>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {!loading && !filtered.length ? (
         <EmptyState
@@ -486,8 +601,13 @@ function CapturedAssetDirectory() {
 
       <StartUploadModal
         open={uploading}
+        defaultEntity={uploadDefaultEntity}
+        onUploaded={() => {
+          void loadSensorDatasets();
+        }}
         onClose={() => {
           setUploading(false);
+          setUploadDefaultEntity(undefined);
           void researcherMediaService.invalidate().then(() => load());
         }}
       />
