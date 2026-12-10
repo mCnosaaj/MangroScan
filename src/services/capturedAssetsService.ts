@@ -63,8 +63,8 @@ function mediaEntity(item: MediaResource, flightCode: string): CapturedAsset {
     altitude: typeof item.metadata?.altitude_m === "number"
       ? item.metadata.altitude_m
       : typeof item.metadata?.altitude_meters === "number"
-      ? item.metadata.altitude_meters
-      : undefined,
+        ? item.metadata.altitude_meters
+        : undefined,
     resolution: typeof item.metadata?.resolution === "string" ? item.metadata.resolution : undefined,
     qualityStatus: item.quality_status,
     createdBy: item.uploaded_by_user_id ?? undefined,
@@ -117,6 +117,57 @@ function normalizeUploadUrl(uploadUrl: string): string {
   return uploadUrl;
 }
 
+const CHUNK_UPLOAD_THRESHOLD_BYTES = 16 * 1024 * 1024;
+const CHUNK_UPLOAD_SIZE_BYTES = 16 * 1024 * 1024;
+
+function sendUploadRequest(
+  uploadUrl: string,
+  body: Blob,
+  contentType: string,
+  headers: Record<string, string>,
+  onLoaded: (loadedBytes: number) => void,
+): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("PUT", uploadUrl);
+    if (contentType) {
+      xhr.setRequestHeader("Content-Type", contentType);
+    }
+    for (const [key, val] of Object.entries(headers)) {
+      xhr.setRequestHeader(key, val);
+    }
+
+    if (xhr.upload) {
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) {
+          onLoaded(event.loaded);
+        }
+      };
+    }
+
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        onLoaded(body.size);
+        resolve();
+      } else {
+        reject(
+          new Error(
+            `Private storage rejected the file upload (HTTP ${xhr.status})${
+              xhr.responseText && xhr.getResponseHeader("content-type")?.includes("application/json")
+                ? `: ${xhr.responseText.slice(0, 240)}`
+                : ""
+            }`,
+          ),
+        );
+      }
+    };
+
+    xhr.onerror = () => reject(new Error("Network error during file upload to storage target."));
+    xhr.ontimeout = () => reject(new Error("File upload to storage target timed out."));
+    xhr.send(body);
+  });
+}
+
 async function uploadBytes(
   rawUploadUrl: string | undefined,
   file: File,
@@ -128,53 +179,35 @@ async function uploadBytes(
     );
   }
   const uploadUrl = normalizeUploadUrl(rawUploadUrl);
+  const contentType = file.type || "application/octet-stream";
 
-  return new Promise<void>((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("PUT", uploadUrl);
-    if (file.type) {
-      xhr.setRequestHeader("Content-Type", file.type);
-    }
-
-    if (xhr.upload && onProgress) {
-      xhr.upload.onprogress = (event) => {
-        if (event.lengthComputable && event.total > 0) {
-          const percent = Math.min(
-            99,
-            Math.max(0, Math.round((event.loaded / event.total) * 100))
-          );
-          onProgress(percent);
-        }
-      };
-    }
-
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        onProgress?.(100);
-        resolve();
-      } else {
-        reject(
-          new Error(
-            `Private storage rejected the file upload (HTTP ${xhr.status})${
-              xhr.responseText && xhr.getResponseHeader("content-type")?.includes("application/json")
-                ? `: ${xhr.responseText.slice(0, 240)}`
-                : ""
-            }`
-          )
-        );
+  if (file.size <= CHUNK_UPLOAD_THRESHOLD_BYTES) {
+    await sendUploadRequest(uploadUrl, file, contentType, {}, (loaded) => {
+      if (onProgress && file.size > 0) {
+        onProgress(Math.min(99, Math.max(0, Math.round((loaded / file.size) * 100))));
       }
-    };
+    });
+    onProgress?.(100);
+    return;
+  }
 
-    xhr.onerror = () => {
-      reject(new Error("Network error during file upload to storage target."));
-    };
-
-    xhr.ontimeout = () => {
-      reject(new Error("File upload to storage target timed out."));
-    };
-
-    xhr.send(file);
-  });
+  for (let start = 0; start < file.size; start += CHUNK_UPLOAD_SIZE_BYTES) {
+    const end = Math.min(file.size, start + CHUNK_UPLOAD_SIZE_BYTES);
+    const slice = file.slice(start, end);
+    await sendUploadRequest(
+      uploadUrl,
+      slice,
+      "application/octet-stream",
+      { "Content-Range": `bytes ${start}-${end - 1}/${file.size}` },
+      (chunkLoaded) => {
+        if (onProgress) {
+          const totalLoaded = start + chunkLoaded;
+          onProgress(Math.min(99, Math.max(0, Math.round((totalLoaded / file.size) * 100))));
+        }
+      },
+    );
+  }
+  onProgress?.(100);
 }
 
 function fileFormat(file: File): string {

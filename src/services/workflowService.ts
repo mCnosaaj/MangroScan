@@ -58,24 +58,24 @@ export const workflowService = {
     const [siteDetail, plots, flights, treeCounts, treeList] = await Promise.all([
       can(permissions, "sites.read")
         ? queryClient.fetchQuery({
-            queryKey: queryKeys.sites.detail(detail.mission.site_id),
-            queryFn: () => surveyPlanningApi.getSite(detail.mission.site_id),
-            staleTime: STALE_TIME.REFERENCE,
-          })
+          queryKey: queryKeys.sites.detail(detail.mission.site_id),
+          queryFn: () => surveyPlanningApi.getSite(detail.mission.site_id),
+          staleTime: STALE_TIME.REFERENCE,
+        })
         : Promise.resolve({ site: { site_id: detail.mission.site_id } }),
       can(permissions, "sites.read")
         ? queryClient.fetchQuery({
-            queryKey: queryKeys.sites.plots(detail.mission.site_id),
-            queryFn: () => surveyPlanningApi.listPlots(detail.mission.site_id),
-            staleTime: STALE_TIME.REFERENCE,
-          })
+          queryKey: queryKeys.sites.plots(detail.mission.site_id),
+          queryFn: () => surveyPlanningApi.listPlots(detail.mission.site_id),
+          staleTime: STALE_TIME.REFERENCE,
+        })
         : Promise.resolve([]),
       can(permissions, "flights.read")
         ? queryClient.fetchQuery({
-            queryKey: queryKeys.missions.flights(id),
-            queryFn: () => operationsApi.listFlights(id, { per_page: 100 }),
-            staleTime: STALE_TIME.FAST,
-          })
+          queryKey: queryKeys.missions.flights(id),
+          queryFn: () => operationsApi.listFlights(id, { per_page: 100 }),
+          staleTime: STALE_TIME.FAST,
+        })
         : Promise.resolve([]),
       can(permissions, "results.read")
         ? resultsApi.getTreeCounts(id).catch(() => [])
@@ -87,12 +87,12 @@ export const workflowService = {
 
     const media = can(permissions, "media.read") && flights.length
       ? (await Promise.all(
-          flights.map((flight) =>
-            listFlightCaptures(flight.flight_session_id)
-              .then((items) => items.map((item) => ({ ...item, flight_code: flight.flight_code })))
-              .catch(() => []),
-          ),
-        )).flat()
+        flights.map((flight) =>
+          listFlightCaptures(flight.flight_session_id)
+            .then((items) => items.map((item) => ({ ...item, flight_code: flight.flight_code })))
+            .catch(() => []),
+        ),
+      )).flat()
       : [];
 
     const summaryTrees = treeCounts.reduce((sum, row) => sum + Number(row.total_detected_trees ?? 0), 0);
@@ -207,17 +207,17 @@ export const workflowService = {
     const [site, flight] = await Promise.all([
       can(permissions, "sites.read")
         ? queryClient.fetchQuery({
-            queryKey: queryKeys.sites.detail(mission.mission.site_id),
-            queryFn: () => surveyPlanningApi.getSite(mission.mission.site_id),
-            staleTime: STALE_TIME.REFERENCE,
-          })
+          queryKey: queryKeys.sites.detail(mission.mission.site_id),
+          queryFn: () => surveyPlanningApi.getSite(mission.mission.site_id),
+          staleTime: STALE_TIME.REFERENCE,
+        })
         : Promise.resolve({ site: { site_id: mission.mission.site_id } }),
       tree.flight_session_id && can(permissions, "flights.read")
         ? queryClient.fetchQuery({
-            queryKey: ["flight-detail", tree.flight_session_id],
-            queryFn: () => operationsApi.getFlight(tree.flight_session_id!),
-            staleTime: STALE_TIME.FAST,
-          })
+          queryKey: ["flight-detail", tree.flight_session_id],
+          queryFn: () => operationsApi.getFlight(tree.flight_session_id!),
+          staleTime: STALE_TIME.FAST,
+        })
         : Promise.resolve(null),
     ]);
     const modelRun = detail.model_run ?? {};
@@ -226,10 +226,10 @@ export const workflowService = {
       : "";
     const job = processingJobId && can(permissions, "processing_jobs.manage")
       ? await queryClient.fetchQuery({
-          queryKey: ["processing-job", processingJobId],
-          queryFn: () => aiApi.getJob(processingJobId).then((item) => item.job).catch(() => null),
-          staleTime: STALE_TIME.FAST,
-        })
+        queryKey: ["processing-job", processingJobId],
+        queryFn: () => aiApi.getJob(processingJobId).then((item) => item.job).catch(() => null),
+        staleTime: STALE_TIME.FAST,
+      })
       : null;
     const topPredictedSpecies = species[0];
     const basisAiCategory =

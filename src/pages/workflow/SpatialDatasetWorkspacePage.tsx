@@ -58,7 +58,23 @@ const TERRESTRIAL_TAXONOMY: Array<[string, string]> = [
   ["Sonneratia spp.", "Sonneratia spp. (genus)"],
 ];
 
-const ACTIVE_PROCESSING_STATUSES = new Set(["uploaded", "queued", "processing", "retrying"]);
+const ACTIVE_PROCESSING_STATUSES = new Set([
+  "uploaded",
+  "queued",
+  "validating",
+  "extracting_scans",
+  "generating_panoramas",
+  "processing_point_cloud",
+  "applying_segmentation",
+  "calculating_measurements",
+  "generating_analysis",
+  "processing",
+  "retrying",
+]);
+
+function isSpatialReady(status?: string | null): boolean {
+  return status === "ready" || status === "completed";
+}
 
 function formatBytes(bytes?: number | null): string {
   if (!bytes) return "—";
@@ -180,10 +196,10 @@ export function SpatialDatasetWorkspacePage() {
     return () => globalThis.clearInterval(timer);
   }, [dataset, loadDatasetStatus]);
 
-  // Once processing is completed, fetch the spatial analysis & assets
+  // Once processing is ready, fetch the spatial analysis & assets
   useEffect(() => {
     if (!dataset) return;
-    if (dataset.processing_status === "completed" && loadedDatasetIdRef.current !== dataset.sensor_dataset_id) {
+    if (isSpatialReady(dataset.processing_status) && loadedDatasetIdRef.current !== dataset.sensor_dataset_id) {
       void loadSpatialWorkspaceData();
     }
   }, [dataset, loadSpatialWorkspaceData]);
@@ -386,7 +402,7 @@ export function SpatialDatasetWorkspacePage() {
   const processingStage = dataset.processing_stage ?? "uploaded";
   const progressPercent = Number(dataset.progress_percent ?? 0);
   const currentStageIdx = stageIndexFor(processingStatus, processingStage);
-  const isCompleted = processingStatus === "completed";
+  const isCompleted = isSpatialReady(processingStatus);
   const isFailed = processingStatus === "failed";
   const isActive = ACTIVE_PROCESSING_STATUSES.has(processingStatus);
 
@@ -981,7 +997,8 @@ export function SpatialDatasetWorkspacePage() {
               </div>
               {manifest?.dataset && (
                 <p style={{ marginTop: "0.75rem", fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                  <strong>Python spatial dataset ID:</strong> <code>{manifest.dataset}</code>
+                  <strong>Python spatial dataset ID:</strong>{" "}
+                  <code>{typeof manifest.dataset === "string" ? manifest.dataset : manifest.dataset.dataset_id ?? dataset.spatial_dataset_id ?? "—"}</code>
                 </p>
               )}
               {summary.available_artifacts && summary.available_artifacts.length > 0 && (

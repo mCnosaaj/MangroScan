@@ -258,10 +258,11 @@ export interface SpatialDatasetAnalysis {
 }
 
 export interface SpatialManifestResponse {
-  dataset: string;
+  dataset: string | { dataset_id?: string; [key: string]: unknown };
   processing_status: string;
   validation?: Record<string, unknown>;
   point_cloud?: SpatialPointCloudManifest;
   scans?: Array<Record<string, unknown>>;
   scenes?: SpatialScene[];
 }
+

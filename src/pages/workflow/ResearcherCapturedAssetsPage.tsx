@@ -173,7 +173,10 @@ function CapturedAssetDirectory() {
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
-    const hasActive = sensorDatasets.some((ds) => ["uploaded", "queued", "processing", "retrying"].includes(ds.processing_status ?? ""));
+    const hasActive = sensorDatasets.some((ds) => {
+      const status = ds.processing_status ?? "uploaded";
+      return status !== "ready" && status !== "completed" && status !== "failed";
+    });
     if (!hasActive) return;
     const timer = globalThis.setInterval(() => {
       void loadSensorDatasets();
@@ -846,8 +849,8 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
 
   const annotatedMediaUrl = annotatedArtifact
     ? (annotatedArtifact.startsWith("http")
-        ? annotatedArtifact
-        : `${storageOrigin}${annotatedArtifact.startsWith("/") ? "" : "/"}${annotatedArtifact}`)
+      ? annotatedArtifact
+      : `${storageOrigin}${annotatedArtifact.startsWith("/") ? "" : "/"}${annotatedArtifact}`)
     : null;
 
   const annotatedStreamUrl = job?.job.processing_job_id
@@ -1078,8 +1081,8 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
                       {previewMode === "annotated"
                         ? "AI annotated stream active with tree crown bounding boxes"
                         : asset.mediaType === "video"
-                        ? "Secure original high-definition video stream active"
-                        : "Secure original aerial orthomosaic active"}
+                          ? "Secure original high-definition video stream active"
+                          : "Secure original aerial orthomosaic active"}
                     </span>
                     <span style={{ fontWeight: 600 }}>{humanFileSize(asset.fileSizeBytes)}</span>
                   </div>
@@ -1401,15 +1404,14 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
             {/* Step 2: Queue */}
             <div className="ca-step">
               <div
-                className={`ca-step-icon ${
-                  isCompleted || isRunning
+                className={`ca-step-icon ${isCompleted || isRunning
                     ? "ca-step-icon--completed"
                     : isQueued
-                    ? "ca-step-icon--active"
-                    : isFailed
-                    ? "ca-step-icon--failed"
-                    : "ca-step-icon--pending"
-                }`}
+                      ? "ca-step-icon--active"
+                      : isFailed
+                        ? "ca-step-icon--failed"
+                        : "ca-step-icon--pending"
+                  }`}
               >
                 {isCompleted || isRunning ? (
                   <CheckCircle2 size={16} />
@@ -1427,10 +1429,10 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
                   {isQueued
                     ? "Waiting for inference slot"
                     : isRunning || isCompleted
-                    ? "Dispatched to worker"
-                    : isFailed
-                    ? "Queue failed"
-                    : "Ready for execution"}
+                      ? "Dispatched to worker"
+                      : isFailed
+                        ? "Queue failed"
+                        : "Ready for execution"}
                 </span>
               </div>
             </div>
@@ -1438,15 +1440,14 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
             {/* Step 3: Deep Learning Inference */}
             <div className="ca-step">
               <div
-                className={`ca-step-icon ${
-                  isCompleted
+                className={`ca-step-icon ${isCompleted
                     ? "ca-step-icon--completed"
                     : isRunning
-                    ? "ca-step-icon--active"
-                    : isFailed
-                    ? "ca-step-icon--failed"
-                    : "ca-step-icon--pending"
-                }`}
+                      ? "ca-step-icon--active"
+                      : isFailed
+                        ? "ca-step-icon--failed"
+                        : "ca-step-icon--pending"
+                  }`}
               >
                 {isCompleted ? (
                   <CheckCircle2 size={16} />
@@ -1464,10 +1465,10 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
                   {isRunning
                     ? "Analyzing frames & crowns"
                     : isCompleted
-                    ? "Inference completed"
-                    : isFailed
-                    ? "Model execution failed"
-                    : "YOLO26 Instance Segmentation"}
+                      ? "Inference completed"
+                      : isFailed
+                        ? "Model execution failed"
+                        : "YOLO26 Instance Segmentation"}
                 </span>
               </div>
             </div>
@@ -1475,9 +1476,8 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
             {/* Step 4: Canopy Synthesis */}
             <div className="ca-step">
               <div
-                className={`ca-step-icon ${
-                  isCompleted ? "ca-step-icon--completed" : "ca-step-icon--pending"
-                }`}
+                className={`ca-step-icon ${isCompleted ? "ca-step-icon--completed" : "ca-step-icon--pending"
+                  }`}
               >
                 {isCompleted ? <CheckCircle2 size={16} /> : <Layers size={16} />}
               </div>
@@ -1687,8 +1687,8 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
                           {run.run_type === "tree_detection"
                             ? "Mangrove Tree Detector (YOLO26-Seg)"
                             : run.run_type === "species_classification"
-                            ? "Species Classifier"
-                            : run.run_type.replaceAll("_", " ")}
+                              ? "Species Classifier"
+                              : run.run_type.replaceAll("_", " ")}
                         </strong>
                         <StatusBadge status={run.run_status} />
                       </div>

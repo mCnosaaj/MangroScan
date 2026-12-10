@@ -90,9 +90,10 @@ export function MissionWorkspacePage() {
   useEffect(() => { void load(); }, [load]);
 
   useEffect(() => {
-    const hasActiveSpatial = sensorDatasets.some((ds) =>
-      ["uploaded", "queued", "processing", "retrying"].includes(ds.processing_status ?? ""),
-    );
+    const hasActiveSpatial = sensorDatasets.some((ds) => {
+      const status = ds.processing_status ?? "uploaded";
+      return status !== "ready" && status !== "completed" && status !== "failed";
+    });
     if (!hasActiveSpatial) return;
     const timer = globalThis.setInterval(() => {
       void loadSensorDatasets();
@@ -237,7 +238,7 @@ export function MissionWorkspacePage() {
     </div> : null}
     {state.loadError ? <section className="enterprise-error"><div><strong>Mission workspace could not be loaded</strong><p>{state.loadError}</p></div></section> : null}
     {actionError ? <section className="enterprise-error" role="alert"><div><strong>{actionError.title}</strong><p>{actionError.message}</p></div></section> : null}
-    {!data && !state.loadError ? <LoadingState label="Loading mission journey" rows={6}/> : null}
+    {!data && !state.loadError ? <LoadingState label="Loading mission journey" rows={6} /> : null}
     {data ? <>
       {(mission.review_notes || mission.rejection_reason || mission.requested_changes) ? <section className="enterprise-error">
         <div><strong>Environmental Specialist feedback</strong><p>{value(mission, "requested_changes") !== "—" ? value(mission, "requested_changes") : value(mission, "rejection_reason") !== "—" ? value(mission, "rejection_reason") : value(mission, "review_notes")}</p></div>
@@ -245,7 +246,7 @@ export function MissionWorkspacePage() {
 
       <nav aria-label="Mission journey" className="journey-stage-rail">
         <ol>{JOURNEY_STAGES.map((stage, index) => <li className={`${stageComplete[index] ? "complete" : ""}${index === currentStage ? " current" : ""}`} key={stage}>
-          <span className="journey-stage-rail__marker">{stageComplete[index] ? <Check aria-hidden="true" size={12}/> : <Circle aria-hidden="true" size={9}/>}</span>
+          <span className="journey-stage-rail__marker">{stageComplete[index] ? <Check aria-hidden="true" size={12} /> : <Circle aria-hidden="true" size={9} />}</span>
           <span><strong>{stage}</strong><small>{index < currentStage ? "Recorded" : index === currentStage ? "Current evidence" : "Pending"}</small></span>
         </li>)}</ol>
       </nav>
@@ -253,17 +254,17 @@ export function MissionWorkspacePage() {
       <section className="mission-observation-deck">
         <div className="mission-observation-map" key={`evidence-stage-${currentStage}`}>
           <div className="mission-observation-map__heading"><div><h2>Mission map · Field evidence footprint</h2></div><span>{data.flights.length} flight{data.flights.length === 1 ? "" : "s"} linked</span></div>
-          <MissionCoverageMap key={captureRevision} missionId={missionId}/>
+          <MissionCoverageMap key={captureRevision} missionId={missionId} />
         </div>
         <aside className="mission-readings-rail">
           <article className="panel mission-reading-card mission-reading-card--coverage">
-            <div className="mission-reading-card__heading"><span>Coverage</span><StatusBadge status={displayMissionStatus}/></div>
+            <div className="mission-reading-card__heading"><span>Coverage</span><StatusBadge status={displayMissionStatus} /></div>
             <strong>{coverage}%</strong>
-            <div aria-label={`${coverage}% mission coverage`} className="dataset-progress"><span style={{ width: `${coverage}%` }}/></div>
+            <div aria-label={`${coverage}% mission coverage`} className="dataset-progress"><span style={{ width: `${coverage}%` }} /></div>
             <dl><div><dt>Target</dt><dd>{target.toFixed(1)} ha</dd></div><div><dt>Recorded</dt><dd>{covered.toFixed(1)} ha</dd></div><div><dt>Planned start</dt><dd>{formatDateTime(value(mission, "planned_start_at"))}</dd></div></dl>
           </article>
           <article className="panel mission-reading-card">
-            <div className="mission-reading-card__heading"><span>Evidence index</span><Compass aria-hidden="true" size={16}/></div>
+            <div className="mission-reading-card__heading"><span>Evidence index</span><Compass aria-hidden="true" size={16} /></div>
             <dl>
               <div><dt>Flights</dt><dd>{data.flights.length}</dd></div>
               <div><dt>Uploaded images</dt><dd>{images.length}</dd></div>
@@ -272,8 +273,8 @@ export function MissionWorkspacePage() {
             </dl>
           </article>
           <article className="panel mission-reading-card mission-reading-card--exceptions">
-            <div className="mission-reading-card__heading"><span>Exceptions</span><AlertTriangle aria-hidden="true" size={16}/></div>
-            {exceptions.length ? <div className="mission-exception-list">{exceptions.slice(0, 3).map((item) => <div key={item.title}><strong>{item.title}</strong><p>{item.detail}</p></div>)}</div> : <div className="mission-all-clear"><Check aria-hidden="true" size={15}/><span>No active exceptions</span></div>}
+            <div className="mission-reading-card__heading"><span>Exceptions</span><AlertTriangle aria-hidden="true" size={16} /></div>
+            {exceptions.length ? <div className="mission-exception-list">{exceptions.slice(0, 3).map((item) => <div key={item.title}><strong>{item.title}</strong><p>{item.detail}</p></div>)}</div> : <div className="mission-all-clear"><Check aria-hidden="true" size={15} /><span>No active exceptions</span></div>}
           </article>
         </aside>
       </section>
@@ -283,7 +284,7 @@ export function MissionWorkspacePage() {
           <div>
             <h2>Survey record details</h2>
           </div>
-          <StatusBadge status={displayMissionStatus}/>
+          <StatusBadge status={displayMissionStatus} />
         </div>
         <dl className="resource-summary-list" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: "12px 20px" }}>
           <div><dt>Mission ID</dt><dd><code>{value(mission, "mission_id")}</code></dd></div>
@@ -368,7 +369,7 @@ export function MissionWorkspacePage() {
                         </small>
                       </td>
                       <td data-label="Flight">{item.flight_code ?? "—"}</td>
-                      <td data-label="Profile">{item.processing_profile ?? (status === "completed" ? "Generic E57 / No demo profile" : "Pending")}</td>
+                      <td data-label="Profile">{item.processing_profile ?? (status === "ready" || status === "completed" ? "Generic E57 / No demo profile" : "Pending")}</td>
                       <td data-label="Processing status">
                         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
                           <StatusBadge status={status} />
@@ -394,7 +395,7 @@ export function MissionWorkspacePage() {
                             className="button button--primary button--sm"
                             to={`/${analyticsPrefix}/spatial-datasets/${item.sensor_dataset_id}`}
                           >
-                            {status === "completed" ? "Open Spatial Viewer" : "View Status"}
+                            {status === "ready" || status === "completed" ? "Open Spatial Viewer" : "View Status"}
                           </Link>
                         </div>
                       </td>
@@ -418,17 +419,17 @@ export function MissionWorkspacePage() {
         <div className="table-scroll"><table><thead><tr><th>Flight / objective</th><th>Status</th><th>Planned start</th><th>Route</th><th>Lifecycle</th></tr></thead><tbody>
           {data.flights.map((flight) => <tr key={value(flight, "flight_session_id")}>
             <td data-label="Flight"><Link to={`/missions/${missionId}/flights/${value(flight, "flight_session_id")}`}><strong>{value(flight, "sortie_code")}</strong></Link><small className="table-subtext">{value(flight, "objective")}</small></td>
-            <td data-label="Status"><StatusBadge status={value(flight, "review_status")}/><small className="table-subtext">{value(flight, "status").replaceAll("_", " ")}</small></td><td data-label="Planned start">{formatDateTime(value(flight, "planned_start"))}</td><td data-label="Route">{flight.planned_route ? "Spatial route saved" : "No planned route"}</td>
+            <td data-label="Status"><StatusBadge status={value(flight, "review_status")} /><small className="table-subtext">{value(flight, "status").replaceAll("_", " ")}</small></td><td data-label="Planned start">{formatDateTime(value(flight, "planned_start"))}</td><td data-label="Route">{flight.planned_route ? "Spatial route saved" : "No planned route"}</td>
             <td data-label="Lifecycle"><Link to={`/missions/${missionId}/flights/${value(flight, "flight_session_id")}`}>Open flight workspace</Link></td>
           </tr>)}
-          {!data.flights.length ? <tr><td colSpan={5}><EmptyState compact description="Add a planned sortie to begin operational flight evidence." title="No flights planned"/></td></tr> : null}
+          {!data.flights.length ? <tr><td colSpan={5}><EmptyState compact description="Add a planned sortie to begin operational flight evidence." title="No flights planned" /></td></tr> : null}
         </tbody></table></div>
       </section>
 
       <section className="mission-relationship-grid mission-support-grid">
         <article className="panel">
           <div className="panel__header"><div><h2>Mission team accountability</h2></div>{profile?.permissions.includes("mission_team.manage") ? <Link to={`/research/missions/${missionId}/team`}>Manage</Link> : <span>Read only</span>}</div>
-          {data.team.length ? <div className="relationship-list">{data.team.map((member) => <div key={value(member, "user_id")}><Users aria-hidden="true" size={15}/><span><strong>{value(member, "name")}</strong><small>{value(member, "role").replaceAll("_", " ")}</small></span></div>)}</div> : <EmptyState compact description="Assign accountable mission members before field deployment." title="No team assigned"/>}
+          {data.team.length ? <div className="relationship-list">{data.team.map((member) => <div key={value(member, "user_id")}><Users aria-hidden="true" size={15} /><span><strong>{value(member, "name")}</strong><small>{value(member, "role").replaceAll("_", " ")}</small></span></div>)}</div> : <EmptyState compact description="Assign accountable mission members before field deployment." title="No team assigned" />}
         </article>
         <article className="panel">
           <div className="panel__header"><div><h2>Mission resource readiness</h2></div>{profile?.permissions.includes("mission_team.manage") ? <Link to={`/research/missions/${missionId}/resources`}>Manage</Link> : <span>Read only</span>}</div>
