@@ -21,7 +21,7 @@ try {
   assert.equal(resolveDefaultRoute(APP_ROLE.researcher, ["results.read"]), "/research/dashboard");
   assert.equal(resolveDefaultRoute(APP_ROLE.researcher, ["missions.read"]), "/research/missions");
   assert.equal(resolveDefaultRoute(APP_ROLE.environmentalSpecialist, ["results.read"]), "/environment/dashboard");
-  assert.equal(resolveDefaultRoute(APP_ROLE.droneOperator, ["missions.read"]), "/operator/missions");
+  assert.equal(resolveDefaultRoute(APP_ROLE.droneOperator, ["missions.read"]), "/operator/dashboard");
   assert.equal(resolveDefaultRoute("unknown", []), "/unauthorized");
 
   const seededPermissions = {
@@ -34,14 +34,14 @@ try {
     [APP_ROLE.systemAdministrator, seededPermissions.admin, "/admin/dashboard"],
     [APP_ROLE.researcher, seededPermissions.researcher, "/research/dashboard"],
     [APP_ROLE.environmentalSpecialist, seededPermissions.specialist, "/environment/dashboard"],
-    [APP_ROLE.droneOperator, seededPermissions.operator, "/operator/missions"],
+    [APP_ROLE.droneOperator, seededPermissions.operator, "/operator/dashboard"],
   ];
 
   for (const [role, permissions, expectedFirstRoute] of roleNavigation) {
     const filtered = filterNavigation(navigation, role, permissions);
     assert.equal(filtered[0]?.href, expectedFirstRoute);
-    const dashboards = flattenNavigation(filtered).filter((item) => item.label === "Dashboard");
-    assert.equal(dashboards.length, role === APP_ROLE.droneOperator ? 0 : 1);
+    const dashboards = flattenNavigation(filtered).filter((item) => item.href?.endsWith("/dashboard"));
+    assert.equal(dashboards.length, 1);
   }
   const researcherItems = flattenNavigation(filterNavigation(navigation, APP_ROLE.researcher, seededPermissions.researcher));
   assert.ok(researcherItems.some((item) => item.id === "research-survey-planning"));
@@ -87,7 +87,8 @@ try {
   assert.doesNotMatch(mainLayout, /dataLoading/);
   assert.match(header, /if \(nextOpen\) void refreshNotifications\(\)/);
   assert.match(routes, /resolveDefaultRoute/);
-  assert.match(routes, /path="\/admin\/dashboard" element=\{<AdminDashboard\/>\}/);
+  assert.match(routes, /path="\/admin\/dashboard" element=\{<AdminDashboard\s*\/>\}/);
+  assert.match(routes, /path="\/operator\/dashboard" element=\{<OperatorDashboard\s*\/>\}/);
 
   console.log(JSON.stringify({
     status: "pass",

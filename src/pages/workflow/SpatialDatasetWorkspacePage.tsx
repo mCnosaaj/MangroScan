@@ -574,17 +574,17 @@ export function SpatialDatasetWorkspacePage() {
             <article className="spatial-kpi-card">
               <span>Segmented Trees</span>
               <strong>{summary.active_tree_count} active</strong>
-              <small>{summary.measured_height_count} height · {summary.measured_diameter_count} DBH</small>
+              <small>{summary.measured_height_count} reported heights · {summary.measured_diameter_count} trunk sections</small>
             </article>
             <article className="spatial-kpi-card">
-              <span>Mean Tree Height</span>
+              <span>Mean Reported Height</span>
               <strong>{stats?.height_m.mean != null ? `${stats.height_m.mean} m` : "Unavailable"}</strong>
-              <small>{stats?.height_m.min != null ? `Range ${stats.height_m.min}–${stats.height_m.max} m` : "Full-res E57 cache"}</small>
+              <small>{stats?.height_m.min != null ? `May include lower bounds · range ${stats.height_m.min}–${stats.height_m.max} m` : "Full-res E57 cache"}</small>
             </article>
             <article className="spatial-kpi-card">
-              <span>Mean Trunk Diameter</span>
+              <span>Mean Reported Trunk Section</span>
               <strong>{stats?.trunk_diameter_m.mean != null ? `${stats.trunk_diameter_m.mean} m` : "Unavailable"}</strong>
-              <small>{stats?.trunk_diameter_m.min != null ? `Range ${stats.trunk_diameter_m.min}–${stats.trunk_diameter_m.max} m` : "Horizontal circle fit"}</small>
+              <small>{stats?.trunk_diameter_m.min != null ? `Not verified DBH · range ${stats.trunk_diameter_m.min}–${stats.trunk_diameter_m.max} m` : "Horizontal circle fit"}</small>
             </article>
             <article className="spatial-kpi-card">
               <span>Demo Age Approximation</span>
