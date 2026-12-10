@@ -46,7 +46,6 @@ try {
     ["/admin/survey-sites/plots", "Monitoring Plots"],
     ["/admin/ai-models/registry", "AI Model Registry"],
     ["/admin/ai-models/versions", "AI Model Versions"],
-    ["/admin/training-datasets", "Training Datasets"],
     ["/admin/processing-jobs", "Processing Jobs"],
     ["/admin/hardware/drones", "Drone Fleet"],
     ["/admin/hardware/sensors", "Sensors"],

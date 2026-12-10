@@ -19,7 +19,7 @@ export const PERMISSION_CODES = [
   "drones.read", "drones.manage", "drones.delete", "sensors.manage", "sensor_calibrations.manage",
   "batteries.read", "batteries.manage", "ai_services.manage", "ai_models.read", "ai_models.manage",
   "settings.manage", "audit.read", "notifications.read", "sites.read", "sites.manage", "sites.delete",
-  "boundaries.manage", "plots.manage", "site_permissions.manage", "missions.read",
+  "boundaries.manage", "plots.manage", "missions.read",
   "missions.create", "missions.update", "missions.approve", "missions.complete", "missions.delete",
   "mission_team.manage", "flights.read", "flights.create", "flights.update",
   "flights.start", "flights.complete", "checklists.submit", "media.read", "media.upload", "media.delete",

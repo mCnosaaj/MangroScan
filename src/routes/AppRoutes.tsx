@@ -49,7 +49,6 @@ const ValidationIndex = lazy(() => import("../pages/workflow/ResearcherValidatio
 const ValidationCreate = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({ default: m.ResearcherValidationCreatePage })));
 const ValidationWorkspace = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({ default: m.ResearcherValidationWorkspacePage })));
 const ConfidenceReview = lazy(() => import("../pages/workflow/ConfidenceReviewPage").then((m) => ({ default: m.ConfidenceReviewPage })));
-const TrainingData = lazy(() => import("../pages/admin/TrainingDataPage").then((m) => ({ default: m.TrainingDataPage })));
 const AdminDashboard = lazy(() => import("../pages/admin/AdminDashboardPage").then((m) => ({ default: m.AdminDashboardPage })));
 const SensorCalibrations = lazy(() => import("../pages/admin/SensorCalibrationsPage").then((m) => ({ default: m.SensorCalibrationsPage })));
 const AccountSettings = lazy(() => import("../pages/domain/AccountSettingsPage").then((m) => ({ default: m.AccountSettingsPage })));
@@ -93,11 +92,6 @@ export function AppRoutes() {
         <Route index element={<HomeRedirect />} />
         <Route element={<RoleRoute allowed={[APP_ROLE.systemAdministrator]} />}>
           <Route path="/admin/dashboard" element={<AdminDashboard />} />
-        </Route>
-        <Route element={<PermissionRoute required={["ai_models.read"]} />}>
-          <Route path="/admin/training-datasets" element={<TrainingData />} />
-          <Route path="/admin/training-datasets/:datasetId" element={<TrainingData />} />
-          <Route path="/admin/training-datasets/:datasetId/items" element={<TrainingData />} />
         </Route>
 
         <Route element={<PermissionRoute required={["drones.read"]} />}>
@@ -148,7 +142,6 @@ export function AppRoutes() {
           <Route path="/admin/survey-sites/:siteId" element={<SurveySiteWorkspace />} />
           <Route path="/admin/survey-sites/:siteId/boundaries" element={<SiteGeometryManagement kind="boundary" />} />
           <Route path="/admin/survey-sites/:siteId/plots" element={<SiteGeometryManagement kind="plot" />} />
-          <Route path="/admin/survey-sites/:siteId/access" element={<EndpointUnavailablePage endpointIds="PERMIT-01..02" feature="Site access permits" />} />
           <Route path="/admin/survey-sites/boundaries" element={<SiteGeometryManagement kind="boundary" />} />
           <Route path="/admin/survey-sites/plots" element={<SiteGeometryManagement kind="plot" />} />
         </Route>

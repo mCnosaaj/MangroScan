@@ -50,7 +50,7 @@ export interface AiModelVersionResource {
   model_version_id: string;
   model_id: string;
   version_label: string;
-  training_dataset_id?: string | null;
+  training_provenance?: Record<string, unknown> | null;
   accuracy?: number | null;
   precision_score?: number | null;
   recall_score?: number | null;

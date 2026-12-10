@@ -40,24 +40,8 @@ export function canManageAiResults(role: string | null | undefined): boolean {
   return hasRole(role, [ROLE.leader, ROLE.specialist]);
 }
 
-export function canManageAnnotations(role: string | null | undefined): boolean {
-  return hasRole(role, [ROLE.leader, ROLE.specialist]);
-}
-
-export function canAnnotateAnnotations(role: string | null | undefined): boolean {
-  return hasRole(role, [ROLE.specialist]);
-}
-
-export function canReviewAnnotations(role: string | null | undefined): boolean {
-  return hasRole(role, [ROLE.leader, ROLE.specialist]);
-}
-
 export function canValidateGroundTruth(role: string | null | undefined): boolean {
   return hasRole(role, [ROLE.leader, ROLE.specialist]);
-}
-
-export function canTrainModels(role: string | null | undefined): boolean {
-  return hasRole(role, [ROLE.admin]);
 }
 
 export function canDeployModels(role: string | null | undefined): boolean {

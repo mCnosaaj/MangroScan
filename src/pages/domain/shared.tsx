@@ -29,7 +29,7 @@ import { downloadCsv, downloadGeoJson, downloadKml } from "../../utils/download"
 import { downloadWorkbook } from "../../utils/exportExcel";
 import { downloadMissionSummaryPdf } from "../../utils/exportPdf";
 import { parseLatLng, toFeatureCollection, toKml, type GeoPoint } from "../../utils/geo";
-import { canAnnotateAnnotations, canDeployModels, canManageAccounts, canManageAiResults, canManageAnnotations, canManageFlightsUploads, canManageReferences, canManageReports, canManageSitesMissions, canManageValidation, canReviewAnnotations, canTrainModels, canValidateGroundTruth } from "../../utils/permissions";
+import { canDeployModels, canManageAccounts, canManageAiResults, canManageFlightsUploads, canManageReferences, canManageReports, canManageSitesMissions, canManageValidation, canValidateGroundTruth } from "../../utils/permissions";
 
 export {
   AlertTriangle,
@@ -83,15 +83,11 @@ export {
   toKml,
   canManageAccounts,
   canManageAiResults,
-  canManageAnnotations,
-  canAnnotateAnnotations,
   canManageFlightsUploads,
   canManageReferences,
   canManageReports,
   canManageSitesMissions,
   canManageValidation,
-  canReviewAnnotations,
-  canTrainModels,
   canDeployModels,
   canValidateGroundTruth,
 };

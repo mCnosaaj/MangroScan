@@ -28,7 +28,6 @@ export const navigation: NavigationItem[] = [
     id: "admin-ai-management", label: "AI & Analysis", icon: Bot, allowedRoles: [APP_ROLE.systemAdministrator],
     children: [
       { id: "admin-ai-models-overview", label: "AI Services & Models", href: "/admin/ai-models", requiredPermissions: ["ai_services.manage"] },
-      { id: "admin-training-data", label: "Training Datasets", href: "/admin/training-datasets", requiredPermissions: ["ai_models.read"] },
       { id: "admin-processing-jobs", label: "Processing Jobs", href: "/admin/processing-jobs", requiredPermissions: ["processing_jobs.manage"] },
     ],
   },

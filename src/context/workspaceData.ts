@@ -13,17 +13,11 @@ import { validationSessionsService } from "../services/validationSessionsService
 import type { PermissionCode } from "../lib/authz";
 import type {
   BatteryPack,
-  AnnotationExportRecord,
-  AnnotationItem,
-  AnnotationObject,
-  AnnotationProject,
-  AnnotationReview,
   CapturedAsset,
   Checklist,
   Drone,
   FlightSession,
   GrowthModel,
-  GroundTruthRecord,
   Mission,
   ProcessingJob,
   Report,
@@ -47,12 +41,6 @@ export interface WorkspaceData {
   speciesReferences: SpeciesReference[];
   growthModels: GrowthModel[];
   capturedAssets: CapturedAsset[];
-  annotationProjects: AnnotationProject[];
-  annotationItems: AnnotationItem[];
-  annotationObjects: AnnotationObject[];
-  annotationReviews: AnnotationReview[];
-  groundTruthRecords: GroundTruthRecord[];
-  annotationExports: AnnotationExportRecord[];
   processingJobs: ProcessingJob[];
   treeObservations: TreeObservation[];
 }
@@ -71,12 +59,6 @@ export function emptyWorkspaceData(): WorkspaceData {
     speciesReferences: [],
     growthModels: [],
     capturedAssets: [],
-    annotationProjects: [],
-    annotationItems: [],
-    annotationObjects: [],
-    annotationReviews: [],
-    groundTruthRecords: [],
-    annotationExports: [],
     processingJobs: [],
     treeObservations: [],
   };
@@ -206,12 +188,6 @@ export async function loadWorkspaceData(
       speciesReferences,
       growthModels,
       capturedAssets,
-      annotationProjects: [],
-      annotationItems: [],
-      annotationObjects: [],
-      annotationReviews: [],
-      groundTruthRecords: [],
-      annotationExports: [],
       processingJobs,
       treeObservations,
     },

@@ -31,8 +31,6 @@ export interface FlightWorkspace {
   pilot: Record<string, unknown>;
   checklists: Record<string, unknown>[];
   waypoints: Record<string, unknown>[];
-  environment: Record<string, unknown>[];
-  battery_usage: Record<string, unknown>[];
   media: Record<string, unknown>[];
   sensor_data: Record<string, unknown>[];
   processing_jobs: Record<string, unknown>[];
@@ -168,8 +166,6 @@ export const workflowService = {
       pilot: { name: detail.flight.pilot_user_id },
       checklists: detail.checklists as unknown as Record<string, unknown>[],
       waypoints: [],
-      environment: [],
-      battery_usage: [],
       media: media as unknown as Record<string, unknown>[],
       sensor_data: [],
       processing_jobs: [],

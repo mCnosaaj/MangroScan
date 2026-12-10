@@ -109,7 +109,7 @@ export function FlightWorkspacePage() {
       />
 
       <section className="flight-evidence-grid" aria-label="Flight-linked record counts">
-        {["checklists", "environment", "battery_usage", "media", "sensor_data", "processing_jobs"].map((key) => <article className="panel" key={key}><span className="section-kicker">{key.replaceAll("_", " ")}</span><strong>{(data[key as keyof FlightWorkspace] as unknown[] | undefined)?.length ?? 0}</strong><p>records linked to this flight</p></article>)}
+        {["checklists", "media", "sensor_data", "processing_jobs"].map((key) => <article className="panel" key={key}><span className="section-kicker">{key.replaceAll("_", " ")}</span><strong>{(data[key as keyof FlightWorkspace] as unknown[] | undefined)?.length ?? 0}</strong><p>records linked to this flight</p></article>)}
       </section>
     </> : null}
   </div>;

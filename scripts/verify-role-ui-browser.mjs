@@ -72,28 +72,6 @@ const permissions = [
   { permission_id: "permission-permissions", permission_code: "permissions.manage", permission_name: "Manage permissions" },
 ];
 
-const initialDatasets = [{
-  training_dataset_id: "dataset-1",
-  dataset_name: "Coastal crown labels",
-  dataset_type: "species_classification",
-  source: "mission_media",
-  description: "Mission-linked crown labels for model evaluation.",
-  version_label: "v1",
-  item_count: 4,
-  created_at: "2026-08-20T02:00:00Z",
-}];
-
-const initialProjects = [{
-  annotation_project_id: "project-1",
-  name: "Estuary annotation review",
-  dataset_type: "species_classification",
-  mission_id: "mission-1",
-  status: "active",
-  item_count: 4,
-  object_count: 18,
-  created_at: "2026-08-21T02:00:00Z",
-}];
-
 const validationSession = {
   validation_session_id: "validation-1",
   mission_id: "mission-1",
@@ -172,8 +150,6 @@ async function createRolePage(browser, label) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
   const page = await context.newPage();
   const requests = [];
-  const datasets = structuredClone(initialDatasets);
-  const projects = structuredClone(initialProjects);
   let rolePermissionIds = new Set(["permission-roles"]);
   let expectedToken = "";
 
@@ -235,29 +211,6 @@ async function createRolePage(browser, label) {
       } });
     }
     if (request.method() === "GET" && path === "/missions") return json(route, { data: missions });
-    if (request.method() === "GET" && path === "/training-datasets") return json(route, { data: datasets });
-    if (request.method() === "POST" && path === "/training-datasets") {
-      const body = request.postDataJSON();
-      const created = { training_dataset_id: "dataset-2", ...body, item_count: 0, created_at: "2026-08-25T03:00:00Z" };
-      datasets.push(created);
-      return json(route, { data: created }, 201);
-    }
-    if (request.method() === "POST" && path === "/training-datasets/dataset-1/items") {
-      return json(route, { data: { dataset_item_id: "item-1", training_dataset_id: "dataset-1", ...request.postDataJSON(), created_at: "2026-08-25T03:05:00Z" } }, 201);
-    }
-    if (request.method() === "GET" && path === "/annotation/projects") return json(route, { data: projects });
-    if (request.method() === "POST" && path === "/annotation/projects") {
-      const body = request.postDataJSON();
-      const created = { annotation_project_id: "project-2", ...body, item_count: 0, object_count: 0, created_at: "2026-08-25T03:10:00Z" };
-      projects.push(created);
-      return json(route, { data: created }, 201);
-    }
-    if (request.method() === "PUT" && path === "/annotation/items/item-1/objects") {
-      return json(route, { data: { count: request.postDataJSON().objects.length } });
-    }
-    if (request.method() === "POST" && path === "/annotation/projects/project-1/exports") {
-      return json(route, { data: { export_id: "export-1", file_name: "estuary-annotations.coco.json", storage_key: "private/never-render-this-key", status: "completed" } }, 201);
-    }
     if (request.method() === "GET" && path === "/validation/scopes") return json(route, { data: validationScopes });
     if (request.method() === "GET" && path === "/validation-sessions") return json(route, { data: [validationSession] });
     if (request.method() === "GET" && path === "/validation-sessions/validation-1") return json(route, { data: validationWorkspace });
@@ -335,51 +288,6 @@ try {
         2,
         "administrator: RBAC-05 must load initially and read back after replacement",
       );
-
-      await page.getByRole("button", { name: "AI & Analysis" }).click();
-      await page.getByRole("link", { name: "Training Datasets" }).click();
-      await page.getByRole("heading", { name: "Training data and annotations" }).waitFor();
-      await page.locator("tbody strong").filter({ hasText: "Coastal crown labels" }).first().waitFor();
-      await page.locator("tbody strong").filter({ hasText: "Estuary annotation review" }).first().waitFor();
-
-      await page.getByRole("button", { name: "New dataset" }).click();
-      const datasetDialog = page.getByRole("dialog", { name: "Create training dataset" });
-      await datasetDialog.getByLabel("Dataset name").fill("Mangrove canopy benchmark");
-      await datasetDialog.getByLabel("Dataset type").fill("tree_detection");
-      await datasetDialog.getByLabel("Source").fill("validated_mission_media");
-      await datasetDialog.getByRole("textbox", { name: "Dataset description", exact: true })
-        .fill("Validated mission-linked canopy observations.");
-      await datasetDialog.getByRole("button", { name: "Create dataset" }).click();
-      await page.getByText("Mangrove canopy benchmark was added to the dataset registry.").waitFor();
-
-      await page.getByRole("button", { name: "New project" }).click();
-      const projectDialog = page.getByRole("dialog", { name: "Create annotation project" });
-      await projectDialog.getByLabel("Project name").fill("Canopy benchmark annotations");
-      await projectDialog.getByLabel("Dataset type").fill("tree_detection");
-      await projectDialog.getByLabel("Status").selectOption("draft");
-      await projectDialog.getByRole("button", { name: "Create project" }).click();
-      await page.getByText("Canopy benchmark annotations was added to the annotation queue.").waitFor();
-
-      await page.getByLabel("Label file path").fill("labels/mission-1/crowns.geojson");
-      await page.getByLabel("Label format").fill("geojson");
-      await page.getByRole("button", { name: "Attach sample" }).click();
-      await page.getByText("Dataset item item-1 was attached and is ready for annotation.").waitFor();
-      await page.getByLabel("Objects JSON").fill('[{"class_id":"rhizophora","bbox":[10,20,40,50]}]');
-      await page.getByRole("button", { name: "Replace objects" }).click();
-      await page.getByText("1 annotation object saved transactionally for this item.").waitFor();
-      await page.getByRole("button", { name: "Create private export" }).click();
-      await page.getByText("estuary-annotations.coco.json was created as export export-1. The private storage path remains server-side.").waitFor();
-      assert.equal(await page.getByText("private/never-render-this-key", { exact: false }).count(), 0);
-
-      for (const [method, path, endpoint] of [
-        ["GET", "/training-datasets", "DATASET-01"],
-        ["POST", "/training-datasets", "DATASET-02"],
-        ["POST", "/training-datasets/dataset-1/items", "DATASET-03"],
-        ["GET", "/annotation/projects", "ANN-01"],
-        ["POST", "/annotation/projects", "ANN-02"],
-        ["PUT", "/annotation/items/item-1/objects", "ANN-03"],
-        ["POST", "/annotation/projects/project-1/exports", "ANN-04"],
-      ]) assertRequest(requests, method, path, `administrator: ${endpoint} was not requested`);
       await context.close();
     }
 
