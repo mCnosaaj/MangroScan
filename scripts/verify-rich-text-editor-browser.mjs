@@ -71,6 +71,29 @@ const approvedReport = {
   recommendations: "1. Repeat the eastern transect.\n2. Review low-confidence observations.",
 };
 
+function previewFor(report) {
+  return {
+    report_id: report.report_id,
+    report_title: report.report_title,
+    report_status: report.report_status,
+    generated_at: report.updated_at,
+    has_generated_pdf: false,
+    pdf_file_name: null,
+    mission: {
+      ...sourceSummary.mission,
+      survey_date: mission.planned_start_at,
+      site_name: sourceSummary.site.site_name,
+      site_code: sourceSummary.site.site_code,
+      location: sourceSummary.site.site_name,
+    },
+    totals: { total_detections: 128, manually_verified: 96, ai_generated: 30, georeferenced_count: 0, species_breakdown: [] },
+    field_notes: [],
+    detections: [],
+    map_geojson: { type: "FeatureCollection", features: [] },
+    limitations: report.limitations ?? "",
+  };
+}
+
 const server = spawn(process.execPath, [
   "node_modules/vite/bin/vite.js",
   "preview",
@@ -142,25 +165,12 @@ try {
     if (request.method() === "GET" && path === "/reports/report-draft") return json(route, { data: { report: draftReport, source_summary: sourceSummary } });
     if (request.method() === "GET" && path === "/reports/report-approved") return json(route, { data: { report: approvedReport, source_summary: sourceSummary } });
     if (request.method() === "GET" && path === "/reports/report-draft/preview") {
-      return json(route, { data: {
-        report: draftReport,
-        mission: sourceSummary.mission,
-        totals: { total_detections: 128, manually_verified: 96, ai_generated: 30, species_breakdown: [] },
-        detections: [],
-        map_geojson: { type: "FeatureCollection", features: [] },
-        limitations: draftReport.limitations,
-      } });
+      return json(route, { data: previewFor(draftReport) });
     }
     if (request.method() === "GET" && path === "/reports/report-approved/preview") {
-      return json(route, { data: {
-        report: approvedReport,
-        mission: sourceSummary.mission,
-        totals: { total_detections: 128, manually_verified: 96, ai_generated: 30, species_breakdown: [] },
-        detections: [],
-        map_geojson: { type: "FeatureCollection", features: [] },
-        limitations: approvedReport.limitations,
-      } });
+      return json(route, { data: previewFor(approvedReport) });
     }
+    if (request.method() === "GET" && path === "/exported-files") return json(route, { data: [] });
     if (request.method() === "GET" && path === "/user/settings") return json(route, { data: null });
     if (request.method() === "PUT" && path === "/user/settings") {
       return json(route, { data: request.postDataJSON() });
