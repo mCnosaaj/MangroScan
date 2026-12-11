@@ -78,7 +78,7 @@ const choices = capabilityChoices({ mimeType: "video/mp4", fileName: "flight.mp4
 assert.equal(choices[0].code, "analysis.video");
 assert.equal(choices[0].recommended, true);
 assert.equal(choices[0].available, true);
-assert.match(choices[1].description, /not unique tracked trees/);
+assert.match(choices[1].description, /unique trees in the video/);
 assert.equal(choices[2].code, "classification.video");
 
 const asset = {

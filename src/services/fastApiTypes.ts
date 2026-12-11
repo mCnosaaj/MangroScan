@@ -99,6 +99,13 @@ export interface AiFrameResult {
   prediction?: { species: string; confidence: number };
 }
 
+export interface AiVideoTree extends AiDetection {
+  track_id: number;
+  member_track_ids: number[];
+  frame_number: number;
+  timestamp_seconds: number;
+}
+
 export interface AiInferenceResponse {
   success: true;
   request_id: string;
@@ -106,6 +113,9 @@ export interface AiInferenceResponse {
   processing_time_ms: number;
   tree_count?: number;
   trees_detected?: number;
+  unique_tree_count?: number;
+  trees?: AiVideoTree[];
+  post_nms_detection_count?: number;
   detections?: AiDetection[];
   prediction?: { species: string; confidence: number };
   species_summary?: Record<string, number>;

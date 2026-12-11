@@ -127,14 +127,16 @@ export function capabilityChoices(
     {
       group: "analysis" as const,
       title: "Combined Analysis",
-      description: "Detect and count trees, then classify species in one persisted run.",
+      description: kind === "video"
+        ? "Track trees across frames, with species estimates where the evidence supports them."
+        : "Detect and count trees, then classify species in one persisted run.",
       recommended: true,
     },
     {
       group: "detection" as const,
       title: "Detection and Counting",
       description: kind === "video"
-        ? "Detect trees across processed frames; counts are not unique tracked trees."
+        ? "Track detections across frames to estimate the number of unique trees in the video."
         : "Detect tree crowns and persist confidence-scored bounding boxes.",
       recommended: false,
     },

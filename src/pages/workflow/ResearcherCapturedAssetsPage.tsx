@@ -843,9 +843,25 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
 
   const outputSummary = (job?.output_summary ?? job?.job.output_summary) as Record<string, unknown> | null;
   const treesDetected = typeof outputSummary?.trees_detected === "number" ? outputSummary.trees_detected : null;
-  const framesProcessed = typeof outputSummary?.frames_processed === "number" ? outputSummary.frames_processed : null;
-  const processingTimeMs = typeof outputSummary?.processing_time_ms === "number" ? outputSummary.processing_time_ms : null;
-  const annotatedArtifact = typeof outputSummary?.annotated_artifact === "string" ? outputSummary.annotated_artifact : null;
+  const countSemantics = outputSummary?.tree_count_semantics;
+  const videos: unknown[] = Array.isArray(outputSummary?.video_tracking) ? outputSummary.video_tracking : [];
+  const tracking = videos.find((entry): entry is Record<string, unknown> =>
+    typeof entry === "object" && entry !== null && "media_asset_id" in entry && entry.media_asset_id === asset.id,
+  );
+  const videoEstimate = typeof tracking?.unique_tree_count === "number" ? tracking.unique_tree_count : null;
+  const countLabel = videoEstimate !== null || countSemantics === "estimated_unique_video_local_trees"
+    ? "Estimated Unique Trees"
+    : countSemantics === "mixed_image_detections_and_video_tracks" ? "Image Detections and Video Tracks"
+      : asset.mediaType === "video" ? "Frame Detections (Historical)" : "Trees Detected";
+  const countDetail = videoEstimate !== null
+    ? `${typeof tracking?.post_nms_detection_count === "number" ? `${tracking.post_nms_detection_count.toLocaleString()} frame detections · ` : ""}IDs scoped to this video`
+    : countSemantics === "estimated_unique_video_local_trees" ? "Sum of per-video estimates"
+      : countSemantics === "mixed_image_detections_and_video_tracks" ? "Sum across input media"
+        : asset.mediaType === "video" ? "Repeated appearances included" : "Image inference count";
+  const displayedSummary = tracking ?? outputSummary;
+  const framesProcessed = typeof displayedSummary?.frames_processed === "number" ? displayedSummary.frames_processed : null;
+  const processingTimeMs = typeof displayedSummary?.processing_time_ms === "number" ? displayedSummary.processing_time_ms : null;
+  const annotatedArtifact = typeof displayedSummary?.annotated_artifact === "string" ? displayedSummary.annotated_artifact : null;
 
   const annotatedMediaUrl = annotatedArtifact
     ? (annotatedArtifact.startsWith("http")
@@ -853,20 +869,16 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
       : `${storageOrigin}${annotatedArtifact.startsWith("/") ? "" : "/"}${annotatedArtifact}`)
     : null;
 
-  const annotatedStreamUrl = job?.job.processing_job_id
-    ? `${storageOrigin}/api/v1/processing-jobs/${job.job.processing_job_id}/download-annotated?stream=1`
-    : annotatedMediaUrl;
+  const jobDownloadUrl = !tracking && job?.job.processing_job_id
+    ? `${storageOrigin}/api/v1/processing-jobs/${job.job.processing_job_id}/download-annotated`
+    : null;
+  const annotatedStreamUrl = jobDownloadUrl ? `${jobDownloadUrl}?stream=1` : annotatedMediaUrl;
 
   const handleDownloadAnnotated = async () => {
-    if (!job && !annotatedMediaUrl) return;
+    const downloadEndpoint = jobDownloadUrl ?? annotatedMediaUrl;
+    if (!downloadEndpoint) return;
     setDownloadingAnnotated(true);
     try {
-      const downloadEndpoint = job
-        ? `${storageOrigin}/api/v1/processing-jobs/${job.job.processing_job_id}/download-annotated`
-        : annotatedMediaUrl;
-
-      if (!downloadEndpoint) return;
-
       const token = localStorage.getItem("token") || localStorage.getItem("auth_token") || "";
       const headers: Record<string, string> = {};
       if (token) {
@@ -887,9 +899,9 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
       document.body.removeChild(link);
       URL.revokeObjectURL(objectUrl);
     } catch {
-      if (job) {
+      if (jobDownloadUrl) {
         const token = localStorage.getItem("token") || localStorage.getItem("auth_token") || "";
-        const directUrl = `${storageOrigin}/api/v1/processing-jobs/${job.job.processing_job_id}/download-annotated${token ? `?token=${encodeURIComponent(token)}` : ""}`;
+        const directUrl = `${jobDownloadUrl}${token ? `?token=${encodeURIComponent(token)}` : ""}`;
         window.location.assign(directUrl);
       } else if (annotatedMediaUrl) {
         window.open(annotatedMediaUrl, "_blank");
@@ -1548,11 +1560,11 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
                   {/* 4 Hero KPI Cards */}
                   <div className="ca-kpi-grid">
                     <div className="ca-kpi-card">
-                      <span className="ca-kpi-label">Trees Detected</span>
+                      <span className="ca-kpi-label">{countLabel}</span>
                       <span className="ca-kpi-val ca-kpi-val--highlight">
-                        {treesDetected !== null ? treesDetected.toLocaleString() : "—"}
+                        {(videoEstimate ?? treesDetected)?.toLocaleString() ?? "—"}
                       </span>
-                      <span className="ca-kpi-sub">Geo-referenced tree crowns</span>
+                      <span className="ca-kpi-sub">{countDetail}</span>
                     </div>
 
                     <div className="ca-kpi-card">
@@ -1560,7 +1572,7 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
                       <span className="ca-kpi-val">
                         {framesProcessed !== null ? framesProcessed.toLocaleString() : "—"}
                       </span>
-                      <span className="ca-kpi-sub">Total drone video frames</span>
+                      <span className="ca-kpi-sub">{asset.mediaType === "video" ? "Sampled for inference" : "Job inputs analyzed"}</span>
                     </div>
 
                     <div className="ca-kpi-card">
@@ -1581,6 +1593,12 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
                       <span className="ca-kpi-sub">Instance segmentation &amp; taxa</span>
                     </div>
                   </div>
+                  {tracking?.observation_persistence === "reviewed_set_retained" && (
+                    <p className="ca-kpi-sub">The new estimate differs from the saved observation set. The existing reviews were retained.</p>
+                  )}
+                  {tracking?.observation_persistence === "duplicate_source" && (
+                    <p className="ca-kpi-sub">This video matches another upload in the mission. Its observations are already recorded.</p>
+                  )}
 
                   {/* Unified Clean Action Dock */}
                   <div className="ca-action-dock">

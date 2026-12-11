@@ -22,17 +22,28 @@ export function summarizeInference(response: AiInferenceResponse): AiInferenceSu
   const frameDetections = frameResults.reduce((total, frame) => total + (frame.detections?.length ?? 0), 0);
   const classificationFrames = frameResults.filter((frame) => frame.prediction).length;
   return {
-    treeCount: response.tree_count ?? response.trees_detected ?? null,
+    treeCount: response.unique_tree_count ?? response.tree_count ?? response.trees_detected ?? null,
     speciesSummary: response.species_summary ?? (
       response.prediction ? { [response.prediction.species]: 1 } : {}
     ),
-    resultCount: response.detections?.length
+    resultCount: response.trees?.length ?? response.detections?.length
       ?? (frameDetections || classificationFrames || (response.prediction ? 1 : 0)),
     annotatedOutputUrl: response.annotated_output_url ?? null,
   };
 }
 
 export function inferenceResultRows(response: AiInferenceResponse): AiInferenceResultRow[] {
+  if (response.trees) {
+    return response.trees.map((tree) => ({
+      key: `track-${tree.track_id}`,
+      frameNumber: tree.frame_number,
+      detectionId: tree.track_id,
+      boundingBox: tree.bbox,
+      detectionConfidence: tree.confidence,
+      speciesName: tree.species?.name ?? null,
+      speciesConfidence: tree.species?.confidence ?? null,
+    }));
+  }
   const rows: AiInferenceResultRow[] = [];
   for (const detection of response.detections ?? []) {
     rows.push({
@@ -86,6 +97,9 @@ export function inferenceResultRows(response: AiInferenceResponse): AiInferenceR
 export function capabilityGuidance(capability: AiCapability): string {
   if (capability.startsWith("classification.")) {
     return "Direct classification expects one isolated or tightly cropped tree. Do not use a multi-tree survey scene.";
+  }
+  if (capability.endsWith(".video")) {
+    return "Video tracking estimates unique trees across frames. Species are included when the evidence supports a label.";
   }
   if (capability.startsWith("analysis.")) {
     return "Combined analysis detects every visible tree, classifies each crop, and aggregates species counts.";

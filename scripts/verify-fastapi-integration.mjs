@@ -156,7 +156,7 @@ assert.equal(inferenceResultRows({
   prediction: { species: "Sonneratia alba", confidence: 0.88 },
 })[0]?.speciesConfidence, 0.88);
 assert.match(capabilityGuidance("classification.image"), /isolated or tightly cropped tree/);
-assert.match(capabilityGuidance("analysis.video"), /detects every visible tree/);
+assert.match(capabilityGuidance("analysis.video"), /estimates unique trees across frames/);
 
 let observedRequest;
 const mockFastApi = createServer((request, response) => {

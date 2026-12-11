@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createAiApi } from "../src/api/aiCore.ts";
+import { inferenceResultRows, summarizeInference } from "../src/services/aiResponseMappers.ts";
 
 const calls = [];
 const client = { baseUrl: "http://localhost:8000/api/v1", setUnauthorizedHandler() {}, async request(path, options = {}) { calls.push({ path, options }); return { data: {} }; } };
@@ -30,4 +31,24 @@ assert.deepEqual(calls[9].options.body.media_ids, ["media-1"]);
 assert.equal(calls[11].options.idempotencyKey, "retry-key");
 assert.deepEqual(calls[11].options.body, { reason: "Upstream recovered" });
 assert.deepEqual(calls[12].options.body, { reason: "No longer required" });
+
+const bbox = { x1: 1, y1: 2, x2: 3, y2: 4 };
+const trackedVideo = {
+  success: true,
+  request_id: "request-video",
+  processing_job_id: "job-video",
+  processing_time_ms: 90,
+  trees_detected: 1,
+  unique_tree_count: 1,
+  trees: [{ id: 4, track_id: 4, member_track_ids: [4, 7], frame_number: 9, bbox, confidence: 0.88 }],
+  per_frame_statistics: [1, 9].map((frame_number) => ({ frame_number, detections: [{ id: 1, bbox, confidence: 0.88 }] })),
+};
+assert.equal(summarizeInference(trackedVideo).treeCount, 1);
+assert.equal(summarizeInference(trackedVideo).resultCount, 1);
+assert.deepEqual(inferenceResultRows(trackedVideo).map((row) => row.key), ["track-4"]);
+assert.deepEqual(inferenceResultRows({ ...trackedVideo, unique_tree_count: 0, trees: [] }), []);
+const legacyVideo = { ...trackedVideo, trees: undefined, unique_tree_count: undefined, trees_detected: 2 };
+assert.equal(summarizeInference(legacyVideo).treeCount, 2);
+assert.equal(inferenceResultRows(legacyVideo).length, 2);
+
 console.log("Laravel AI service, model, and processing-job adapter verification passed.");

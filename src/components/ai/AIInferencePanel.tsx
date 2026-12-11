@@ -183,7 +183,7 @@ export function AIInferencePanel({
 
     {result && summary && <div className="ai-inference-result">
       <div className="analysis-summary-grid">
-        <article className="enterprise-metric-card"><span>Tree count</span><strong>{summary.treeCount ?? "N/A"}</strong><p>FastAPI response</p></article>
+        <article className="enterprise-metric-card"><span>{result.unique_tree_count != null ? "Estimated unique trees" : result.trees_detected != null ? "Frame detections" : "Tree count"}</span><strong>{summary.treeCount ?? "N/A"}</strong>{result.post_nms_detection_count != null && <p>{result.post_nms_detection_count} frame detections</p>}</article>
         <article className="enterprise-metric-card"><span>Result records</span><strong>{summary.resultCount}</strong><p>Persisted detections or predictions</p></article>
         <article className="enterprise-metric-card"><span>Processing time</span><strong>{result.processing_time_ms.toFixed(0)} ms</strong><p>Backend inference duration</p></article>
         <article className="enterprise-metric-card"><span>Species</span><strong>{Object.keys(summary.speciesSummary).length}</strong><p>Classes represented</p></article>
@@ -205,7 +205,7 @@ export function AIInferencePanel({
         </div>
         <div className="table-wrap"><table><thead><tr><th>Record</th><th>Bounding box</th><th>Detection confidence</th><th>Species</th><th>Species confidence</th></tr></thead>
           <tbody>{resultRows.slice(0, 50).map((row) => <tr key={row.key}>
-            <td>{row.frameNumber == null ? "Image" : `Frame ${row.frameNumber}`}{row.detectionId == null ? "" : ` · #${row.detectionId}`}</td>
+            <td>{result.trees ? `Tree ${row.detectionId} · Frame ${row.frameNumber}` : <>{row.frameNumber == null ? "Image" : `Frame ${row.frameNumber}`}{row.detectionId == null ? "" : ` · #${row.detectionId}`}</>}</td>
             <td>{row.boundingBox ? `${row.boundingBox.x1}, ${row.boundingBox.y1} → ${row.boundingBox.x2}, ${row.boundingBox.y2}` : "Whole input"}</td>
             <td>{row.detectionConfidence == null ? "N/A" : <span className="confidence-value"><meter min="0" max="1" value={row.detectionConfidence}/>{(row.detectionConfidence * 100).toFixed(1)}%</span>}</td>
             <td>{row.speciesName ?? "Not classified"}</td>
