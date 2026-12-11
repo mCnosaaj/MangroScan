@@ -14,10 +14,19 @@ Application-wide behavior lives in `src/styles/globals.css` and
 `src/styles/enterprise.css`. Native inputs inherit the same visual treatment as
 the reusable controls, which keeps legacy and newly migrated forms consistent.
 
+The sign-in page establishes the visual reference. Reuse the MangroScan wordmark,
+Inter, forest green actions, cool neutral surfaces, and thin control borders.
+Keep the existing aerial mangrove image at the sign-in entry point. In workspaces
+and applications, let the form, map, or evidence area take priority. Use one
+primary action per independent task and keep secondary actions visually quiet.
+
 ## Components
 
 - `Button` / `AppButton`: primary, secondary, outline, ghost, danger, and
   success actions; supports icon, size, disabled, and loading states.
+- `AccessPage`: shared wordmark, heading hierarchy and responsive content width
+  for sign-in and public applications. The application layout leaves room for
+  field groups and review steps.
 - `Modal` / `AppModal`: accessible dialog with focus management, Escape close,
   focus restoration, standard header, constrained height, and scrolling body.
 - `AppFormField`: label, optional marker, helper text, and validation message.

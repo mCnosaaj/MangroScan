@@ -20,6 +20,9 @@
   --border-strong: #B9C6C0;
   --primary: #123D36;
   --primary-hover: #0d312b;
+  --on-primary: #ffffff;
+  --danger-action: #b42328;
+  --success-action: #167245;
   --primary-soft: #EFF6E9;
   --green: #347f30;
   --green-medium: #63b84c;
@@ -122,6 +125,7 @@
   --border-strong: #333f52;
   --primary: #10b981;
   --primary-hover: #34d399;
+  --on-primary: #08271c;
   --primary-soft: rgba(16, 185, 129, 0.16);
   --green: #10b981;
   --green-medium: #34d399;

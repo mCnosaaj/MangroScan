@@ -1,0 +1,24 @@
+# Institutional workflows refinement
+
+The goal covers institutional and individual registration, survey geometry, manual and autonomous mission planning, the E57 workspace, operator Web and Expo workflows, and specialist review through PostgreSQL-backed results, dashboards, and exports. Maintain the existing Laravel and FastAPI contracts across the independent repositories and push verified milestones to feature branches.
+
+## Baseline and interface direction
+
+- Web is React 19, Vite and TypeScript. Laravel 12 owns identity, tenancy, workflow and writes to PostgreSQL/PostGIS. The Python service is FastAPI and owns inference and E57 processing behavior. Mobile is Expo SDK 57 with React Native. Preserve its Laravel-backed authentication and upload workflows.
+- Used `charles-unslop` to render login and both registration routes, identify redundant cards and copy, select the existing coastal imagery as the sign-in visual, and apply the spacing, typography, and control passes. The design uses a single forest-green primary action, Inter, the existing wordmark, quiet opaque surfaces, and thin borders. Operational routes prioritize their data and active task.
+- Local baseline screenshots at 390 and 1440 px are in the OS temporary directory under `mangroscan-ui-refinement/before`. The mocked AI health response was missing in that baseline and caused the displayed service banner. The screenshots contain no real applicant data. Registration placed the first input below the initial mobile viewport, and login displayed static achievement numbers that were removed.
+- The Web branch is `feature/institutional-workflows`. Existing local-only `build-qa-audit-baseline/` and AI `datasets/` were excluded from the work.
+
+## Initial verification
+
+- Baseline `npm test` passed in Web. After the shared control and sign-in changes, `npm test` passed again. `node scripts/verify-access-workflows.mjs` verified 360, 390, 768, 1024, 1440 and 1920 px, password visibility, keyboard focus, and credential-error recovery. Screenshots are under `mangroscan-ui-refinement/after`.
+- Laravel baseline `php artisan test --compact` passed 949 tests with 14 skipped. AI `SPATIAL_BROWSER_ACCEPTANCE=1 python -m pytest -ra` passed 82 tests. Expo baseline `npm run typecheck` passed. Expo lint reported 15 errors and 8 warnings in the existing field client, including effect state updates and render-time refs. Take this into account during the mobile milestone.
+
+## Workflow milestones
+
+1. Shared Web controls and sign-in. Keep sign-in routing, credential requests, password reset, and public registration navigation. Verify keyboard focus, error recovery, responsive render and login behavior.
+2. Institutional application. Guide input, review and administrator approval using existing tables and routes.
+3. Individual and administrator membership. Verify eligible organization search, approved role assignment, rejection and subsequent account access.
+4. Survey sites, mission flight planning and E57 workspace. Verify geometry, mode-specific validation, data lineage and authoritative E57 analytical parity.
+5. Operator Web and Expo. Verify the actual field workflow and responsive accessibility.
+6. Specialist review and persistence. Trace original predictions and reviewed values through validation decisions, metrics, reports and exports. Add the implemented data-flow diagram.

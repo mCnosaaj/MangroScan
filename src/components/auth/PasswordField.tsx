@@ -1,5 +1,5 @@
 import { Eye, EyeOff } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 interface PasswordFieldProps {
   label?: string;
@@ -8,6 +8,7 @@ interface PasswordFieldProps {
   autoComplete?: string;
   minLength?: number;
   required?: boolean;
+  disabled?: boolean;
 }
 
 export function PasswordField({
@@ -17,16 +18,20 @@ export function PasswordField({
   autoComplete = "current-password",
   minLength,
   required = true,
+  disabled = false,
 }: PasswordFieldProps) {
+  const inputId = useId();
   const [visible, setVisible] = useState(false);
   const toggleLabel = visible ? "Hide password" : "Show password";
 
   return (
-    <label className="field">
-      <span>{label}</span>
+    <div className="field password-control">
+      <label htmlFor={inputId}>{label}</label>
       <div className="password-field">
         <input
           autoComplete={autoComplete}
+          disabled={disabled}
+          id={inputId}
           minLength={minLength}
           required={required}
           type={visible ? "text" : "password"}
@@ -36,6 +41,7 @@ export function PasswordField({
         <button
           aria-label={toggleLabel}
           className="password-field__toggle"
+          disabled={disabled}
           title={toggleLabel}
           type="button"
           onClick={() => setVisible((current) => !current)}
@@ -43,6 +49,6 @@ export function PasswordField({
           {visible ? <EyeOff size={17} /> : <Eye size={17} />}
         </button>
       </div>
-    </label>
+    </div>
   );
 }

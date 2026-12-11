@@ -12,6 +12,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   size = "md",
   icon,
   loading = false,
+  disabled,
   className = "",
   children,
   ...props
@@ -20,7 +21,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     <button
       className={`button button--${variant} button--${size} ${className}`}
       aria-busy={loading || undefined}
-      disabled={loading || props.disabled}
+      disabled={loading || disabled}
       ref={ref}
       {...props}
     >

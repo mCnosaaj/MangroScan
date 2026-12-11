@@ -701,13 +701,6 @@
   margin: 3px 0 0;
 }
 
-.button {
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 620;
-  min-height: 44px;
-}
-
 .status-badge {
   font-size: 10px;
   font-weight: 700;
@@ -4863,15 +4856,6 @@ select:has(option[value=""]:checked),
   padding: var(--space-5);
 }
 
-.button--success {
-  background: #218357;
-  color: white;
-}
-
-.button--success:hover {
-  background: #176c47;
-}
-
 .button__spinner {
   animation: app-spin 700ms linear infinite;
   border: 2px solid currentColor;
@@ -6846,27 +6830,6 @@ body {
 .section-kicker {
   color: var(--green);
   letter-spacing: .07em;
-}
-
-.button {
-  border-radius: 9px;
-  min-height: 42px;
-}
-
-.button--primary {
-  background: var(--primary);
-  border-color: var(--primary);
-  box-shadow: 0 6px 14px -10px rgba(18, 61, 54, .8), inset 0 1px rgba(255, 255, 255, .14);
-}
-
-.button--primary:hover {
-  background: var(--primary-hover);
-  border-color: var(--primary-hover);
-  transform: translateY(-1px);
-}
-
-.button--ghost:hover {
-  background: var(--surface-muted);
 }
 
 @media (max-width: 900px) {
