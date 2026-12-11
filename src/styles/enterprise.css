@@ -4585,8 +4585,8 @@
 .app-control {
   background: var(--surface);
   border: 1px solid var(--control-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--nm-inset);
+  border-radius: var(--radius-sm);
+  box-shadow: none;
   color: var(--text);
   min-height: var(--control-height);
   padding: 10px 14px;
@@ -4601,16 +4601,15 @@
 
 :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):hover:not(:disabled),
 .app-control:hover:not(:disabled) {
-  border-color: color-mix(in srgb, var(--primary) 42%, var(--control-border));
-  box-shadow: var(--nm-inset-deep);
+  border-color: var(--text-muted);
 }
 
 :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea):focus,
 .app-control:focus {
   background: var(--surface-raised);
   border-color: var(--primary);
-  box-shadow: var(--nm-inset), var(--focus-ring);
-  outline: none;
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
 }
 
 :where(input, select, textarea):disabled,
@@ -4624,8 +4623,7 @@
 
 :where(input, select, textarea)[aria-invalid="true"],
 .app-field--invalid .app-control {
-  border-color: var(--red);
-  box-shadow: var(--nm-inset), 0 0 0 2px color-mix(in srgb, var(--red) 30%, transparent);
+  border-color: var(--error);
 }
 
 /* Select dropdown: mute the placeholder option and the select itself when no value is chosen */

@@ -14,6 +14,12 @@ The goal covers institutional and individual registration, survey geometry, manu
 - Baseline `npm test` passed in Web. After the shared control and sign-in changes, `npm test` passed again. `node scripts/verify-access-workflows.mjs` verified 360, 390, 768, 1024, 1440 and 1920 px, password visibility, keyboard focus, and credential-error recovery. Screenshots are under `mangroscan-ui-refinement/after`.
 - Laravel baseline `php artisan test --compact` passed 949 tests with 14 skipped. AI `SPATIAL_BROWSER_ACCEPTANCE=1 python -m pytest -ra` passed 82 tests. Expo baseline `npm run typecheck` passed. Expo lint reported 15 errors and 8 warnings in the existing field client, including effect state updates and render-time refs. Take this into account during the mobile milestone.
 
+## Completed and pushed
+
+- Web shared controls and sign-in `7327a2f` on `feature/institutional-workflows`. This includes the access shell and browser check.
+- API institutional requests `f52ea81` on `feature/earljohn/institutional-workflows`. Pending and existing organization names are checked case-insensitively under one PostgreSQL transaction lock. Approval rechecks the locked request and rejection only updates a pending request. Both institutional routes retain their existing success payloads, and duplicates return `409`. The organization request and activation suite passed on SQLite and isolated PostgreSQL/PostGIS (7 tests, 76 assertions on each).
+- The Web institutional application groups institution, contact details, survey intent, staffing, and review. It preserves both regulatory acknowledgements and the existing data-shape. The browser check filled and reviewed the full application, recovered from a field validation response and duplicate-name conflict, checked the receipt, and inspected the layout at all six widths. Next, complete the individual applicant and administrator review milestone.
+
 ## Workflow milestones
 
 1. Shared Web controls and sign-in. Keep sign-in routing, credential requests, password reset, and public registration navigation. Verify keyboard focus, error recovery, responsive render and login behavior.

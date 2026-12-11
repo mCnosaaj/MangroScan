@@ -59,6 +59,77 @@ try {
       assert.match(await page.getByRole("alert").innerText(), /invalid email address or password/i);
       assert.equal(await email.inputValue(), "researcher@example.test");
     }
+
+    await page.goto(`${base}/register`);
+    const institutionName = page.getByLabel("Official organization name");
+    await institutionName.waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    assert.ok((await institutionName.boundingBox()).y < 650);
+    if (capture) await page.screenshot({ path: join(capture, `register-${width}.png`), fullPage: true });
+
+    if (width === 390) {
+      let attempts = 0;
+      await page.route("**/organization-requests", (route) => {
+        const request = route.request().postDataJSON();
+        assert.equal(request.organization_name, "Estuary Research Institute");
+        assert.equal(request.organization_type, "academic");
+        assert.equal(request.target_site_area_hectares, 12.5);
+        assert.equal(request.institutional_background, "Field research team covering the tidal estuary.");
+        assert.deepEqual(request.personnel.map(({ role }) => role), ["environmental_specialist", "researcher", "drone_operator"]);
+        assert.equal(request.caap_compliance_acknowledged, true);
+        assert.equal(request.data_sharing_agreed, true);
+        attempts++;
+        if (attempts === 1) return route.fulfill({
+          status: 422,
+          json: { error: { code: "VALIDATION_FAILED", message: "The request contains invalid fields.", details: { contact_email: ["Use the institution's contact address."] } } },
+        });
+        if (attempts === 2) return route.fulfill({
+          status: 409,
+          json: { error: { code: "CONFLICT", message: "A pending application already uses this name." } },
+        });
+        assert.equal(request.contact_email, "institution@example.test");
+        return route.fulfill({ status: 201, json: { data: { request_id: "application-browser-1", organization_name: request.organization_name, status: "pending" } } });
+      });
+
+      const advance = page.getByRole("button", { name: "Continue", exact: true });
+      await advance.click();
+      assert.equal(await institutionName.evaluate((input) => input === document.activeElement), true);
+      assert.equal(await institutionName.getAttribute("aria-invalid"), "true");
+      await institutionName.fill("Estuary Research Institute");
+      await page.getByLabel("Institution type").selectOption("academic");
+      await page.getByRole("textbox", { name: "Institutional background" }).fill("Field research team covering the tidal estuary.");
+      await advance.click();
+      await page.getByLabel("Primary contact name").fill("Alex Example");
+      await page.getByLabel("Primary contact email").fill("contact@example.test");
+      await advance.click();
+      await page.getByLabel("Target coastal region", { exact: false }).fill("Example estuary");
+      await page.getByLabel("Estimated coverage (ha)", { exact: false }).fill("12.5");
+      await advance.click();
+      for (const [role, email] of [["Environmental specialist", "specialist"], ["Researcher", "researcher"], ["Drone operator", "pilot"]]) {
+        await page.getByLabel(`${role} name`, { exact: true }).fill(`${role} Example`);
+        await page.getByLabel(`${role} email`, { exact: true }).fill(`${email}@example.test`);
+      }
+      await advance.click();
+      const submit = page.getByRole("button", { name: "Submit application", exact: true });
+      await submit.click();
+      await page.getByText("Confirm the regulatory acknowledgement.").waitFor();
+      await page.getByRole("checkbox", { name: /autonomous UAV flights/ }).check();
+      await page.getByRole("checkbox", { name: /aggregated for national mangrove health research/ }).check();
+      if (capture) await page.screenshot({ path: join(capture, "register-review-390.png"), fullPage: true });
+      await submit.click();
+      await page.getByText("Use the institution's contact address.").waitFor();
+      await page.getByLabel("Primary contact email").fill("institution@example.test");
+      await advance.click();
+      await advance.click();
+      await advance.click();
+      await submit.click();
+      await page.getByText("A pending application already uses this name.").waitFor();
+      await submit.click();
+      await page.getByRole("heading", { name: "Pending administrator review" }).waitFor();
+      assert.match(await page.locator(".application-summary").innerText(), /application-browser-1/);
+      assert.equal(attempts, 3);
+      if (capture) await page.screenshot({ path: join(capture, "register-receipt-390.png"), fullPage: true });
+    }
     await page.close();
   }
 

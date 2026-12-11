@@ -34,7 +34,7 @@ export function AppFormField({
         {optional ? <small>Optional</small> : null}
       </label>
       {children}
-      {error ? <span className="app-field__error" role="alert">{error}</span> : null}
+      {error ? <span className="app-field__error" id={htmlFor ? `${htmlFor}-error` : undefined} role="alert">{error}</span> : null}
       {!error && helperText ? <span className="app-field__help">{helperText}</span> : null}
     </div>
   );
