@@ -6,9 +6,12 @@ import {
   Layers,
   Maximize,
   Minimize,
+  PanelRightClose,
+  PanelRightOpen,
   RefreshCw,
   Ruler,
   ShieldAlert,
+  TreePine,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -23,7 +26,6 @@ import { SpatialPanoramaViewer } from "../../components/spatial/SpatialPanoramaV
 import { SpatialPointCloudViewer } from "../../components/spatial/SpatialPointCloudViewer";
 import type {
   SpatialDatasetAnalysis,
-  SpatialManifestResponse,
   SpatialPointCloudManifest,
   SpatialScene,
   SpatialTreeInstancePreview,
@@ -114,7 +116,6 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
   const [datasetError, setDatasetError] = useState<string | null>(null);
 
   const [analysis, setAnalysis] = useState<SpatialDatasetAnalysis | null>(null);
-  const [manifest, setManifest] = useState<SpatialManifestResponse | null>(null);
   const [pointCloudManifest, setPointCloudManifest] = useState<SpatialPointCloudManifest | null>(null);
   const [scenes, setScenes] = useState<SpatialScene[]>([]);
   const [trees, setTrees] = useState<SpatialTreeRecord[]>([]);
@@ -127,6 +128,8 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
   const [focusRequestKey, setFocusRequestKey] = useState(0);
   const [selectedTreeId, setSelectedTreeId] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [inspectorTab, setInspectorTab] = useState<"tree" | "tools" | "dataset">("tree");
   const viewerRef = useRef<HTMLDivElement>(null);
 
   const [mutating, setMutating] = useState(false);
@@ -198,7 +201,6 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
         spatialApi.getTreeInstancesPreview(sensorDatasetId),
       ]);
       setAnalysis(analysisData);
-      setManifest(manifestData);
       setScenes(scenesData);
       setPointCloudManifest(pcData ?? manifestData.point_cloud ?? null);
       setTrees(treesData);
@@ -266,6 +268,8 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
       }
       return treeId;
     });
+    setInspectorOpen(true);
+    setInspectorTab("tree");
     if (openPointCloud) {
       setViewMode("point_cloud");
     }
@@ -374,7 +378,7 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
 
   const handleSaveSpecies = async (tree: SpatialTreeRecord) => {
     setMutating(true);
-    setMutationNotice("Saving provisional species and updating presentation age...");
+    setMutationNotice("Saving provisional species assignment...");
     const scientificName = speciesDraft.trim() || null;
     const activeScene = scenes[sceneIndex];
     try {
@@ -453,10 +457,6 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
   const diameter = tree?.measurements?.trunk_diameter;
   const speciesName = tree?.species?.scientific_name || tree?.species?.name;
   const speciesStatus = tree?.species?.identification_status || tree?.species?.status;
-  const estimate = tree?.presentation_age;
-  const scientificAge = tree?.age?.value_years == null
-    ? tree?.age?.reason || "Unavailable"
-    : `${tree.age.value_years} years (${(tree.age.status || "").replaceAll("_", " ")})`;
   const section = diameter?.measurement_height_above_local_base_m;
   const correctedAxis = height?.vertical_direction_sign === (pointCloudManifest?.vertical_direction_sign ?? 1);
   const manualBase = measurementDraft.base_endpoint_m
@@ -474,28 +474,49 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
   return (
     <div className="spatial-workspace-page">
       <header className="spatial-dataset-header">
-        <Link className="captured-back-link" to={backTarget}>
-          <ArrowLeft size={14} aria-hidden="true" />
-          {dataset.mission_code ? `Mission ${dataset.mission_code}` : "Captured assets"}
-        </Link>
+        <div className="spatial-header-top">
+          <Link className="captured-back-link" to={backTarget}>
+            <ArrowLeft size={14} aria-hidden="true" />
+            {dataset.mission_code ? `Mission ${dataset.mission_code}` : "Captured assets"}
+          </Link>
+          <StatusBadge status={processingStatus} />
+        </div>
+
         <div className="spatial-dataset-heading">
-          <div>
+          <div className="spatial-dataset-title-wrap">
             <h1>{dataset.file_name}</h1>
-            <p>{[dataset.site_name, dataset.flight_code, dataset.file_size_bytes ? formatBytes(dataset.file_size_bytes) : null].filter(Boolean).join(" · ")}</p>
+            <div className="spatial-meta-chips">
+              {dataset.site_name ? <span>Site: <strong>{dataset.site_name}</strong></span> : null}
+              {dataset.flight_code ? <span>Flight: <strong>{dataset.flight_code}</strong></span> : null}
+              {dataset.file_size_bytes ? <span>Size: <strong>{formatBytes(dataset.file_size_bytes)}</strong></span> : null}
+              {summary ? (
+                <>
+                  <span>Scans: <strong>{summary.scan_count}</strong> ({summary.scene_count} scenes)</span>
+                  <span>Trees: <strong>{summary.active_tree_count}</strong></span>
+                  <span>Heights: <strong>{summary.measured_height_count}</strong></span>
+                </>
+              ) : null}
+            </div>
           </div>
+
           <div className="spatial-dataset-actions">
-            <StatusBadge status={processingStatus}/>
-            {relatedDatasets.some((record) => record.sensor_dataset_id !== sensorDatasetId) && <label className="field">
-              <span>Mission dataset</span>
-              <select value={sensorDatasetId} onChange={(event) => navigate(`/${prefix}/spatial-datasets/${event.target.value}`)}>
+            {relatedDatasets.some((record) => record.sensor_dataset_id !== sensorDatasetId) ? (
+              <select
+                aria-label="Switch mission dataset"
+                value={sensorDatasetId}
+                onChange={(event) => navigate(`/${prefix}/spatial-datasets/${event.target.value}`)}
+              >
                 <option value={sensorDatasetId}>{dataset.file_name}</option>
-                {relatedDatasets.filter((record) => record.sensor_dataset_id !== sensorDatasetId)
-                  .map((record) => <option key={record.sensor_dataset_id} value={record.sensor_dataset_id}>
-                    {record.file_name}{record.flight_code ? ` · ${record.flight_code}` : ""}
-                  </option>)}
+                {relatedDatasets
+                  .filter((record) => record.sensor_dataset_id !== sensorDatasetId)
+                  .map((record) => (
+                    <option key={record.sensor_dataset_id} value={record.sensor_dataset_id}>
+                      {record.file_name}{record.flight_code ? ` · ${record.flight_code}` : ""}
+                    </option>
+                  ))}
               </select>
-            </label>}
-            {canMutate && (isFailed || processingStatus === "uploaded") && (
+            ) : null}
+            {canMutate && (isFailed || processingStatus === "uploaded") ? (
               <Button
                 size="sm"
                 icon={<RefreshCw size={14} />}
@@ -504,7 +525,18 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
               >
                 {isFailed ? "Retry processing" : "Start processing"}
               </Button>
-            )}
+            ) : null}
+            {isCompleted && analysis && summary ? (
+              <Button
+                size="sm"
+                type="button"
+                variant="outline"
+                icon={inspectorOpen ? <PanelRightClose size={14} /> : <PanelRightOpen size={14} />}
+                onClick={() => setInspectorOpen((prev) => !prev)}
+              >
+                {inspectorOpen ? "Hide inspector" : "Show inspector"}
+              </Button>
+            ) : null}
           </div>
         </div>
       </header>
@@ -561,11 +593,24 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
 
       {isCompleted && analysis && summary && (
         <>
-          <p className="spatial-provenance-note">
-            {profileInfo?.matched ? "Predefined simulation segments · Provisional species · Measurements from full-resolution scans"
-              : "E57 inspection · No predefined tree profile for this dataset"}
-          </p>
-          <section className="spatial-workbench" aria-label="Interactive spatial intelligence viewer">
+          <div className="spatial-provenance-banner">
+            <span>
+              {profileInfo?.matched
+                ? `${profileInfo.profile_name || profileInfo.profile_id} · Predefined simulation segments · Full-resolution E57 measurements`
+                : "Generic E57 inspection · No predefined tree segmentation profile for this checksum"}
+            </span>
+            {stats?.height_m.mean != null ? (
+              <span>
+                Mean H: <strong>{stats.height_m.mean} m</strong> ({stats.height_m.min}–{stats.height_m.max} m)
+                {stats.trunk_diameter_m.mean != null ? ` · Mean DBH: ${stats.trunk_diameter_m.mean} m` : ""}
+              </span>
+            ) : null}
+          </div>
+
+          <section
+            className={`spatial-workbench ${inspectorOpen ? "" : "spatial-workbench--expanded"}`}
+            aria-label="Interactive spatial intelligence viewer"
+          >
             <div className="spatial-stage-panel" ref={viewerRef}>
               <div className="spatial-stage-toolbar">
                 <div className="spatial-view-tabs" role="group" aria-label="Viewer mode">
@@ -576,7 +621,7 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
                     onClick={() => setViewMode("panorama")}
                   >
                     <Eye size={14} aria-hidden="true" />
-                    Panorama <span>{scenes.length} scenes</span>
+                    Panorama <span>{scenes.length}</span>
                   </button>
                   <button
                     type="button"
@@ -585,19 +630,30 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
                     onClick={() => setViewMode("point_cloud")}
                   >
                     <Box size={14} aria-hidden="true" />
-                    Point cloud
+                    Point cloud <span>{summary.renderable_point_count.toLocaleString()} pts</span>
                   </button>
                 </div>
-                <div className="spatial-viewer-context" role="status">
-                  {pickedPoint
-                    ? `Picked XYZ: ${pickedPoint.map((n) => n.toFixed(3)).join(", ")} m`
-                    : selectedTree
-                    ? `Selected: ${selectedTree.tree_id}`
-                    : `${summary.renderable_point_count.toLocaleString()} preview points`}
+
+                <div className="spatial-toolbar-right">
+                  <div className="spatial-viewer-context" role="status">
+                    {pickedPoint
+                      ? `Picked XYZ: ${pickedPoint.map((n) => n.toFixed(3)).join(", ")} m`
+                      : selectedTree
+                      ? `Selected: ${selectedTree.tree_id}`
+                      : `${summary.recorded_point_count.toLocaleString()} source pts`}
+                  </div>
+                  {document.fullscreenEnabled && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      type="button"
+                      icon={fullscreen ? <Minimize aria-hidden="true" size={15} /> : <Maximize aria-hidden="true" size={15} />}
+                      onClick={() => void toggleFullscreen()}
+                    >
+                      {fullscreen ? "Exit" : "Fullscreen"}
+                    </Button>
+                  )}
                 </div>
-                {document.fullscreenEnabled && <Button size="sm" variant="ghost" type="button"
-                  icon={fullscreen ? <Minimize aria-hidden="true" size={16} /> : <Maximize aria-hidden="true" size={16} />}
-                  onClick={() => void toggleFullscreen()}>{fullscreen ? "Exit full screen" : "Full screen"}</Button>}
               </div>
 
               <div hidden={viewMode !== "panorama"}>
@@ -626,146 +682,147 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
               </div>
             </div>
 
-            <aside className="spatial-sidebar" aria-label="Segmented trees and measurements">
-              <h2>Tree inspection</h2>
-              {activeTrees.length ? <div className="spatial-tree-controls">
-                <label className="field"><span>Inspect tree</span>
-                  <select aria-label="Inspect tree" value={selectedTreeId ?? ""} onChange={(event) => {
-                    if (event.target.value) handleSelectTree(event.target.value, true);
-                    else setSelectedTreeId(null);
-                  }}>
-                    <option value="">Choose from {activeTrees.length} trees</option>
-                    {activeTrees.map((candidate) => <option key={candidate.tree_id} value={candidate.tree_id}>
-                      {candidate.tree_id}{candidate.species?.scientific_name ? ` · ${candidate.species.scientific_name}` : ""}
-                    </option>)}
-                  </select>
-                </label>
-                <div className="spatial-tree-nav">
-                  <Button size="sm" variant="ghost" disabled={selectedIndex <= 0} onClick={() => handleSelectTree(activeTrees[selectedIndex - 1].tree_id, true)}>Previous tree</Button>
-                  {selectedIndex >= 0 && <span>{selectedIndex + 1} / {activeTrees.length}</span>}
-                  <Button size="sm" variant="ghost" disabled={selectedIndex >= activeTrees.length - 1} onClick={() => handleSelectTree(activeTrees[selectedIndex + 1].tree_id, true)}>Next tree</Button>
+            {inspectorOpen && (
+              <aside className="spatial-sidebar" aria-label="Spatial analysis inspector">
+                <div className="spatial-inspector-tabs" role="tablist">
+                  <button
+                    aria-selected={inspectorTab === "tree"}
+                    className="spatial-inspector-tab"
+                    role="tab"
+                    type="button"
+                    onClick={() => setInspectorTab("tree")}
+                  >
+                    Tree ({activeTrees.length})
+                  </button>
+                  <button
+                    aria-selected={inspectorTab === "tools"}
+                    className="spatial-inspector-tab"
+                    role="tab"
+                    type="button"
+                    onClick={() => setInspectorTab("tools")}
+                  >
+                    Tools
+                  </button>
+                  <button
+                    aria-selected={inspectorTab === "dataset"}
+                    className="spatial-inspector-tab"
+                    role="tab"
+                    type="button"
+                    onClick={() => setInspectorTab("dataset")}
+                  >
+                    Dataset ({scenes.length})
+                  </button>
                 </div>
-              </div> : <p>No tree segments are available for this dataset.</p>}
-              {mutationNotice && <p role="status">{mutationNotice}</p>}
-              {activeTrees.length > 0 && !tree && <p>Select a tree in the viewer or use the tree list.</p>}
 
-              {tree && <article className="spatial-tree-inspection" aria-label={`Measurements for ${tree.tree_id}`}>
-                      <h3>{tree.display_color && <span className="spatial-swatch" aria-hidden="true" style={{ background: tree.display_color }} />}{tree.tree_id}</h3>
+                <div className="spatial-inspector-body">
+                  {mutationNotice && (
+                    <div className="success-message" role="status" style={{ padding: "0.45rem 0.65rem", fontSize: "0.78rem" }}>
+                      {mutationNotice}
+                    </div>
+                  )}
 
-                      <dl className="spatial-dl">
-                        <dt>Species</dt>
-                        <dd>
-                          {speciesName
-                            ? `${speciesName} (${(speciesStatus || "unverified").replaceAll("_", " ")})`
-                            : "Unknown"}
-                        </dd>
+                  {inspectorTab !== "dataset" && (
+                    activeTrees.length ? (
+                      <div className="spatial-tree-controls">
+                        <label className="field">
+                          <span>Active segmented tree</span>
+                          <select
+                            aria-label="Inspect tree"
+                            value={selectedTreeId ?? ""}
+                            onChange={(event) => {
+                              if (event.target.value) handleSelectTree(event.target.value, viewMode === "point_cloud");
+                              else setSelectedTreeId(null);
+                            }}
+                          >
+                            <option value="">Choose from {activeTrees.length} trees</option>
+                            {activeTrees.map((candidate) => (
+                              <option key={candidate.tree_id} value={candidate.tree_id}>
+                                {candidate.tree_id}{candidate.species?.scientific_name ? ` · ${candidate.species.scientific_name}` : ""}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <div className="spatial-tree-nav">
+                          <Button size="sm" variant="outline" disabled={selectedIndex <= 0} onClick={() => handleSelectTree(activeTrees[selectedIndex - 1].tree_id, viewMode === "point_cloud")}>
+                            Previous
+                          </Button>
+                          <span>{selectedIndex >= 0 ? `${selectedIndex + 1} / ${activeTrees.length}` : `${activeTrees.length} segments`}</span>
+                          <Button size="sm" variant="outline" disabled={selectedIndex >= activeTrees.length - 1} onClick={() => handleSelectTree(activeTrees[selectedIndex + 1].tree_id, viewMode === "point_cloud")}>
+                            Next
+                          </Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "0.82rem" }}>No tree segments are available for this dataset.</p>
+                    )
+                  )}
 
-                        <dt>Height</dt>
-                        <dd>
-                          {height?.value_m == null || !correctedAxis
-                            ? height?.observed_segment_vertical_span_m
-                              ? `Unavailable · ${height.observed_segment_vertical_span_m} m observed segment span`
-                              : "Unavailable"
-                            : `${height.value_m} m (${(height.status || "").replaceAll("_", " ")})`}
-                        </dd>
+                  {inspectorTab === "tree" && (
+                    !tree ? (
+                      <div style={{ display: "grid", gap: "0.5rem", fontSize: "0.82rem", color: "var(--text-muted)" }}>
+                        <p style={{ margin: 0 }}>Click a tree marker in the panorama or point cloud, or choose one from the selector above to inspect measurements and species provenance.</p>
+                      </div>
+                    ) : (
+                      <article className="spatial-tree-inspection" aria-label={`Measurements for ${tree.tree_id}`}>
+                        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
+                          <h3>
+                            {tree.display_color && <span className="spatial-swatch" aria-hidden="true" style={{ background: tree.display_color }} />}
+                            {tree.tree_id}
+                          </h3>
+                          <StatusBadge status={(tree.validation_status || "unverified").replaceAll("_", " ")} />
+                        </div>
 
-                        <dt>Trunk diameter</dt>
-                        <dd>
-                          {diameter?.value_m == null
-                            ? "Unavailable"
-                            : `${diameter.value_m} m${section == null ? "" : ` at ${section} m above base`} (${diameter.status})`}
-                        </dd>
-
-                        {estimate?.value_years != null ? (
-                          <>
-                            <dt>Demo age</dt>
-                            <dd>≈ {estimate.value_years} years · unverified</dd>
-                          </>
-                        ) : (
-                          <>
-                            <dt>Age estimate</dt>
-                            <dd>{scientificAge}</dd>
-                          </>
-                        )}
-                      </dl>
-
-                        <div className="spatial-tree-evidence">
-                          <dl className="spatial-dl">
-                            {estimate?.value_years != null && (
-                              <>
-                                <dt>Demo inputs</dt>
-                                <dd>
-                                  {[
-                                    estimate.measurement_inputs?.height_lower_bound
-                                      ? `${estimate.measurement_inputs.height_lower_bound.value_m} m height lower bound → ≈ ${Math.round(estimate.measurement_inputs.height_lower_bound.growth_years)} years`
-                                      : null,
-                                    estimate.measurement_inputs?.horizontal_trunk_diameter
-                                      ? `${estimate.measurement_inputs.horizontal_trunk_diameter.value_cm} cm trunk section at ${estimate.measurement_inputs.horizontal_trunk_diameter.section_height_m} m → ≈ ${Math.round(estimate.measurement_inputs.horizontal_trunk_diameter.growth_years)} years`
-                                      : null,
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" · ")}
-                                </dd>
-                                <dt>Growth benchmark</dt>
-                                <dd>
-                                  <a href={estimate.source_url} target="_blank" rel="noreferrer">
-                                    {estimate.source_label}
-                                  </a>
-                                </dd>
-                                <dt>Demo method</dt>
-                                <dd>
-                                  Uses the longer growth time at {estimate.benchmark_height_m_per_year} m/yr height and{" "}
-                                  {estimate.benchmark_diameter_cm_per_year} cm/yr diameter.
-                                  {estimate.outside_reference_age_range ? " Extrapolated beyond the 11–16-year reference range." : ""}
-                                </dd>
-                                <dt>Scientific age</dt>
-                                <dd>{scientificAge}</dd>
-                              </>
-                            )}
-                            <dt>Scan stations</dt>
-                            <dd>{tree.associated_scan_stations?.join(", ") || "Unknown"}</dd>
-                            <dt>Full-res points</dt>
-                            <dd>{tree.point_count.toLocaleString()}</dd>
-                            <dt>Validation</dt>
-                            <dd>{(tree.validation_status || "unverified").replaceAll("_", " ")}</dd>
-                            {tree.species?.qualitative_confidence && <><dt>Species confidence</dt><dd>{tree.species.qualitative_confidence.replaceAll("_", " ")}</dd></>}
-                            {tree.species?.identification_method && <><dt>Identification method</dt><dd>{tree.species.identification_method.replaceAll("_", " ")}</dd></>}
-                            <dt>Species evidence</dt>
-                            <dd>{tree.species?.visual_evidence?.join(" · ") || "No diagnostic evidence recorded"}</dd>
-                            {height?.method && <><dt>Height method</dt><dd>{height.method.replaceAll("_", " ")}</dd></>}
-                            {height?.reason && <><dt>Height limitation</dt><dd>{height.reason}</dd></>}
-                            {diameter?.method && <><dt>Trunk section method</dt><dd>{diameter.method.replaceAll("_", " ")}</dd></>}
-                            {diameter?.reason && <><dt>Trunk section limitation</dt><dd>{diameter.reason}</dd></>}
-                            {typeof tree.membership?.source === "string" && <><dt>Segmentation source</dt><dd>{tree.membership.source.replaceAll("_", " ")}</dd></>}
-                            {tree.age?.growth_model_source && <><dt>Growth model</dt><dd><a href={tree.age.growth_model_source.source_url} target="_blank" rel="noreferrer">{tree.age.growth_model_source.publication_title} ({tree.age.growth_model_source.publication_year})</a></dd></>}
-                          </dl>
-
-                          <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
-                            {canMutate && <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={!canMutate || mutating}
-                              onClick={() => void handleMeasureHeight(tree, false)}
-                            >
-                              Measure height
-                            </Button>}
-                            {tree.membership && (
-                              <Button
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => handleOpenTreeInPanorama(tree)}
-                              >
-                                Show in panorama
-                              </Button>
-                            )}
+                        <div className="spatial-metric-grid">
+                          <div className="spatial-metric-tile">
+                            <span>Height</span>
+                            <strong>
+                              {height?.value_m == null || !correctedAxis
+                                ? "Unavailable"
+                                : `${height.value_m} m`}
+                            </strong>
+                            <small>
+                              {height?.value_m == null || !correctedAxis
+                                ? (height?.observed_segment_vertical_span_m ? `${height.observed_segment_vertical_span_m} m span` : "Missing endpoints")
+                                : (height.status || "measured").replaceAll("_", " ")}
+                            </small>
                           </div>
 
-                          {canMutate && <>
+                          <div className="spatial-metric-tile">
+                            <span>Trunk diameter</span>
+                            <strong>{diameter?.value_m == null ? "Unavailable" : `${diameter.value_m} m`}</strong>
+                            <small>{diameter?.value_m == null ? "Insufficient arc/RMS" : (section == null ? diameter.status : `at ${section} m above base`)}</small>
+                          </div>
+
+                          <div className="spatial-metric-tile">
+                            <span>Species</span>
+                            <strong>{speciesName ?? "Unknown"}</strong>
+                            <small>{speciesName ? (speciesStatus || "provisional").replaceAll("_", " ") : "Unidentified"}</small>
+                          </div>
+
+                          <div className="spatial-metric-tile">
+                            <span>Age approximation</span>
+                            <strong>Unavailable</strong>
+                            <small>{tree.age?.reason || "An applicable growth model and uncertainty interval are required."}</small>
+                          </div>
+                        </div>
+
+                        <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
+                          {tree.membership && (
+                            <Button size="sm" variant="secondary" onClick={() => handleOpenTreeInPanorama(tree)}>
+                              Show in panorama
+                            </Button>
+                          )}
+                          <Button size="sm" variant="outline" onClick={() => handleSelectTree(tree.tree_id, true)}>
+                            Focus 3D point cloud
+                          </Button>
+                        </div>
+
+                        {canMutate && (
                           <div className="spatial-assignment-form">
                             <select
                               aria-label={`Assign provisional species for ${tree.tree_id}`}
                               className="an-field-select"
-                              style={{ height: "32px" }}
+                              style={{ height: "34px", flex: 1 }}
                               disabled={!canMutate || mutating}
                               value={speciesDraft}
                               onChange={(e) => setSpeciesDraft(e.target.value)}
@@ -776,197 +833,169 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
                                 </option>
                               ))}
                             </select>
-                            <Button
-                              size="sm"
-                              disabled={!canMutate || mutating}
-                              onClick={() => void handleSaveSpecies(tree)}
-                            >
+                            <Button size="sm" disabled={!canMutate || mutating} onClick={() => void handleSaveSpecies(tree)}>
                               Save species
                             </Button>
                           </div>
+                        )}
 
-                          <details>
-                            <summary style={{ cursor: "pointer", fontSize: "0.8rem", fontWeight: 600 }}>
-                              <Ruler size={13} style={{ marginRight: 5, verticalAlign: "text-bottom" }} />
-                              Full-resolution measurement tools
-                            </summary>
-                            <div style={{ display: "flex", flexDirection: "column", gap: "0.55rem", marginTop: "0.55rem" }}>
-                              <div className="spatial-edit-grid">
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={!canMutate || mutating}
-                                  onClick={() => {
-                                    setMeasurementPick("base_endpoint_m");
-                                    setViewMode("point_cloud");
-                                  }}
-                                >
-                                  Pick base
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={!canMutate || mutating}
-                                  onClick={() => {
-                                    setMeasurementPick("top_endpoint_m");
-                                    setViewMode("point_cloud");
-                                  }}
-                                >
-                                  Pick canopy
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={!canMutate || mutating || !manualBase || !manualTop}
-                                  onClick={() => void handleMeasureHeight(tree, true)}
-                                >
-                                  Save endpoints
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={!canMutate || mutating || !height?.base_endpoint_m || !correctedAxis}
-                                  onClick={() => {
-                                    setMeasurementPick("elevation_m");
-                                    setViewMode("point_cloud");
-                                  }}
-                                >
-                                  Pick section
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={!canMutate || mutating || !height?.base_endpoint_m || !correctedAxis}
-                                  onClick={() => void handleMeasureDiameter(tree, false)}
-                                >
-                                  Fit diameter
-                                </Button>
-                                {tree.membership && (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    disabled={!canMutate || mutating || !height?.base_endpoint_m || !correctedAxis}
-                                    onClick={() => void handleMeasureDiameter(tree, true)}
-                                  >
-                                    Find supported section
-                                  </Button>
-                                )}
-                              </div>
+                        <dl className="spatial-dl">
+                          <dt>Scan stations</dt>
+                          <dd>{tree.associated_scan_stations?.join(", ") || "Unknown"} · {tree.point_count.toLocaleString()} pts</dd>
+                          <dt>Species evidence</dt>
+                          <dd>{tree.species?.visual_evidence?.join(" · ") || "No diagnostic visual evidence recorded"}</dd>
+                          {height?.reason && <><dt>Height note</dt><dd>{height.reason}</dd></>}
+                          {diameter?.reason && <><dt>Diameter note</dt><dd>{diameter.reason}</dd></>}
+                          {tree.age?.growth_model_source && (
+                            <>
+                              <dt>Growth model</dt>
+                              <dd>
+                                <a href={tree.age.growth_model_source.source_url} target="_blank" rel="noreferrer">
+                                  {tree.age.growth_model_source.publication_title} ({tree.age.growth_model_source.publication_year})
+                                </a>
+                              </dd>
+                            </>
+                          )}
+                        </dl>
+                      </article>
+                    )
+                  )}
 
-                              <label style={{ fontSize: "0.75rem", display: "flex", flexDirection: "column", gap: "0.25rem" }}>
-                                Section elevation (m, signed up; blank uses 1.3 m above base)
-                                <input
-                                  type="number"
-                                  step="0.01"
-                                  className="an-field-input"
-                                  style={{ height: "32px" }}
-                                  value={sectionElevationInput}
-                                  onChange={(e) => setSectionElevationInput(e.target.value)}
-                                />
-                              </label>
+                  {inspectorTab === "tools" && (
+                    !tree ? (
+                      <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "0.82rem" }}>Select a tree to adjust base/canopy height endpoints or fit full-resolution trunk sections.</p>
+                    ) : !canMutate ? (
+                      <p style={{ margin: 0, color: "var(--text-muted)", fontSize: "0.82rem" }}>Read-only access. Full-resolution geometry modification requires media upload permissions.</p>
+                    ) : (
+                      <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          icon={<Ruler size={14} />}
+                          disabled={!canMutate || mutating}
+                          onClick={() => void handleMeasureHeight(tree, false)}
+                        >
+                          Recompute automatic E57 height
+                        </Button>
 
-                              <label style={{ fontSize: "0.75rem", display: "inline-flex", alignItems: "center", gap: "0.4rem" }}>
-                                <input
-                                  type="checkbox"
-                                  checked={canopyReviewed}
-                                  disabled={!manualBase || !manualTop || !tree.membership}
-                                  onChange={(e) => setCanopyReviewed(e.target.checked)}
-                                />
-                                I reviewed the complete canopy
-                              </label>
-
-                              {diameter?.section_source_rows?.length && diameter.diagnostics ? (
-                                <small style={{ color: "var(--text-muted)" }}>
-                                  Diameter fit: {diameter.section_source_rows.length} scans,{" "}
-                                  {Math.round(diameter.diagnostics.angular_coverage_deg)}° angular coverage,{" "}
-                                  {(1000 * diameter.diagnostics.rms_residual_m).toFixed(1)} mm RMS residual.
-                                </small>
-                              ) : null}
-                            </div>
-                          </details>
-                          </>}
+                        <div className="spatial-edit-grid">
+                          <Button size="sm" variant="outline" disabled={!canMutate || mutating} onClick={() => { setMeasurementPick("base_endpoint_m"); setViewMode("point_cloud"); }}>
+                            Pick base
+                          </Button>
+                          <Button size="sm" variant="outline" disabled={!canMutate || mutating} onClick={() => { setMeasurementPick("top_endpoint_m"); setViewMode("point_cloud"); }}>
+                            Pick canopy
+                          </Button>
+                          <Button size="sm" variant="outline" disabled={!canMutate || mutating || !manualBase || !manualTop} onClick={() => void handleMeasureHeight(tree, true)}>
+                            Save endpoints
+                          </Button>
+                          <Button size="sm" variant="outline" disabled={!canMutate || mutating || !height?.base_endpoint_m || !correctedAxis} onClick={() => { setMeasurementPick("elevation_m"); setViewMode("point_cloud"); }}>
+                            Pick section
+                          </Button>
+                          <Button size="sm" variant="outline" disabled={!canMutate || mutating || !height?.base_endpoint_m || !correctedAxis} onClick={() => void handleMeasureDiameter(tree, false)}>
+                            Fit diameter
+                          </Button>
+                          {tree.membership && (
+                            <Button size="sm" variant="outline" disabled={!canMutate || mutating || !height?.base_endpoint_m || !correctedAxis} onClick={() => void handleMeasureDiameter(tree, true)}>
+                              Find supported section
+                            </Button>
+                          )}
                         </div>
-                    </article>}
-            </aside>
-          </section>
 
-          <details className="spatial-dataset-summary">
-            <summary>Dataset summary and provenance</summary>
-            <dl className="spatial-dl">
-              <dt>Source SHA-256</dt><dd><code>{analysis.source?.sha256 || dataset.checksum_sha256 || "Unavailable"}</code></dd>
-              <dt>Scans and scenes</dt><dd>{summary.scan_count} scans · {summary.scene_count} scenes</dd>
-              <dt>Source points</dt><dd>{summary.recorded_point_count.toLocaleString()}</dd>
-              <dt>Viewer preview points</dt><dd>{summary.renderable_point_count.toLocaleString()}{summary.sampling_stride ? ` · Stride ${summary.sampling_stride}` : ""}</dd>
-              {summary.dimensions_m && <><dt>E57 bounds</dt><dd>{summary.dimensions_m.width_x_m} × {summary.dimensions_m.depth_y_m} × {summary.dimensions_m.height_z_m} m</dd></>}
-              {summary.coordinate_frame && <><dt>Coordinate frame</dt><dd>{summary.coordinate_frame}</dd></>}
-              <dt>Active tree segments</dt><dd>{summary.active_tree_count}</dd>
-              <dt>Reported heights</dt><dd>{summary.measured_height_count}{stats?.height_m.mean != null && ` · Mean ${stats.height_m.mean} m, including lower bounds`}</dd>
-              <dt>Trunk sections</dt><dd>{summary.measured_diameter_count}{stats?.trunk_diameter_m.mean != null && ` · Mean ${stats.trunk_diameter_m.mean} m`}</dd>
-              {stats?.demo_age_years.mean != null && <><dt>Illustrative age</dt><dd>Mean ≈ {stats.demo_age_years.mean} years · {summary.demo_age_available_count} trees · Unverified</dd></>}
-              <dt>Segmentation profile</dt><dd>{profileInfo?.profile_name || profileInfo?.profile_id || "Unavailable"}</dd>
-              {analysis.provenance_disclosures?.segmentation_type && <><dt>Segmentation</dt><dd>{analysis.provenance_disclosures.segmentation_type}</dd></>}
-              {analysis.provenance_disclosures?.species_assignments && <><dt>Species</dt><dd>{analysis.provenance_disclosures.species_assignments}</dd></>}
-              {analysis.provenance_disclosures?.biometric_measurements && <><dt>Measurements</dt><dd>{analysis.provenance_disclosures.biometric_measurements}</dd></>}
-              {analysis.provenance_disclosures?.age_approximations && <><dt>Age reference</dt><dd>{analysis.provenance_disclosures.age_approximations}</dd></>}
-            </dl>
-            {canMutate && <Button variant="outline" size="sm" icon={<RefreshCw size={14}/>} loading={mutating}
-              onClick={() => void handleTriggerProcessing(true)}>Reprocess dataset</Button>}
-          </details>
+                        <label style={{ fontSize: "0.78rem", display: "flex", flexDirection: "column", gap: "0.25rem" }}>
+                          Section elevation (m, signed up; blank uses 1.3 m above base)
+                          <input
+                            type="number"
+                            step="0.01"
+                            className="an-field-input"
+                            style={{ height: "34px" }}
+                            value={sectionElevationInput}
+                            onChange={(e) => setSectionElevationInput(e.target.value)}
+                          />
+                        </label>
 
-          {/* Species Distribution, Scan Stations & Artifact Inventory */}
-          <section className="spatial-details-grid" aria-label="Dataset analysis breakdown">
-            <article className="panel">
-              <div className="panel__header">
-                <h2>Species distribution (provisional)</h2>
-                <span>{summary.species_distribution.length} taxa</span>
-              </div>
-              {summary.species_distribution.length === 0 ? (
-                <p style={{ color: "var(--text-muted)", fontSize: "0.85rem" }}>No species classifications available.</p>
-              ) : (
-                <dl className="spatial-dl" style={{ gridTemplateColumns: "1fr auto" }}>
-                  {summary.species_distribution.map((row) => (
-                    <div key={row.species} style={{ display: "contents" }}>
-                      <dt>{row.species}</dt>
-                      <dd>
-                        <strong>{row.count}</strong> · {row.assignment_nature.replaceAll("_", " ")}
-                      </dd>
+                        <label style={{ fontSize: "0.78rem", display: "inline-flex", alignItems: "center", gap: "0.45rem" }}>
+                          <input
+                            type="checkbox"
+                            checked={canopyReviewed}
+                            disabled={!manualBase || !manualTop || !tree.membership}
+                            onChange={(e) => setCanopyReviewed(e.target.checked)}
+                          />
+                          I reviewed the complete canopy
+                        </label>
+
+                        {diameter?.section_source_rows?.length && diameter.diagnostics ? (
+                          <small style={{ color: "var(--text-muted)" }}>
+                            Diameter fit: {diameter.section_source_rows.length} scans, {Math.round(diameter.diagnostics.angular_coverage_deg)}° angular coverage, {(1000 * diameter.diagnostics.rms_residual_m).toFixed(1)} mm RMS residual.
+                          </small>
+                        ) : null}
+                      </div>
+                    )
+                  )}
+
+                  {inspectorTab === "dataset" && (
+                    <div style={{ display: "grid", gap: "0.85rem" }}>
+                      <div>
+                        <strong style={{ display: "block", fontSize: "0.8rem", marginBottom: "0.4rem" }}>
+                          <TreePine size={13} style={{ marginRight: 5, verticalAlign: "text-bottom" }} />
+                          Species distribution ({summary.species_distribution.length} taxa)
+                        </strong>
+                        <dl className="spatial-dl" style={{ gridTemplateColumns: "1fr auto" }}>
+                          {summary.species_distribution.map((row) => (
+                            <div key={row.species} style={{ display: "contents" }}>
+                              <dt>{row.species}</dt>
+                              <dd><strong>{row.count}</strong> · {row.assignment_nature.replaceAll("_", " ")}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </div>
+
+                      <div>
+                        <strong style={{ display: "block", fontSize: "0.8rem", marginBottom: "0.4rem" }}>
+                          <Layers size={13} style={{ marginRight: 5, verticalAlign: "text-bottom" }} />
+                          Scan stations ({summary.scan_positions?.length ?? 0})
+                        </strong>
+                        <div style={{ display: "grid", gap: "0.3rem", maxHeight: "170px", overflowY: "auto" }}>
+                          {(summary.scan_positions ?? []).map((scan) => {
+                            const idx = scenes.findIndex((s) => s.scan_index === scan.scan_index);
+                            return (
+                              <button
+                                key={scan.scan_index}
+                                type="button"
+                                className="spatial-station-btn"
+                                aria-current={idx >= 0 && idx === sceneIndex ? "true" : undefined}
+                                onClick={() => {
+                                  if (idx >= 0) {
+                                    setSceneIndex(idx);
+                                    setViewMode("panorama");
+                                  }
+                                }}
+                              >
+                                <span>{scan.scan_name || `Scan ${scan.scan_index}`}</span>
+                                <strong>{scan.point_count.toLocaleString()} pts</strong>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <dl className="spatial-dl">
+                        <dt>SHA-256</dt><dd><code>{(analysis.source?.sha256 || dataset.checksum_sha256 || "Unavailable").slice(0, 16)}…</code></dd>
+                        {summary.dimensions_m && <><dt>E57 bounds</dt><dd>{summary.dimensions_m.width_x_m} × {summary.dimensions_m.depth_y_m} × {summary.dimensions_m.height_z_m} m</dd></>}
+                        {summary.coordinate_frame && <><dt>Frame</dt><dd>{summary.coordinate_frame}</dd></>}
+                        {stats?.demo_age_years.mean != null && <><dt>Benchmark age</dt><dd>Mean ≈ {stats.demo_age_years.mean} yr ({summary.demo_age_available_count} trees)</dd></>}
+                        {analysis.provenance_disclosures?.biometric_measurements && <><dt>Measurements</dt><dd>{analysis.provenance_disclosures.biometric_measurements}</dd></>}
+                      </dl>
+
+                      {canMutate && (
+                        <Button variant="outline" size="sm" icon={<RefreshCw size={14} />} loading={mutating} onClick={() => void handleTriggerProcessing(true)}>
+                          Reprocess dataset
+                        </Button>
+                      )}
                     </div>
-                  ))}
-                </dl>
-              )}
-            </article>
-
-            <article className="panel">
-              <div className="panel__header">
-                <h2>
-                  <Layers size={15} style={{ marginRight: 6, verticalAlign: "text-bottom" }} />
-                  E57 scan stations &amp; artifacts
-                </h2>
-                <span>{summary.scan_positions?.length ?? 0} stations</span>
-              </div>
-              <div style={{ maxHeight: "220px", overflowY: "auto" }}>
-                <dl className="spatial-dl" style={{ gridTemplateColumns: "1fr auto" }}>
-                  {(summary.scan_positions ?? []).map((scan) => (
-                    <div key={scan.scan_index} style={{ display: "contents" }}>
-                      <dt>{scan.scan_name || `Scan ${scan.scan_index}`}</dt>
-                      <dd>{scan.point_count.toLocaleString()} pts</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-              {manifest?.dataset && (
-                <p style={{ marginTop: "0.75rem", fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                  <strong>Python spatial dataset ID:</strong>{" "}
-                  <code>{typeof manifest.dataset === "string" ? manifest.dataset : manifest.dataset.dataset_id ?? dataset.spatial_dataset_id ?? "—"}</code>
-                </p>
-              )}
-              {summary.available_artifacts && summary.available_artifacts.length > 0 && (
-                <p style={{ marginTop: "0.75rem", fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                  <strong>Manifests &amp; artifacts ({summary.available_artifacts.length}):</strong>{" "}
-                  {summary.available_artifacts.join(", ")}
-                </p>
-              )}
-            </article>
+                  )}
+                </div>
+              </aside>
+            )}
           </section>
         </>
       )}
