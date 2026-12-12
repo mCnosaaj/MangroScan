@@ -159,10 +159,7 @@ export function FlightChecklistPanel({
   );
 
   const preFlightPassed = useMemo(
-    () =>
-      parsedChecklists.some(
-        (item) => item.checklistType === "pre_flight" && item.overallStatus === "passed",
-      ),
+    () => parsedChecklists.filter((item) => item.checklistType === "pre_flight").at(-1)?.overallStatus === "passed",
     [parsedChecklists],
   );
 

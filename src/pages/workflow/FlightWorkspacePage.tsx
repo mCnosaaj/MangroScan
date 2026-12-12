@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import { operationsApi } from "../../api/operations";
 import { Button } from "../../components/common/Button";
 import { LoadingState } from "../../components/common/LoadingState";
+import { Modal } from "../../components/common/Modal";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { FlightChecklistPanel, type ChecklistSubmissionPayload } from "../../components/flights/FlightChecklistPanel";
@@ -23,6 +24,8 @@ export function FlightWorkspacePage() {
   const [busy, setBusy] = useState("");
   const [editing, setEditing] = useState(false);
   const [mapVersion, setMapVersion] = useState(0);
+  const [showAbort, setShowAbort] = useState(false);
+  const [abortReason, setAbortReason] = useState("");
   const load = useCallback(() => workflowService.flight(flightSessionId, profile?.permissions ?? [])
     .then((data) => setState({ data }))
     .catch((error: unknown) => setState({ error: error instanceof Error ? error.message : "Flight unavailable" })), [flightSessionId, profile?.permissions]);
@@ -33,7 +36,8 @@ export function FlightWorkspacePage() {
   const review = value(flight, "review_status");
   const status = value(flight, "status");
   const manual = flight.flight_mode === "manual";
-  const preFlightPassed = data?.checklists.some((checklist) => value(checklist, "checklist_type") === "pre_flight" && value(checklist, "overall_status") === "passed") ?? false;
+  const latestPreflight = data?.checklists.filter((checklist) => checklist.checklist_type === "pre_flight").at(-1);
+  const preFlightPassed = latestPreflight?.overall_status === "passed";
   const capturedFiles = (data?.media.length ?? 0) + (data?.sensor_data.length ?? 0);
   const stage = data?.processing_jobs.length ? 9
     : capturedFiles > 0 ? 7
@@ -50,7 +54,11 @@ export function FlightWorkspacePage() {
     try {
       if (action === "start") await operationsApi.startFlight(flightSessionId, new Date().toISOString());
       if (action === "complete") await operationsApi.completeFlight(flightSessionId, { ended_at: new Date().toISOString() });
-      if (action === "fail") await operationsApi.failFlight(flightSessionId, "aborted", window.prompt("Reason for aborting this flight") || "Flight aborted by operator.", new Date().toISOString());
+      if (action === "fail") {
+        await operationsApi.failFlight(flightSessionId, "aborted", abortReason.trim(), new Date().toISOString());
+        setShowAbort(false);
+        setAbortReason("");
+      }
       await load();
       setMapVersion((current) => current + 1);
     } catch (error) {
@@ -80,7 +88,7 @@ export function FlightWorkspacePage() {
       eyebrow={data ? `${value(data.site, "name")} · ${value(data.mission, "code")}` : "Flight evidence"}
       title={data ? value(flight, "sortie_code") : "Flight workspace"}
       description={data ? `${value(flight, "objective")} · Pilot ${value(data.pilot, "name")}` : "Loading flight-linked operational evidence."}
-      actions={data ? <>{profile?.permissions.includes("flights.update") && status === "planned" && !editing ? <Button variant="outline" onClick={() => setEditing(true)}>Edit flight</Button> : null}{profile?.permissions.includes("flights.start") && status === "planned" && preFlightPassed && !editing ? <Button loading={busy === "start"} onClick={() => void act("start")}>Start flight</Button> : null}{profile?.permissions.includes("flights.complete") && status === "flying" ? <><Button loading={busy === "complete"} onClick={() => void act("complete")}>Complete flight</Button><Button loading={busy === "fail"} variant="danger" onClick={() => void act("fail")}>Abort flight</Button></> : null}</> : undefined}
+      actions={data ? <>{profile?.permissions.includes("flights.update") && status === "planned" && !editing ? <Button variant="outline" onClick={() => setEditing(true)}>Edit flight</Button> : null}{profile?.permissions.includes("flights.start") && status === "planned" && preFlightPassed && !editing ? <Button disabled={Boolean(busy)} loading={busy === "start"} onClick={() => void act("start")}>Start flight</Button> : null}{profile?.permissions.includes("flights.complete") && status === "flying" ? <><Button disabled={Boolean(busy)} loading={busy === "complete"} onClick={() => void act("complete")}>Complete flight</Button><Button disabled={Boolean(busy)} variant="danger" onClick={() => setShowAbort(true)}>Abort flight</Button></> : null}</> : undefined}
     />
     {state.error ? <section className="enterprise-error"><div><strong>Flight workspace could not be loaded</strong><p>{state.error}</p></div></section> : null}
     {!data && !state.error ? <LoadingState label="Loading flight evidence" rows={6}/> : null}
@@ -100,7 +108,7 @@ export function FlightWorkspacePage() {
         <aside className="mission-readings-rail flight-readings-rail">
           <article className="panel mission-reading-card"><div className="mission-reading-card__heading"><span>Flight state</span><Gauge aria-hidden="true" size={16}/></div><div className="flight-status-pair"><div><span>Lifecycle</span><StatusBadge status={status}/></div><div><span>Review</span><StatusBadge status={review}/></div></div><dl><div><dt>Pilot</dt><dd>{value(data.pilot, "name")}</dd></div><div><dt>Pre-flight</dt><dd>{preFlightPassed ? "Passed" : "Pending"}</dd></div></dl></article>
           <article className="panel mission-reading-card"><div className="mission-reading-card__heading"><span>Evidence index</span><Route aria-hidden="true" size={16}/></div><dl><div><dt>Waypoints</dt><dd>{data.waypoints.length}</dd></div><div><dt>Captured files</dt><dd>{capturedFiles}</dd></div><div><dt>Processing jobs</dt><dd>{data.processing_jobs.length}</dd></div><div><dt>Checklists</dt><dd>{data.checklists.length}</dd></div></dl></article>
-          {!preFlightPassed && status === "planned" ? <article className="panel mission-reading-card mission-reading-card--exceptions"><div className="mission-reading-card__heading"><span>Readiness exception</span><AlertTriangle aria-hidden="true" size={16}/></div><div className="mission-exception-list"><div><strong>Pre-flight checklist pending</strong><p>All required checks must pass before the flight can start.</p></div></div></article> : <article className="panel mission-reading-card"><div className="mission-reading-card__heading"><span>Captured evidence</span><FileImage aria-hidden="true" size={16}/></div><strong className="flight-evidence-total">{capturedFiles}</strong><p className="flight-evidence-copy">mission-linked media and sensor records</p></article>}
+          {!preFlightPassed && status === "planned" ? <article className="panel mission-reading-card mission-reading-card--exceptions"><div className="mission-reading-card__heading"><span>Readiness exception</span><AlertTriangle aria-hidden="true" size={16}/></div><div className="mission-exception-list"><div><strong>Pre-flight checklist {String(latestPreflight?.overall_status ?? "pending")}</strong><p>Submit a passed pre-flight checklist before starting the flight.</p></div></div></article> : <article className="panel mission-reading-card"><div className="mission-reading-card__heading"><span>Captured evidence</span><FileImage aria-hidden="true" size={16}/></div><strong className="flight-evidence-total">{capturedFiles}</strong><p className="flight-evidence-copy">mission-linked media and sensor records</p></article>}
         </aside>
       </section>
 
@@ -137,5 +145,15 @@ export function FlightWorkspacePage() {
         </section>
       )}
     </> : null}
+    <Modal open={showAbort} title="Abort flight" onClose={() => { if (!busy) { setShowAbort(false); setAbortReason(""); } }}>
+      <form onSubmit={(event) => { event.preventDefault(); if (abortReason.trim() && !busy) void act("fail"); }}>
+        <label className="field"><span>Reason for aborting</span><textarea required maxLength={5000} rows={4} value={abortReason} onChange={(event) => setAbortReason(event.target.value)} /></label>
+        {state.error && <p className="app-field__error" role="alert">{state.error}</p>}
+        <div className="journey-footer">
+          <Button variant="ghost" type="button" disabled={Boolean(busy)} onClick={() => { setShowAbort(false); setAbortReason(""); }}>Cancel</Button>
+          <Button variant="danger" type="submit" disabled={!abortReason.trim()} loading={busy === "fail"}>Confirm abort</Button>
+        </div>
+      </form>
+    </Modal>
   </div>;
 }

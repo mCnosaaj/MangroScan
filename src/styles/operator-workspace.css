@@ -1,0 +1,139 @@
+.operator-layout {
+  display: grid;
+  grid-template-columns: minmax(12rem, 15rem) minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.operator-assignments,
+.operator-mission {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 1rem;
+  min-width: 0;
+}
+
+.operator-assignments h2,
+.operator-flight h2,
+.operator-coverage h2,
+.operator-captures h3 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.operator-mission > *,
+.operator-flight > *,
+.operator-captures > * {
+  margin-block: 0;
+}
+
+.operator-mission,
+.operator-flight,
+.operator-captures {
+  display: grid;
+  gap: .85rem;
+  justify-items: start;
+}
+
+.operator-assignments ul,
+.operator-captures ul,
+.operator-sensors {
+  margin: .65rem 0 0;
+  padding: 0;
+  list-style: none;
+  width: 100%;
+}
+
+.operator-assignments button {
+  display: grid;
+  gap: .2rem;
+  width: 100%;
+  min-height: 44px;
+  padding: .55rem .75rem;
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  color: inherit;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+}
+
+.operator-assignments button[aria-current="true"] {
+  background: var(--surface-muted);
+  border-color: var(--border);
+  color: var(--primary);
+}
+
+.operator-assignments button span,
+.operator-section-heading p,
+.operator-coverage p,
+.operator-sensors span {
+  font-size: .8rem;
+  color: var(--text-muted);
+}
+
+.operator-section-heading,
+.operator-actions,
+.operator-sensors li,
+.operator-captures li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .45rem .85rem;
+  width: 100%;
+}
+
+.operator-actions {
+  justify-content: start;
+}
+
+.operator-section-heading h2,
+.operator-section-heading p,
+.operator-coverage p {
+  margin: 0;
+}
+
+.operator-coverage {
+  display: grid;
+  gap: .5rem;
+  width: 100%;
+}
+
+.operator-flight,
+.operator-captures {
+  border-top: 1px solid var(--border);
+  padding-top: .85rem;
+  width: 100%;
+}
+
+.operator-readiness {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: .5rem 1rem;
+  width: 100%;
+}
+
+.operator-readiness dt {
+  color: var(--text-muted);
+  font-size: .8rem;
+}
+
+.operator-readiness dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.operator-sensors li,
+.operator-captures li {
+  padding-block: .5rem;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 800px) {
+  .operator-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
