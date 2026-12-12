@@ -130,6 +130,55 @@ try {
       assert.equal(attempts, 3);
       if (capture) await page.screenshot({ path: join(capture, "register-receipt-390.png"), fullPage: true });
     }
+
+    const searches = [];
+    await page.route("**/registration/options**", (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      searches.push(params.get("q"));
+      assert.equal(params.get("limit"), "20");
+      const organization = { organization_id: "organization-browser-1", organization_name: "Estuary Research Institute", organization_type: "academic" };
+      return route.fulfill({ json: { data: {
+        organizations: params.get("q") === "Estuary" ? [organization] : [],
+        roles: [{ role_code: "researcher", role_name: "Researcher" }],
+        departments: ["Field Research"],
+      } } });
+    });
+    await page.route("**/auth/register", (route) => {
+      const request = route.request().postDataJSON();
+      assert.equal(request.organization_id, "organization-browser-1");
+      assert.equal(request.role_code, "researcher");
+      return route.fulfill({ status: 201, json: { data: {
+        registration_id: "membership-browser-1", organization_name: "Estuary Research Institute", email: request.email, status: "pending",
+      } } });
+    });
+
+    await page.goto(`${base}/register-user`);
+    const search = page.getByRole("combobox", { name: "Organization" });
+    await search.waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
+    if (capture) await page.screenshot({ path: join(capture, `register-user-${width}.png`), fullPage: true });
+    if (width === 390) {
+      await search.fill("No matching institution");
+      await page.getByRole("status").filter({ hasText: "No eligible organizations" }).waitFor();
+      await search.fill("Est");
+      await search.fill("Estuary");
+      await page.getByRole("option", { name: "Estuary Research Institute" }).waitFor();
+      assert.ok(!searches.includes("Est"));
+      await search.press("ArrowDown");
+      await search.press("Enter");
+      assert.equal(await search.inputValue(), "Estuary Research Institute");
+      await page.getByLabel("Department", { exact: true }).fill("Field Research");
+      await page.getByLabel("Requested role").selectOption("researcher");
+      await page.getByLabel("First name").fill("Alex");
+      await page.getByLabel("Last name").fill("Example");
+      await page.getByLabel("Username").fill("alex.example");
+      await page.getByLabel("Work email address").fill("alex@example.test");
+      await page.getByLabel("Password", { exact: true }).fill("Testing42!");
+      await page.getByLabel("Confirm password", { exact: true }).fill("Testing42!");
+      await page.getByRole("button", { name: "Submit membership request" }).click();
+      await page.getByRole("heading", { name: "Pending administrator review" }).waitFor();
+      assert.match(await page.locator(".application-summary").innerText(), /membership-browser-1/);
+    }
     await page.close();
   }
 

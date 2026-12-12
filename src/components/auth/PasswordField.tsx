@@ -9,6 +9,8 @@ interface PasswordFieldProps {
   minLength?: number;
   required?: boolean;
   disabled?: boolean;
+  name?: string;
+  error?: string;
 }
 
 export function PasswordField({
@@ -19,20 +21,26 @@ export function PasswordField({
   minLength,
   required = true,
   disabled = false,
+  name,
+  error,
 }: PasswordFieldProps) {
-  const inputId = useId();
+  const fieldId = useId();
+  const inputId = name ?? fieldId;
   const [visible, setVisible] = useState(false);
-  const toggleLabel = visible ? "Hide password" : "Show password";
+  const toggleLabel = (visible ? "Hide " : "Show ") + label.toLowerCase();
 
   return (
     <div className="field password-control">
       <label htmlFor={inputId}>{label}</label>
       <div className="password-field">
         <input
+          aria-describedby={error ? `${inputId}-error` : undefined}
+          aria-invalid={error ? true : undefined}
           autoComplete={autoComplete}
           disabled={disabled}
           id={inputId}
           minLength={minLength}
+          name={name}
           required={required}
           type={visible ? "text" : "password"}
           value={value}
@@ -49,6 +57,7 @@ export function PasswordField({
           {visible ? <EyeOff size={17} /> : <Eye size={17} />}
         </button>
       </div>
+      {error && <span className="app-field__error" id={`${inputId}-error`} role="alert">{error}</span>}
     </div>
   );
 }

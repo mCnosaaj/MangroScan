@@ -249,6 +249,66 @@
 .application-panel details { padding-block: var(--space-2); }
 .application-panel summary { cursor: pointer; }
 
+.membership-form > fieldset > legend {
+  margin-bottom: var(--space-3);
+  padding: 0;
+  font-size: 1.0625rem;
+  font-weight: 650;
+}
+
+.membership-form > fieldset + fieldset {
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-6);
+  padding-top: var(--space-3);
+}
+
+.organization-search > input { width: 100%; }
+.organization-search > small { display: block; margin-top: var(--space-2); }
+
+.organization-selected {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.organization-results {
+  margin-top: var(--space-2);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.organization-results p { margin: 0; padding: var(--space-3); }
+.organization-search-error > .button { margin: 0 var(--space-3) var(--space-3); }
+
+.organization-results ul {
+  max-height: 230px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.organization-results li {
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.organization-results li:last-child { border-bottom: 0; }
+.organization-results li[aria-selected="true"],
+.organization-results li:hover { background: var(--primary-soft); }
+
 @media (max-width: 760px) {
   .access-page--sign-in {
     display: block;

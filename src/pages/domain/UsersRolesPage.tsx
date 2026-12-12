@@ -16,11 +16,9 @@ import {
   useState,
 } from "./shared";
 import type { FormEvent } from "react";
-import { Check, UserCheck, X } from "lucide-react";
 import {
   adminAccessApi,
   type RoleResource,
-  type UserRegistrationRequestResource,
   type UserResource,
 } from "../../api/adminAccess";
 import { ApiError } from "../../api/client";
@@ -32,6 +30,7 @@ import { LoadingState } from "../../components/common/LoadingState";
 import { AppToolbar } from "../../components/common/AppToolbar";
 import { ImageUploadField } from "../../components/common/ImageUploadField";
 import { PasswordField } from "../../components/auth/PasswordField";
+import { MembershipRequests } from "./MembershipRequests";
 
 const ACCOUNT_STATUSES = ["active", "inactive"] as const;
 
@@ -57,7 +56,6 @@ export function UsersRolesPage() {
   const { profile: currentProfile } = useAuth();
   const [records, setRecords] = useState<Profile[]>([]);
   const [rolesList, setRolesList] = useState<RoleResource[]>([]);
-  const [registrations, setRegistrations] = useState<UserRegistrationRequestResource[]>([]);
   const [activeTab, setActiveTab] = useState<"accounts" | "registrations">("accounts");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -73,9 +71,11 @@ export function UsersRolesPage() {
   const [deletingUser, setDeletingUser] = useState<Profile | null>(null);
   const [deletingBusy, setDeletingBusy] = useState(false);
   const [resendingUserId, setResendingUserId] = useState<string | null>(null);
-  const [reviewOverrides, setReviewOverrides] = useState<Record<string, { role_code: string; department: string }>>({});
-  const [reviewingId, setReviewingId] = useState<string | null>(null);
   const isAdmin = canManageAccounts(currentProfile?.role);
+  const canReviewMembership = currentProfile?.permissions.includes("users.manage") ?? false;
+  const canGrantAdmin = (currentProfile?.permissions.includes("organizations.manage") ?? false)
+    && (currentProfile?.permissions.includes("roles.manage") ?? false);
+  const showMembership = activeTab === "registrations" && canReviewMembership;
 
   const filtered = records.filter((record) =>
     `${record.name} ${record.username ?? ""} ${record.email} ${record.organization} ${record.department ?? ""} ${record.role ?? ""} ${record.status}`
@@ -83,25 +83,6 @@ export function UsersRolesPage() {
       .includes(query.toLowerCase()),
   );
   const visible = filtered.slice((page - 1) * pageSize, page * pageSize);
-  const pendingRegistrations = registrations.filter((r) => r.status === "pending");
-
-  const reloadRegistrations = async () => {
-    if (!isAdmin) return;
-    try {
-      const items = await adminAccessApi.listUserRegistrations();
-      setRegistrations(items);
-      const nextOverrides: Record<string, { role_code: string; department: string }> = {};
-      for (const req of items) {
-        nextOverrides[req.registration_id] = {
-          role_code: req.requested_role_code,
-          department: req.requested_department,
-        };
-      }
-      setReviewOverrides(nextOverrides);
-    } catch {
-      // Keep non-fatal if registration table hasn't been populated yet.
-    }
-  };
 
   const reload = async () => {
     try {
@@ -111,7 +92,6 @@ export function UsersRolesPage() {
     } catch {
       setError("Could not load users from the MangroScan API.");
     }
-    await reloadRegistrations();
   };
 
   useEffect(() => {
@@ -210,50 +190,6 @@ export function UsersRolesPage() {
     }
   };
 
-  const approveRegistration = async (req: UserRegistrationRequestResource) => {
-    const override = reviewOverrides[req.registration_id] ?? {
-      role_code: req.requested_role_code,
-      department: req.requested_department,
-    };
-    if (!override.role_code.trim() || !override.department.trim()) {
-      setError("Both role and department are required to approve a registration.");
-      return;
-    }
-    setReviewingId(req.registration_id);
-    setError(null);
-    try {
-      await adminAccessApi.approveUserRegistration(req.registration_id, {
-        role_code: override.role_code.trim(),
-        department: override.department.trim(),
-      });
-      showToast(`Approved account for ${req.email}.`, "success");
-      await reload();
-    } catch (failure) {
-      const msg = formatApiError(failure, "Could not approve registration.");
-      setError(msg);
-      showToast(msg, "error");
-    } finally {
-      setReviewingId(null);
-    }
-  };
-
-  const rejectRegistration = async (req: UserRegistrationRequestResource) => {
-    const reason = window.prompt(`Optional reason for rejecting ${req.first_name} ${req.last_name}:`) ?? undefined;
-    setReviewingId(req.registration_id);
-    setError(null);
-    try {
-      await adminAccessApi.rejectUserRegistration(req.registration_id, reason?.trim() || undefined);
-      showToast(`Rejected registration for ${req.email}.`, "info");
-      await reload();
-    } catch (failure) {
-      const msg = formatApiError(failure, "Could not reject registration.");
-      setError(msg);
-      showToast(msg, "error");
-    } finally {
-      setReviewingId(null);
-    }
-  };
-
   const confirmDeleteUser = async () => {
     if (!deletingUser) return;
     setDeletingBusy(true);
@@ -275,145 +211,26 @@ export function UsersRolesPage() {
   return (
     <div className="page access-management-page">
       <PageHeader
-        description="Manage MangroScan accounts, departments, lifecycle state, and registration approvals."
-        eyebrow="Access administration"
-        title="Users and role-based access"
+        title={showMembership ? "Membership requests" : "User accounts"}
+        actions={isAdmin && !showMembership ? <Button icon={<Plus size={17} />} onClick={() => setInviting(true)}>Create user</Button> : undefined}
       />
-      <AppToolbar
-        onSearchChange={(value) => { setQuery(value); setPage(1); }}
-        searchPlaceholder="Search users, usernames, departments, roles, or status"
-        searchValue={query}
-        actions={
-          <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            {isAdmin ? (
-              <>
-                <Button
-                  variant={activeTab === "accounts" ? "primary" : "outline"}
-                  onClick={() => setActiveTab("accounts")}
-                >
-                  User accounts ({records.length})
-                </Button>
-                <Button
-                  icon={<UserCheck size={16} />}
-                  variant={activeTab === "registrations" ? "primary" : "outline"}
-                  onClick={() => setActiveTab("registrations")}
-                >
-                  Registrations ({pendingRegistrations.length} pending)
-                </Button>
-                <Button icon={<Plus size={17} />} onClick={() => setInviting(true)}>Create user</Button>
-              </>
-            ) : null}
-          </div>
-        }
-      />
-
+      {canReviewMembership && (
+        <nav className="membership-review-actions" aria-label="Access administration">
+          <Button aria-pressed={!showMembership} variant={showMembership ? "ghost" : "outline"} onClick={() => setActiveTab("accounts")}>Accounts</Button>
+          <Button aria-pressed={showMembership} variant={showMembership ? "outline" : "ghost"} onClick={() => setActiveTab("registrations")}>Membership requests</Button>
+        </nav>
+      )}
+      {!showMembership && (
+        <AppToolbar
+          onSearchChange={(value) => { setQuery(value); setPage(1); }}
+          searchPlaceholder="Search users, usernames, departments, roles, or status"
+          searchValue={query}
+        />
+      )}
       {error && <p className="error-message" role="alert"><AlertTriangle size={16} /> {error}</p>}
 
-      {activeTab === "registrations" && isAdmin ? (
-        <section className="panel table-panel" data-testid="registration-approvals-panel">
-          <div className="table-meta">
-            <span>{pendingRegistrations.length} pending approval · {registrations.length} total requests</span>
-            <span>Administrators verify organization, department, and role before activating an account</span>
-          </div>
-          <div className="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Applicant</th>
-                  <th>Organization</th>
-                  <th>Department</th>
-                  <th>Role</th>
-                  <th>Status</th>
-                  <th>Submitted</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {registrations.length === 0 ? (
-                  <tr><td colSpan={7}>No user registration requests found.</td></tr>
-                ) : registrations.map((req) => {
-                  const override = reviewOverrides[req.registration_id] ?? {
-                    role_code: req.requested_role_code,
-                    department: req.requested_department,
-                  };
-                  const busy = reviewingId === req.registration_id;
-                  return (
-                    <tr key={req.registration_id}>
-                      <td>
-                        <strong>{req.first_name} {req.last_name}</strong>
-                        <small className="table-subtext">@{req.username} · {req.email}</small>
-                      </td>
-                      <td>{req.organization_name ?? req.organization_id}</td>
-                      <td>
-                        {req.status === "pending" ? (
-                          <input
-                            aria-label={`Department for ${req.email}`}
-                            list="mangroscan-departments-list"
-                            required
-                            value={override.department}
-                            onChange={(e) => setReviewOverrides((prev) => ({
-                              ...prev,
-                              [req.registration_id]: { ...override, department: e.target.value },
-                            }))}
-                          />
-                        ) : req.requested_department}
-                      </td>
-                      <td>
-                        {req.status === "pending" ? (
-                          <select
-                            aria-label={`Requested role for ${req.email}`}
-                            value={override.role_code}
-                            onChange={(e) => setReviewOverrides((prev) => ({
-                              ...prev,
-                              [req.registration_id]: { ...override, role_code: e.target.value },
-                            }))}
-                          >
-                            {assignableRoles.map((rc) => (
-                              <option key={rc} value={rc}>{rc.replaceAll("_", " ")}</option>
-                            ))}
-                          </select>
-                        ) : req.requested_role_code.replaceAll("_", " ")}
-                      </td>
-                      <td><StatusBadge status={req.status} /></td>
-                      <td>{req.created_at ? formatDateTime(req.created_at) : "—"}</td>
-                      <td>
-                        {req.status === "pending" ? (
-                          <div style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-                            <Button
-                              disabled={busy}
-                              icon={<Check size={14} />}
-                              size="sm"
-                              variant="success"
-                              onClick={() => void approveRegistration(req)}
-                            >
-                              {busy ? "Working…" : "Approve"}
-                            </Button>
-                            <Button
-                              disabled={busy}
-                              icon={<X size={14} />}
-                              size="sm"
-                              variant="danger"
-                              onClick={() => void rejectRegistration(req)}
-                            >
-                              Reject
-                            </Button>
-                          </div>
-                        ) : (
-                          <small className="table-subtext">
-                            {req.reviewer_name ? `Reviewed by ${req.reviewer_name}` : req.status}
-                          </small>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <datalist id="mangroscan-departments-list">
-            {DEPARTMENT_OPTIONS.map((d) => <option key={d} value={d} />)}
-          </datalist>
-        </section>
+      {showMembership ? (
+        <MembershipRequests canGrantAdmin={canGrantAdmin} onApproved={isAdmin ? reload : undefined} />
       ) : (
         <section className="panel table-panel">
           <div className="table-meta">
@@ -521,7 +338,7 @@ export function UsersRolesPage() {
         </section>
       )}
 
-      <section className="panel">
+      {!showMembership && <section className="panel">
         <div className="panel__header">
           <div><span className="eyebrow">Effective access</span><h2>Permission matrix</h2></div>
         </div>
@@ -537,7 +354,7 @@ export function UsersRolesPage() {
         <p className="prototype-note">
           <ShieldCheck size={17} /> Accounts and effective permissions are enforced by authorization policies.
         </p>
-      </section>
+      </section>}
 
       <InviteUserModal
         assignableRoles={assignableRoles}

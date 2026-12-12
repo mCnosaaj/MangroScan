@@ -93,7 +93,7 @@ export interface AuthApi {
   activateAccount(input: { token: string; email: string; password: string; passwordConfirmation: string }): Promise<null>;
   permissions(): Promise<AuthAccess>;
   registerOrganization(input: OrganizationRegistrationPayload): Promise<OrganizationRegistrationResult>;
-  getRegistrationOptions(): Promise<RegistrationOptions>;
+  getRegistrationOptions(search?: string, signal?: AbortSignal): Promise<RegistrationOptions>;
   registerUser(input: UserRegistrationPayload): Promise<UserRegistrationResult>;
 }
 
@@ -151,10 +151,10 @@ export function createAuthApi(client: ApiClient): AuthApi {
         { method: "POST", auth: false, body: input },
       )).data;
     },
-    async getRegistrationOptions() {
+    async getRegistrationOptions(search, signal) {
       return (await client.request<ApiEnvelope<RegistrationOptions>>(
         "/registration/options",
-        { method: "GET", auth: false },
+        { method: "GET", auth: false, ...(search === undefined ? {} : { query: { q: search, limit: 20 } }), ...(signal ? { signal } : {}) },
       )).data;
     },
     async registerUser(input) {
