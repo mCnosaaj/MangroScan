@@ -402,6 +402,7 @@ export function SpatialWorkspaceMap({
   isFiltered = false,
   onResetFilters,
   showSingleMarkerLabel = false,
+  showDetectionLegend = true,
 }: {
   layers: SpatialLayer[];
   height?: number;
@@ -410,6 +411,7 @@ export function SpatialWorkspaceMap({
   isFiltered?: boolean;
   onResetFilters?: () => void;
   showSingleMarkerLabel?: boolean;
+  showDetectionLegend?: boolean;
 }) {
   const [interactionEnabled, setInteractionEnabled] = useState(false);
   const [mapReady, setMapReady] = useState(false);
@@ -608,7 +610,7 @@ export function SpatialWorkspaceMap({
         </div>
       )}
 
-      <aside aria-label="Map legend" className="spatial-map-legend" data-testid="spatial-map-legend">
+      {showDetectionLegend && <aside aria-label="Map legend" className="spatial-map-legend" data-testid="spatial-map-legend">
         <div className="spatial-map-legend__item">
           <span className="spatial-legend-dot spatial-legend-dot--exact" />
           <span>Exact detection</span>
@@ -623,7 +625,7 @@ export function SpatialWorkspaceMap({
             <span>Overlapping cluster (click to expand)</span>
           </div>
         )}
-      </aside>
+      </aside>}
 
       <MapInteractionGuard
         enabled={interactionEnabled}

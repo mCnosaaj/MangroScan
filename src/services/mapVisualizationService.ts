@@ -3,8 +3,21 @@ import { operationsApi } from "../api/operations";
 import { resultsApi } from "../api/results";
 import { mediaApi } from "../api/media";
 import type { PermissionCode } from "../lib/authz";
+import type { FlightWaypoint } from "../api/operations";
 import { queryClient } from "../lib/queryClient";
 import { queryKeys, STALE_TIME } from "../lib/queryKeys";
+
+function plannedRoute(waypoints: FlightWaypoint[], flightCode: string) {
+ const ordered = [...waypoints].sort((a, b) => a.sequence_no - b.sequence_no);
+ const locations = ordered.map((waypoint, index) => ({
+  type: "Feature", geometry: waypoint.location, properties: { name: `Waypoint ${index + 1}`, flight_code: flightCode, sequence_no: waypoint.sequence_no },
+ }));
+ const route = ordered.length > 1 ? {
+  type: "Feature", geometry: { type: "LineString", coordinates: ordered.map((waypoint) => waypoint.location.coordinates) },
+  properties: { name: "Planned route", flight_code: flightCode },
+ } : null;
+ return { route, locations };
+}
 
 export const mapVisualizationService = {
  site: async (id: string) => {
@@ -56,10 +69,28 @@ export const mapVisualizationService = {
     plots:plots.map((plot)=>({type:"Feature",geometry:plot.plot_geom,properties:{name:plot.plot_name??plot.plot_code}})),
     trees:trees.features,
    },
-    flights:flights.map((flight,index)=>{const waypoints=flightDetails[index]?.waypoints??[];return {...flight,route:waypoints.length>1?{type:"Feature",geometry:{type:"LineString",coordinates:waypoints.map((waypoint)=>waypoint.location.coordinates)},properties:{flight_code:flight.flight_code}}:null,waypoints:waypoints.map((waypoint)=>({type:"Feature",geometry:waypoint.location,properties:{flight_code:flight.flight_code,sequence_no:waypoint.sequence_no}}))};}),coverage:[],recapture_areas:[],
+   flights: flights.map((flight, index) => {
+    const route = plannedRoute(flight.flight_mode === "autonomous" ? flightDetails[index]?.waypoints ?? [] : [], flight.flight_code);
+    return { ...flight, route: route.route, waypoints: route.locations };
+   }),
+   coverage: detail.mission.planned_coverage ? [{ type: "Feature", geometry: detail.mission.planned_coverage, properties: { name: "Planned mission coverage" } }] : [],
+   recapture_areas: [],
    media:media.filter((item)=>item.capture_location).map((item)=>({type:"Feature",geometry:item.capture_location,properties:{media_asset_id:item.media_asset_id,file_name:item.file_name}})),
   };
  },
- flight:async(id:string)=>{const[detail,media]=await Promise.all([operationsApi.getFlight(id),mediaApi.listMedia(id,{per_page:100})]);return{waypoints:[],captures:media.filter((item)=>item.capture_location).map((item)=>({type:"Feature",geometry:item.capture_location,properties:{media_asset_id:item.media_asset_id,file_name:item.file_name}})),takeoff:detail.flight.takeoff_location,landing:detail.flight.landing_location,plots:[],recapture_areas:[]};},
+ flight: async (id: string, permissions: readonly PermissionCode[]) => {
+  const detail = await operationsApi.getFlight(id);
+  const [mission, media] = await Promise.all([
+   operationsApi.getMission(detail.flight.mission_id),
+   permissions.includes("media.read") ? mediaApi.listMedia(id, { per_page: 100 }) : Promise.resolve([]),
+  ]);
+  const route = plannedRoute(detail.flight.flight_mode === "autonomous" ? detail.waypoints : [], detail.flight.flight_code);
+  return {
+   waypoints: route.route ? [route.route, ...route.locations] : route.locations,
+   coverage: mission.mission.planned_coverage ? [{ type: "Feature", geometry: mission.mission.planned_coverage, properties: { name: "Planned mission coverage" } }] : [],
+   captures: media.filter((item) => item.capture_location).map((item) => ({ type: "Feature", geometry: item.capture_location, properties: { media_asset_id: item.media_asset_id, file_name: item.file_name } })),
+   takeoff: detail.flight.takeoff_location, landing: detail.flight.landing_location, plots: [], recapture_areas: [],
+  };
+ },
  results:(id:string)=>resultsApi.getTreeGeoJson(id),
 };

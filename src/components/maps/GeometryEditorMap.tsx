@@ -169,9 +169,14 @@ export function GeometryEditorMap({
         <CaptureClicks enabled={interactionEnabled && (mode !== "polygon" || drawing)} onPoint={add} />
         {collection.features.length > 0 && <GeoJSON data={collection} key={contextKey}
           pointToLayer={(_, position) => L.circleMarker(position, { radius: 6, color: "#ffffff", fillColor: "#126b4b", fillOpacity: 1 })}
-          style={(feature) => feature?.properties?.selected
-            ? { color: "#126b4b", fillColor: "#72b08f", fillOpacity: .24, weight: 3, dashArray: "7 4" }
-            : { color: "#678278", fillColor: "#dbe9e2", fillOpacity: .12, weight: 2 }} />}
+          style={(feature) => {
+            if (["exclusion", "no_fly_zone"].includes(feature?.properties?.boundary_type)) {
+              return { color: "#ad363b", fillColor: "#d68287", fillOpacity: .25, weight: 2, dashArray: "6 5" };
+            }
+            return feature?.properties?.selected
+              ? { color: "#126b4b", fillColor: "#72b08f", fillOpacity: .24, weight: 3, dashArray: "7 4" }
+              : { color: "#678278", fillColor: "#dbe9e2", fillOpacity: .12, weight: 2 };
+          }} />}
         {latLngs.length > 1 && (mode === "polygon" && polygonClosed
           ? <Polygon color="#126b4b" fillColor="#72b08f" fillOpacity={.24} positions={latLngs} interactive={false} />
           : <Polyline color={mode === "polygon" && value.length >= 3 && problem ? "#b42328" : "#126b4b"}

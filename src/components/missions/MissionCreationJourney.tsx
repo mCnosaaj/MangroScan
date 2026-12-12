@@ -42,6 +42,7 @@ import { LoadingState } from "../common/LoadingState";
 import { GeometryEditorMap } from "../maps/GeometryEditorMap";
 import { SpatialWorkspaceMap, type SpatialLayer } from "../maps/SpatialWorkspaceMap";
 import { generateUuid } from "../../utils/uuid";
+import { polygonProblem } from "../../utils/surveyGeometry";
 
 const steps = [
   { label: "Select Survey Site", icon: MapPinned },
@@ -50,8 +51,8 @@ const steps = [
   { label: "Assign Team", icon: Users },
   { label: "Drone & Sensors", icon: Plane },
   { label: "Assign Batteries", icon: BatteryCharging },
-  { label: "Plan Sorties", icon: CalendarClock },
-  { label: "Review & Create", icon: ShieldCheck },
+  { label: "Plan flights", icon: CalendarClock },
+  { label: "Review and create", icon: ShieldCheck },
 ];
 
 interface SortieDraft {
@@ -62,6 +63,7 @@ interface SortieDraft {
   drone_id: string;
   planned_start: string;
   altitude_m: string;
+  speed_mps: string;
   flight_mode: "autonomous" | "manual";
   route: Coordinate[];
 }
@@ -74,7 +76,8 @@ const newSortie = (): SortieDraft => ({
   drone_id: "",
   planned_start: "",
   altitude_m: "45",
-  flight_mode: "autonomous",
+  speed_mps: "",
+  flight_mode: "manual",
   route: [],
 });
 
@@ -181,6 +184,8 @@ export function MissionCreationJourney({
     sortie_planned_start?: boolean;
   }>({});
   const [coverage, setCoverage] = useState<Coordinate[]>([]);
+  const [coverageRings, setCoverageRings] = useState<number[][][]>([]);
+  const [coverageConfirmed, setCoverageConfirmed] = useState(false);
   const [coverageSource, setCoverageSource] = useState<"researcher_map" | "monitoring_plots">("researcher_map");
   const [selectedPlots, setSelectedPlots] = useState<string[]>([]);
   const [researcherId, setResearcherId] = useState("");
@@ -353,6 +358,15 @@ export function MissionCreationJourney({
     }))),
     [selectedPlots, site],
   );
+  const coverageGeometry = useMemo(() => {
+    if (polygonProblem(coverage)) return null;
+    const outline = polygonFromCoordinates(coverage);
+    return { ...outline, coordinates: [...outline.coordinates, ...coverageRings] };
+  }, [coverage, coverageRings]);
+  const coverageFeature = useMemo(() => coverageGeometry
+    ? feature(coverageGeometry, { name: "Mission coverage", selected: true }) : null, [coverageGeometry]);
+  const exclusions = useMemo(() => contextFeatures.filter((item) => "boundary_type" in item.properties && item.properties.boundary_type === "exclusion"), [contextFeatures]);
+  const sortieContext = useMemo(() => coverageFeature ? [coverageFeature, ...exclusions] : contextFeatures, [coverageFeature, contextFeatures, exclusions]);
   const selectedDrone = options?.drones.find((drone) => drone.drone_id === droneId);
 
   useEffect(() => {
@@ -379,6 +393,8 @@ export function MissionCreationJourney({
       longitude: coords.longitude,
     }));
     setCoverage([]);
+    setCoverageRings([]);
+    setCoverageConfirmed(false);
     setCoverageSource("researcher_map");
     setSelectedPlots([]);
     setSorties([]);
@@ -386,10 +402,12 @@ export function MissionCreationJourney({
   };
 
   const useMainBoundary = () => {
-    const boundary = site?.boundaries.find((candidate) => candidate.boundary_type === "main") ?? site?.boundaries[0];
+    const boundary = site?.boundaries.find((candidate) => candidate.boundary_type === "main");
     const ring = boundary?.geometry.coordinates[0];
-    if (ring) {
+    if (boundary && ring) {
       setCoverage(ring.slice(0, -1).map(([longitude, latitude]) => [longitude, latitude] as Coordinate));
+      setCoverageRings(boundary.geometry.coordinates.slice(1));
+      setCoverageConfirmed(true);
       setCoverageSource("researcher_map");
       clearFieldError("coverage");
     }
@@ -400,6 +418,8 @@ export function MissionCreationJourney({
     const nextCoverage = plotCoverage(site, selectedPlots);
     if (nextCoverage.length >= 3) {
       setCoverage(nextCoverage);
+      setCoverageRings([]);
+      setCoverageConfirmed(false);
       setCoverageSource("monitoring_plots");
       clearFieldError("coverage");
     }
@@ -415,11 +435,18 @@ export function MissionCreationJourney({
       ? { valid: false, error: MISSION_VALIDATION_MESSAGES.invalidDateTime, isoLocal: undefined }
       : parseSurveyDateTime(sortie.planned_start);
     if (!startCheck.valid && startCheck.error) nextErrors.planned_start = startCheck.error;
-    const altitude = Number(sortie.altitude_m);
-    if (!sortie.altitude_m.trim() || !Number.isFinite(altitude) || altitude <= 0) {
-      nextErrors.altitude_m = "Altitude must be a positive number.";
+    if (sorties.some((item) => item.localId !== sortie.localId && item.sortie_code.trim().toUpperCase() === sortie.sortie_code.trim().toUpperCase())) {
+      nextErrors.sortie_code = "Use a different code for each flight.";
     }
-    if (sortie.route.length < 2) nextErrors.route = MISSION_VALIDATION_MESSAGES.required;
+    if (sortie.flight_mode === "autonomous") {
+      const altitude = Number(sortie.altitude_m);
+      const speed = Number(sortie.speed_mps);
+      if (!Number.isFinite(altitude) || altitude <= 0 || altitude > 999999.99) nextErrors.altitude_m = "Enter a positive altitude in meters.";
+      if (sortie.speed_mps && (!Number.isFinite(speed) || speed <= 0 || speed > 999999.99)) nextErrors.speed_mps = "Enter a positive speed in meters per second.";
+      if (sortie.route.length > 1000 || new Set(sortie.route.map((point) => point.join(","))).size < 2) {
+        nextErrors.route = "Add between 2 and 1,000 waypoints with at least two distinct locations.";
+      }
+    }
 
     if (Object.keys(nextErrors).length > 0) {
       setSortieErrors(nextErrors);
@@ -432,7 +459,9 @@ export function MissionCreationJourney({
     };
     setSortieErrors({});
     clearFieldError("sorties");
-    setSorties((current) => [...current, normalizedSortie]);
+    setSorties((current) => current.some((item) => item.localId === sortie.localId)
+      ? current.map((item) => item.localId === sortie.localId ? normalizedSortie : item)
+      : [...current, normalizedSortie]);
     setSortie({
       ...newSortie(),
       operator_user_id: operatorId,
@@ -466,7 +495,7 @@ export function MissionCreationJourney({
         if (msg) nextErrors[key] = msg;
       });
     } else if (targetStep === 2) {
-      if (coverage.length < 3) nextErrors.coverage = MISSION_VALIDATION_MESSAGES.required;
+      if (!coverageGeometry || !coverageConfirmed) nextErrors.coverage = "Close and confirm the survey coverage.";
     } else if (targetStep === 3) {
       if (!researcherId) nextErrors.researcherId = MISSION_VALIDATION_MESSAGES.required;
       if (!operatorId) nextErrors.operatorId = MISSION_VALIDATION_MESSAGES.required;
@@ -497,25 +526,26 @@ export function MissionCreationJourney({
 
   const reviewLayers = useMemo<SpatialLayer[]>(() => {
     const layers = siteLayers(site);
-    if (coverage.length >= 3) {
+    if (coverageFeature) {
       layers.push({
         id: "mission",
         label: "Planned mission coverage",
-        features: [feature(polygonFromCoordinates(coverage), { name: details.mission_code })],
+        features: [coverageFeature],
       });
     }
-    if (sorties.length) {
+    const autonomous = sorties.filter((item) => item.flight_mode === "autonomous");
+    if (autonomous.length) {
       layers.push({
         id: "flight",
         label: "Planned sortie routes",
-        features: sorties.map((item) => feature(
+        features: autonomous.map((item) => feature(
           { type: "LineString", coordinates: item.route },
           { name: item.sortie_code },
         )),
       });
     }
     return layers;
-  }, [coverage, details.mission_code, site, sorties]);
+  }, [coverageFeature, site, sorties]);
 
   const createMission = async () => {
     setSaveState({ saving: false, error: "" });
@@ -561,7 +591,7 @@ export function MissionCreationJourney({
       return;
     }
 
-    if (coverage.length < 3 || !researcherId || !operatorId || !specialistId || !droneId || sorties.length === 0) {
+    if (!coverageGeometry || !coverageConfirmed || !researcherId || !operatorId || !specialistId || !droneId || sorties.length === 0) {
       setSaveState({ saving: false, error: MISSION_VALIDATION_MESSAGES.required });
       return;
     }
@@ -588,7 +618,7 @@ export function MissionCreationJourney({
         priority: details.priority,
         notes: details.notes,
         coverage_target_ha: details.coverage_target_ha ? Number(details.coverage_target_ha) : undefined,
-        coverage: { geometry: polygonFromCoordinates(coverage), source: coverageSource },
+        coverage: { geometry: coverageGeometry, source: coverageSource },
         excluded_areas: [],
         plot_ids: selectedPlots,
         team,
@@ -601,10 +631,10 @@ export function MissionCreationJourney({
           operator_user_id: item.operator_user_id,
           drone_id: item.drone_id,
           planned_start: item.planned_start,
-          altitude_m: Number(item.altitude_m),
+          altitude_m: item.flight_mode === "autonomous" ? Number(item.altitude_m) : undefined,
+          speed_mps: item.flight_mode === "autonomous" && item.speed_mps ? Number(item.speed_mps) : undefined,
           flight_mode: item.flight_mode,
-          route: item.route,
-          coverage_geometry: polygonFromCoordinates(coverage),
+          route: item.flight_mode === "autonomous" ? item.route : undefined,
         })),
       });
       onCreated(result);
@@ -816,8 +846,10 @@ export function MissionCreationJourney({
 
       {step === 2 && <div className="mission-step">
         <div className="mission-step__heading"><MapPinned/><div><h2>Define Coverage</h2><p>Use the entire site boundary or draw the exact polygon to survey.</p></div></div>
-        <div className="coverage-toolbar"><div className="coverage-toolbar__actions"><Button disabled={!site?.boundaries.length} onClick={useMainBoundary} type="button" variant="outline">Use entire site boundary</Button><Button disabled={!selectedPlots.length} onClick={useSelectedPlots} type="button" variant="outline">Use selected plots as coverage</Button></div><span>{coverage.length >= 3 ? coverageSource === "monitoring_plots" ? "Monitoring-plot coverage ready" : "Coverage polygon ready" : "Draw at least three vertices"}</span></div>
-        <GeometryEditorMap contextFeatures={contextFeatures} label="Draw planned mission coverage" mode="polygon" onChange={(next) => { clearFieldError("coverage"); setCoverage(next); setCoverageSource("researcher_map"); }} value={coverage}/>
+        <div className="coverage-toolbar"><div className="coverage-toolbar__actions"><Button disabled={!site?.boundaries.some((boundary) => boundary.boundary_type === "main")} onClick={useMainBoundary} type="button" variant="outline">Use entire site boundary</Button><Button disabled={!selectedPlots.length} onClick={useSelectedPlots} type="button" variant="outline">Use selected plots as coverage</Button></div></div>
+        <GeometryEditorMap contextFeatures={contextFeatures} label="Mission coverage" mode="polygon"
+          confirmed={coverageConfirmed} onConfirm={() => { clearFieldError("coverage"); setCoverageConfirmed(true); }}
+          onChange={(next) => { clearFieldError("coverage"); setCoverage(next); setCoverageConfirmed(false); setCoverageSource("researcher_map"); }} value={coverage}/>
         {fieldErrors.coverage ? <small className="app-field__error" role="alert">{fieldErrors.coverage}</small> : null}
         <div className="mission-choice-section"><strong>Monitoring plots included</strong><small className="mission-choice-section__hint">Selected plots are highlighted on the map and can be used as the mission coverage.</small><div className="select-card-grid">{site?.plots.map((plot) => <label className={`select-card ${selectedPlots.includes(plot.plot_id) ? "selected" : ""}`} key={plot.plot_id}><input checked={selectedPlots.includes(plot.plot_id)} onChange={(event) => setSelectedPlots((current) => event.target.checked ? [...current, plot.plot_id] : current.filter((id) => id !== plot.plot_id))} type="checkbox"/><span className="choice-card__box"><Check size={13}/></span><span><strong>{plot.plot_code}</strong><small>{plot.name} · {plot.area_square_meters ?? 0} m²</small></span></label>)}</div></div>
       </div>}
@@ -906,7 +938,7 @@ export function MissionCreationJourney({
       </div>}
 
       {step === 6 && <div className="mission-step">
-        <div className="mission-step__heading"><CalendarClock/><div><h2>Plan Sorties</h2><p>Add one or more spatially defined flights under this mission.</p></div></div>
+        <div className="mission-step__heading"><CalendarClock/><div><h2>Plan flights</h2><p>Assign an operator and aircraft to each flight.</p></div></div>
         <div className="form-grid">
           <label className="field">
             <span>Sortie code <b>*</b></span>
@@ -951,24 +983,47 @@ export function MissionCreationJourney({
             />
             {sortieErrors.planned_start ? <small className="app-field__error" role="alert">{sortieErrors.planned_start}</small> : null}
           </label>
-          <label className="field">
+          <label className="field"><span>Flight mode</span><select aria-label="Flight mode" value={sortie.flight_mode} onChange={(event) => {
+            setSortieErrors({});
+            setSortie({ ...sortie, flight_mode: event.target.value as SortieDraft["flight_mode"] });
+          }}><option value="manual">Manual</option><option value="autonomous">Autonomous planning</option></select></label>
+          {sortie.flight_mode === "autonomous" && <><label className="field">
             <span>Altitude (meters) <b>*</b></span>
-            <input aria-invalid={Boolean(sortieErrors.altitude_m)} aria-label="Sortie altitude" min="10" step="1" type="number" value={sortie.altitude_m} onChange={(event) => { clearSortieError("altitude_m"); setSortie({ ...sortie, altitude_m: event.target.value }); }}/>
+            <input aria-invalid={Boolean(sortieErrors.altitude_m)} aria-label="Sortie altitude" min="0.01" max="999999.99" step="0.01" type="number" value={sortie.altitude_m} onChange={(event) => { clearSortieError("altitude_m"); setSortie({ ...sortie, altitude_m: event.target.value }); }}/>
             {sortieErrors.altitude_m ? <small className="app-field__error" role="alert">{sortieErrors.altitude_m}</small> : null}
           </label>
-          <label className="field"><span>Flight mode <b>*</b></span><select aria-label="Flight mode" value={sortie.flight_mode} onChange={(event) => setSortie({ ...sortie, flight_mode: event.target.value as SortieDraft["flight_mode"] })}><option value="autonomous">Autonomous</option><option value="manual">Manual</option></select></label>
+          <label className="field"><span>Speed (meters per second)</span>
+            <input aria-invalid={Boolean(sortieErrors.speed_mps)} min="0.01" max="999999.99" step="0.01" type="number" value={sortie.speed_mps}
+              onChange={(event) => { clearSortieError("speed_mps"); setSortie({ ...sortie, speed_mps: event.target.value }); }}/>
+            {sortieErrors.speed_mps && <small className="app-field__error" role="alert">{sortieErrors.speed_mps}</small>}
+          </label></>}
         </div>
-        <GeometryEditorMap contextFeatures={contextFeatures} label={sortie.flight_mode === "manual" ? "Draw manual flight reference route" : "Draw planned sortie route"} mode="line" onChange={(route) => { clearSortieError("route"); setSortie({ ...sortie, route }); }} value={sortie.route}/>
+        {sortie.flight_mode === "manual" ? <section aria-label="Manual flight coverage">
+          <p>Use the approved mission coverage as the operating area. The pilot controls the drone throughout the flight.</p>
+          <SpatialWorkspaceMap height={330} showDetectionLegend={false} layers={[
+            { id: "mission", label: "Mission coverage", features: coverageFeature ? [coverageFeature] : [] },
+            { id: "exclusion", label: "Recorded no-fly zones", features: exclusions },
+          ]}/>
+        </section> : <section aria-label="Autonomous route plan">
+          <p>Planning only. MangroScan saves the ordered route for review. Use the aircraft’s flight software for execution.{exclusions.length ? " Recorded no-fly zones are outlined in red." : ""}</p>
+          <GeometryEditorMap key={sortie.localId} contextFeatures={sortieContext} label="Ordered waypoints" mode="line"
+            onChange={(route) => { clearSortieError("route"); setSortie({ ...sortie, route }); }} value={sortie.route}/>
+        </section>}
         {sortieErrors.route ? <small className="app-field__error" role="alert">{sortieErrors.route}</small> : null}
-        <Button icon={<Plus size={16}/>} onClick={addSortie} type="button">Add Planned Sortie</Button>
+        <Button icon={<Plus size={16}/>} onClick={addSortie} type="button">{sorties.some((item) => item.localId === sortie.localId) ? "Save flight plan" : "Add planned flight"}</Button>
         {fieldErrors.sorties ? <small className="app-field__error" role="alert">{fieldErrors.sorties}</small> : null}
-        <div className="planned-sorties">{sorties.map((item, index) => <article key={item.localId}><span>{index + 1}</span><div><strong>{item.sortie_code}</strong><small>{item.objective}</small><small>{item.flight_mode === "manual" ? "Manual" : "Autonomous"} · {item.route.length} waypoints · {item.altitude_m} m · {new Date(item.planned_start).toLocaleString()}</small></div><button aria-label={`Remove ${item.sortie_code}`} onClick={() => setSorties((current) => current.filter((candidate) => candidate.localId !== item.localId))} type="button">Remove</button></article>)}</div>
+        <div className="planned-sorties">{sorties.map((item, index) => <article key={item.localId}>
+          <span>{index + 1}</span><div><strong>{item.sortie_code}</strong><small>{item.objective}</small>
+          <small>{item.flight_mode === "manual" ? "Manual · Mission coverage" : `Autonomous plan · ${item.route.length} waypoints · ${item.altitude_m} m`} · {new Date(item.planned_start).toLocaleString()}</small></div>
+          <Button aria-label={`Edit ${item.sortie_code}`} size="sm" variant="ghost" type="button" onClick={() => { setSortieErrors({}); setSortie(item); }}>Edit</Button>
+          <Button aria-label={`Remove ${item.sortie_code}`} size="sm" variant="ghost" type="button" onClick={() => setSorties((current) => current.filter((candidate) => candidate.localId !== item.localId))}>Remove</Button>
+        </article>)}</div>
       </div>}
 
       {step === 7 && <div className="mission-step">
-        <div className="mission-step__heading"><ShieldCheck/><div><h2>Review & Create</h2><p>Confirm every relational record before the transaction is committed.</p></div></div>
+        <div className="mission-step__heading"><ShieldCheck/><div><h2>Review and create</h2><p>Review the schedule, coverage, team and flight plans before saving.</p></div></div>
         <div className="mission-review-layout">
-          <SpatialWorkspaceMap height={440} layers={reviewLayers}/>
+          <SpatialWorkspaceMap height={440} layers={reviewLayers} showDetectionLegend={false}/>
           <aside className="panel mission-review-summary">
             <span className="section-kicker">Mission readiness</span><h3>{details.title}</h3><p>{details.mission_code} · {site?.name}</p>
             <div style={{ marginBottom: "14px", padding: "10px 12px", background: "var(--surface-muted)", borderRadius: "var(--radius-md)" }}>
@@ -978,7 +1033,7 @@ export function MissionCreationJourney({
             <dl>
               <div><dt>Schedule</dt><dd>{details.planned_start} → {details.planned_end}</dd></div>
               <div><dt>GPS coordinates</dt><dd>{details.latitude}, {details.longitude}</dd></div>
-              <div><dt>Coverage route</dt><dd>{coverage.length} vertices · {selectedPlots.length} contextual plots</dd></div>
+              <div><dt>Coverage</dt><dd>{coverage.length} vertices · {selectedPlots.length} selected plots</dd></div>
               <div><dt>Team</dt><dd>{2 + Number(Boolean(specialistId)) + supportIds.length} members</dd></div>
               <div><dt>Aircraft</dt><dd>{selectedDrone?.name}</dd></div>
               <div><dt>Sensors</dt><dd>{sensorIds.length}</dd></div>

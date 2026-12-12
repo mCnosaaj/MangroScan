@@ -123,8 +123,9 @@ export interface MissionSortieInput {
   operator_user_id: string;
   drone_id: string;
   planned_start: string;
-  altitude_m: number;
-  route: Coordinate[];
+  altitude_m?: number;
+  speed_mps?: number;
+  route?: Coordinate[];
   flight_mode: "autonomous" | "manual";
   coverage_geometry?: Polygon;
 }
@@ -460,6 +461,7 @@ export const researcherWorkflowService = {
         planned_start_at: input.planned_start,
         planned_end_at: input.planned_end,
         coverage_target_hectares: input.coverage_target_ha,
+        planned_coverage: input.coverage.geometry,
       });
     } catch (failure) {
       const missionCodeErrors = failure instanceof ApiError ? failure.fieldErrors.mission_code ?? [] : [];
@@ -467,8 +469,15 @@ export const researcherWorkflowService = {
       if (!(failure instanceof ApiError) || failure.status !== 422 || !isDuplicateMissionCode) throw failure;
       const existing = (await operationsApi.listMissions({ search: input.mission_code, per_page: 100 }))
         .find((candidate) => candidate.site_id === input.site_id && candidate.mission_code === input.mission_code && candidate.status === "planned");
-      if (!existing) throw failure;
-      mission = existing;
+      if (!existing || existing.mission_title !== input.title || existing.mission_objective !== input.objective) throw failure;
+      const sameArea = JSON.stringify(existing.planned_coverage?.coordinates) === JSON.stringify(input.coverage.geometry.coordinates);
+      mission = sameArea ? existing : await operationsApi.updateMission(existing.mission_id, {
+        site_id: input.site_id,
+        mission_code: input.mission_code,
+        mission_title: input.title,
+        mission_objective: input.objective,
+        planned_coverage: input.coverage.geometry,
+      });
     }
     const team = input.team.map((member) => ({
       user_id: member.user_id,
@@ -481,21 +490,24 @@ export const researcherWorkflowService = {
     if (team.length) await operationsApi.setMissionTeam(mission.mission_id, team);
     const existingFlights = await operationsApi.listFlights(mission.mission_id, { per_page: 100 });
     for (const sortie of input.sorties) {
-      const flight = existingFlights.find((candidate) => candidate.flight_code === sortie.sortie_code)
-        ?? await operationsApi.createFlight(mission.mission_id, {
-          drone_id: sortie.drone_id,
-          pilot_user_id: sortie.operator_user_id,
-          flight_code: sortie.sortie_code,
-          flight_mode: sortie.flight_mode,
-          planned_altitude_meters: sortie.altitude_m,
-          notes: `${sortie.objective}\nPlanned start: ${sortie.planned_start}`,
-        });
-      await operationsApi.replaceWaypoints(flight.flight_session_id, sortie.route.map(([longitude, latitude], sequence_no) => ({
-        sequence_no,
-        location: { type: "Point", coordinates: [longitude, latitude] },
-        altitude_meters: sortie.altitude_m,
-        action: "capture",
-      })));
+      const existing = existingFlights.find((candidate) => candidate.flight_code === sortie.sortie_code.toUpperCase());
+      const flight = {
+        drone_id: sortie.drone_id,
+        pilot_user_id: sortie.operator_user_id,
+        flight_code: sortie.sortie_code,
+        flight_mode: sortie.flight_mode,
+        planned_altitude_meters: sortie.altitude_m,
+        notes: `${sortie.objective}\nPlanned start: ${sortie.planned_start}`,
+        waypoints: sortie.flight_mode === "autonomous" ? sortie.route?.map(([longitude, latitude], sequence_no) => ({
+          sequence_no,
+          location: { type: "Point" as const, coordinates: [longitude, latitude] },
+          altitude_meters: sortie.altitude_m,
+          speed_mps: sortie.speed_mps,
+          action: "capture" as const,
+        })) : undefined,
+      };
+      if (existing) await operationsApi.updateFlight(existing.flight_session_id, flight);
+      else await operationsApi.createFlight(mission.mission_id, flight);
     }
     return {
       mission_id: mission.mission_id,
@@ -506,7 +518,7 @@ export const researcherWorkflowService = {
       sensor_count: input.sensor_ids.length,
       battery_count: 0,
       sortie_count: input.sorties.length,
-      coverage_count: 0,
+      coverage_count: 1,
     };
   },
 };

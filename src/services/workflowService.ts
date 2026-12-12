@@ -1,6 +1,6 @@
 import { aiApi } from "../api/ai";
 import { mediaApi, type MediaResource } from "../api/media";
-import { operationsApi } from "../api/operations";
+import { operationsApi, type FlightWaypoint } from "../api/operations";
 import { resultsApi } from "../api/results";
 import { surveyPlanningApi } from "../api/surveyPlanning";
 import type { PermissionCode } from "../lib/authz";
@@ -30,7 +30,7 @@ export interface FlightWorkspace {
   site: Record<string, unknown>;
   pilot: Record<string, unknown>;
   checklists: Record<string, unknown>[];
-  waypoints: Record<string, unknown>[];
+  waypoints: FlightWaypoint[];
   media: Record<string, unknown>[];
   sensor_data: Record<string, unknown>[];
   processing_jobs: Record<string, unknown>[];
@@ -168,7 +168,7 @@ export const workflowService = {
       },
       pilot: { name: detail.flight.pilot_user_id },
       checklists: detail.checklists as unknown as Record<string, unknown>[],
-      waypoints: [],
+      waypoints: detail.waypoints,
       media: media as unknown as Record<string, unknown>[],
       sensor_data: sensorData as unknown as Record<string, unknown>[],
       processing_jobs: [],

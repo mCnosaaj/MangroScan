@@ -26,8 +26,16 @@ The goal covers institutional and individual registration, survey geometry, manu
 
 ## Survey editor verification
 
+- Web survey geometry `bfd5caf` was confirmed on `origin/feature/institutional-workflows`.
 - Web registration now sends a confirmed perimeter in the site creation request. The editor supports touch and mouse drawing, drag or coordinate entry, undo, removal and closure. Existing boundary edits preserve interior rings. The map preview uses a spherical approximation and saved values come from Laravel/PostGIS. Location lookup accepts WGS 84 coordinates and avoids an external geocoder.
 - `node scripts/verify-survey-geometry-browser.mjs` passed overflow checks at 360, 390, 768, 1024, 1440 and 1920 px. At 390 and 1440 it verified tap or click, undo, invalid coordinates, self-intersection, confirmed site creation, measured-area readback, boundary editing and monitoring plot registration through HTTP fixtures. Before and after images are in the temporary `mangroscan-ui-refinement` directory. The Web regression suite passed for 142 documented endpoint contracts.
+
+## Mission planning
+
+- The earlier planner asked for a route and altitude in both modes. Laravel accepted target hectares but the client discarded the reviewed polygon. Applied `charles-design-laws` to group mode-specific fields with the map. Manual is the initial option and uses the mission coverage. Autonomous planning adds ordered waypoints and altitude with optional speed. Returning to autonomous restores the route draft. The flight workspace reads back the saved mode and route and allows authorized edits while the flight is planned.
+- API `4f5d6e6` was confirmed on `origin/feature/earljohn/institutional-workflows`. It stores optional mission coverage as WGS 84 GeoJSON in `survey_missions.planned_coverage`, with one nullable-column migration and no backfill. PostGIS checks complete route legs against the polygon and recorded no-fly zones. New autonomous plans use the same transaction for the flight and its ordered route. The API still supports legacy staged flight and waypoint requests. The migration and API relationship diagram are described in the API Kanban appendix.
+- The API mission and flight suites passed 137 tests with 788 assertions on SQLite and 796 on PostgreSQL/PostGIS. The Web production build, lint and 142-route regression suite passed. Browser evidence uses a fixture organization with no real flight data and the earlier planner was captured at 390 and 1440 px.
+- `node scripts/verify-flight-planning-browser.mjs` passed manual and autonomous plan creation, a required route check, draft preservation on mode switches, waypoint speed and order, and saved flight mode and route editing after reloading. The Chrome test ran at 390 and 1440 px.
 
 ## Workflow milestones
 

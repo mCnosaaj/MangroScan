@@ -1,5 +1,6 @@
 import { AlertTriangle, Check, Circle, FileImage, Gauge, Route } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import type { Polygon } from "geojson";
 import { Link, useParams } from "react-router-dom";
 import { operationsApi } from "../../api/operations";
 import { Button } from "../../components/common/Button";
@@ -7,6 +8,7 @@ import { LoadingState } from "../../components/common/LoadingState";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { FlightChecklistPanel, type ChecklistSubmissionPayload } from "../../components/flights/FlightChecklistPanel";
+import { FlightPlanEditor } from "../../components/flights/FlightPlanEditor";
 import { FlightRouteMap } from "../../components/maps/DomainMaps";
 import { useAuth } from "../../context/AuthContext";
 import { workflowService, type FlightWorkspace } from "../../services/workflowService";
@@ -19,6 +21,8 @@ export function FlightWorkspacePage() {
   const { missionId = "", flightSessionId = "" } = useParams();
   const [state, setState] = useState<{ data?: FlightWorkspace; error?: string }>({});
   const [busy, setBusy] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [mapVersion, setMapVersion] = useState(0);
   const load = useCallback(() => workflowService.flight(flightSessionId, profile?.permissions ?? [])
     .then((data) => setState({ data }))
     .catch((error: unknown) => setState({ error: error instanceof Error ? error.message : "Flight unavailable" })), [flightSessionId, profile?.permissions]);
@@ -28,6 +32,7 @@ export function FlightWorkspacePage() {
   const flight = data?.flight ?? {};
   const review = value(flight, "review_status");
   const status = value(flight, "status");
+  const manual = flight.flight_mode === "manual";
   const preFlightPassed = data?.checklists.some((checklist) => value(checklist, "checklist_type") === "pre_flight" && value(checklist, "overall_status") === "passed") ?? false;
   const capturedFiles = (data?.media.length ?? 0) + (data?.sensor_data.length ?? 0);
   const stage = data?.processing_jobs.length ? 9
@@ -38,7 +43,7 @@ export function FlightWorkspacePage() {
             : review === "approved" ? 2
               : review === "pending_approval" ? 1 : 0;
 
-  const act = async (action: "start" | "complete" | "fail" | "edit") => {
+  const act = async (action: "start" | "complete" | "fail") => {
     if (!data) return;
     setBusy(action);
     setState((current) => ({ ...current, error: undefined }));
@@ -46,17 +51,8 @@ export function FlightWorkspacePage() {
       if (action === "start") await operationsApi.startFlight(flightSessionId, new Date().toISOString());
       if (action === "complete") await operationsApi.completeFlight(flightSessionId, { ended_at: new Date().toISOString() });
       if (action === "fail") await operationsApi.failFlight(flightSessionId, "aborted", window.prompt("Reason for aborting this flight") || "Flight aborted by operator.", new Date().toISOString());
-      if (action === "edit") {
-        const current = data.flight;
-        await operationsApi.updateFlight(flightSessionId, {
-          drone_id: String(current.drone_id),
-          pilot_user_id: String(current.pilot_user_id),
-          flight_code: String(current.flight_code),
-          planned_altitude_meters: Number(current.planned_altitude_meters ?? 0) || undefined,
-          notes: window.prompt("Flight notes", String(current.notes ?? "")) ?? String(current.notes ?? ""),
-        });
-      }
       await load();
+      setMapVersion((current) => current + 1);
     } catch (error) {
       setState((current) => ({ ...current, error: error instanceof Error ? error.message : "Flight action failed." }));
     } finally {
@@ -84,15 +80,23 @@ export function FlightWorkspacePage() {
       eyebrow={data ? `${value(data.site, "name")} · ${value(data.mission, "code")}` : "Flight evidence"}
       title={data ? value(flight, "sortie_code") : "Flight workspace"}
       description={data ? `${value(flight, "objective")} · Pilot ${value(data.pilot, "name")}` : "Loading flight-linked operational evidence."}
-      actions={data ? <>{profile?.permissions.includes("flights.update") && status === "planned" ? <Button loading={busy === "edit"} variant="outline" onClick={() => void act("edit")}>Edit flight</Button> : null}{profile?.permissions.includes("flights.start") && status === "planned" && preFlightPassed ? <Button loading={busy === "start"} onClick={() => void act("start")}>Start flight</Button> : null}{profile?.permissions.includes("flights.complete") && status === "flying" ? <><Button loading={busy === "complete"} onClick={() => void act("complete")}>Complete flight</Button><Button loading={busy === "fail"} variant="danger" onClick={() => void act("fail")}>Abort flight</Button></> : null}</> : undefined}
+      actions={data ? <>{profile?.permissions.includes("flights.update") && status === "planned" && !editing ? <Button variant="outline" onClick={() => setEditing(true)}>Edit flight</Button> : null}{profile?.permissions.includes("flights.start") && status === "planned" && preFlightPassed && !editing ? <Button loading={busy === "start"} onClick={() => void act("start")}>Start flight</Button> : null}{profile?.permissions.includes("flights.complete") && status === "flying" ? <><Button loading={busy === "complete"} onClick={() => void act("complete")}>Complete flight</Button><Button loading={busy === "fail"} variant="danger" onClick={() => void act("fail")}>Abort flight</Button></> : null}</> : undefined}
     />
     {state.error ? <section className="enterprise-error"><div><strong>Flight workspace could not be loaded</strong><p>{state.error}</p></div></section> : null}
     {!data && !state.error ? <LoadingState label="Loading flight evidence" rows={6}/> : null}
     {data ? <>
+      {editing && status === "planned" && <FlightPlanEditor
+        flight={flight} coverage={data.mission.planned_coverage as Polygon | undefined} waypoints={data.waypoints}
+        onCancel={() => setEditing(false)} onSave={async (plan) => {
+          await operationsApi.updateFlight(flightSessionId, plan);
+          await load();
+          setEditing(false);
+          setMapVersion((current) => current + 1);
+        }} />}
       <nav aria-label="Flight lifecycle" className="journey-stage-rail journey-stage-rail--flight"><ol>{PIPELINE.map((label, index) => <li className={`${index <= stage ? "complete" : ""}${index === stage ? " current" : ""}`} key={label}><span className="journey-stage-rail__marker">{index <= stage ? <Check aria-hidden="true" size={12}/> : <Circle aria-hidden="true" size={9}/>}</span><span><strong>{label}</strong><small>{index < stage ? "Recorded" : index === stage ? "Current" : "Pending"}</small></span></li>)}</ol></nav>
 
       <section className="flight-observation-deck">
-        <div className="mission-observation-map"><div className="mission-observation-map__heading"><div><span className="section-kicker">Flight map</span><h2>Route and capture evidence</h2></div><span>{data.waypoints.length} waypoints</span></div><FlightRouteMap flightId={flightSessionId}/></div>
+        <div className="mission-observation-map"><div className="mission-observation-map__heading"><div><h2>{manual ? "Coverage and capture locations" : "Planned route and capture locations"}</h2></div><span>{manual ? "Manual flight" : `${data.waypoints.length} planned waypoints`}</span></div><FlightRouteMap key={mapVersion} flightId={flightSessionId}/></div>
         <aside className="mission-readings-rail flight-readings-rail">
           <article className="panel mission-reading-card"><div className="mission-reading-card__heading"><span>Flight state</span><Gauge aria-hidden="true" size={16}/></div><div className="flight-status-pair"><div><span>Lifecycle</span><StatusBadge status={status}/></div><div><span>Review</span><StatusBadge status={review}/></div></div><dl><div><dt>Pilot</dt><dd>{value(data.pilot, "name")}</dd></div><div><dt>Pre-flight</dt><dd>{preFlightPassed ? "Passed" : "Pending"}</dd></div></dl></article>
           <article className="panel mission-reading-card"><div className="mission-reading-card__heading"><span>Evidence index</span><Route aria-hidden="true" size={16}/></div><dl><div><dt>Waypoints</dt><dd>{data.waypoints.length}</dd></div><div><dt>Captured files</dt><dd>{capturedFiles}</dd></div><div><dt>Processing jobs</dt><dd>{data.processing_jobs.length}</dd></div><div><dt>Checklists</dt><dd>{data.checklists.length}</dd></div></dl></article>

@@ -52,9 +52,9 @@ export function MissionCoverageMap({ missionId }: { missionId: string }) {
   ]);
   const layers: SpatialLayer[] = [
     { id: "main", label: "Survey-site boundary", features: features(site.boundaries) },
-    { id: "mission", label: "Planned and completed coverage", features: features(data.coverage) },
+    { id: "mission", label: "Planned mission coverage", features: features(data.coverage) },
     { id: "plot", label: "Monitoring and validation plots", features: features(site.plots) },
-    { id: "flight", label: "Actual flight routes", features: routes },
+    { id: "flight", label: "Planned flight routes", features: routes },
     { id: "capture", label: "Captured-data locations", features: features(data.media) },
     { id: "tree", label: "Tree detections", features: features(site.trees) },
     { id: "recapture", label: "Recapture and rejected areas", features: features(data.recapture_areas) },
@@ -63,13 +63,15 @@ export function MissionCoverageMap({ missionId }: { missionId: string }) {
 }
 
 export function FlightRouteMap({ flightId }: { flightId: string }) {
-  const loader = useMemo(() => () => mapVisualizationService.flight(flightId), [flightId]);
+  const { profile } = useAuth();
+  const loader = useMemo(() => () => mapVisualizationService.flight(flightId, profile?.permissions ?? []), [flightId, profile?.permissions]);
   const { data, error, loading } = useSpatial(loader);
   const point = (geometry: unknown, label: string): Feature[] => geometry
     ? [{ type: "Feature", geometry: geometry as Geometry, properties: { name: label } }]
     : [];
   const layers: SpatialLayer[] = [
-    { id: "flight", label: "Numbered waypoints", features: features(data.waypoints) },
+    { id: "mission", label: "Planned mission coverage", features: features(data.coverage) },
+    { id: "flight", label: "Planned route and waypoints", features: features(data.waypoints) },
     { id: "capture", label: "Capture points", features: features(data.captures) },
     { id: "main", label: "Takeoff and landing", features: [...point(data.takeoff, "Takeoff"), ...point(data.landing, "Landing")] },
     { id: "plot", label: "Monitoring plots", features: features(data.plots) },
