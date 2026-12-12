@@ -413,17 +413,17 @@ export function SpatialPointCloudViewer({
   }, [selectedTree]);
 
   return (
-    <div className="spatial-viewport">
+    <div className="spatial-viewport" data-testid="e57-point-cloud" data-state={status}>
       <div ref={containerRef} className="spatial-cloud-mount" />
       {status !== "ready" && (
-        <div className="spatial-viewport-overlay">
+        <div className="spatial-viewport-overlay" role="status">
           {status === "error" ? (
             <>
               <p>{errorMessage}</p>
               <Button size="sm" onClick={() => setRetrySeed((v) => v + 1)}>Retry point cloud</Button>
             </>
           ) : (
-            <p>Streaming authenticated downsampled point-cloud preview (.ply)...</p>
+            <p>Loading point-cloud preview…</p>
           )}
         </div>
       )}

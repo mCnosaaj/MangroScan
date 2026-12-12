@@ -2,25 +2,22 @@ import {
   AlertTriangle,
   ArrowLeft,
   Box,
-  CheckCircle2,
-  Compass,
   Eye,
-  Info,
   Layers,
-  Loader2,
+  Maximize,
+  Minimize,
   RefreshCw,
   Ruler,
   ShieldAlert,
-  TreePine,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import type { SensorDatasetDetailResource } from "../../api/media";
+import { mediaApi } from "../../api/media";
 import { spatialApi } from "../../api/spatial";
 import { Button } from "../../components/common/Button";
 import { EmptyState } from "../../components/common/EmptyState";
 import { LoadingState } from "../../components/common/LoadingState";
-import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { SpatialPanoramaViewer } from "../../components/spatial/SpatialPanoramaViewer";
 import { SpatialPointCloudViewer } from "../../components/spatial/SpatialPointCloudViewer";
@@ -99,6 +96,7 @@ export function SpatialDatasetWorkspacePage() {
 
 function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const { profile } = useAuth();
   const { showToast } = useApp();
 
@@ -110,6 +108,7 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
     : "research";
 
   const [dataset, setDataset] = useState<SensorDatasetDetailResource | null>(null);
+  const [relatedDatasets, setRelatedDatasets] = useState<SensorDatasetDetailResource[]>([]);
   const [loadingDataset, setLoadingDataset] = useState(true);
   const [datasetError, setDatasetError] = useState<string | null>(null);
 
@@ -126,6 +125,8 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
   const [sceneIndex, setSceneIndex] = useState(0);
   const [focusRequestKey, setFocusRequestKey] = useState(0);
   const [selectedTreeId, setSelectedTreeId] = useState<string | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const viewerRef = useRef<HTMLDivElement>(null);
 
   const [mutating, setMutating] = useState(false);
   const [mutationNotice, setMutationNotice] = useState<string | null>(null);
@@ -141,6 +142,33 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
   const [pickedPoint, setPickedPoint] = useState<[number, number, number] | null>(null);
 
   const loadedDatasetIdRef = useRef<string | null>(null);
+
+  const missionId = dataset?.mission_id;
+  useEffect(() => {
+    if (!missionId || !profile?.permissions.includes("media.read")) return;
+    let active = true;
+    void mediaApi.listMissionSensorDatasets(missionId, { dataset_type: "lidar_point_cloud", per_page: 100 })
+      .then((records) => {
+        if (active) setRelatedDatasets(records.filter((record) => record.file_format?.toLowerCase() === "e57" || /\.e57$/i.test(record.file_name)));
+      })
+      .catch(() => { if (active) setRelatedDatasets([]); });
+    return () => { active = false; };
+  }, [missionId, profile?.permissions]);
+
+  useEffect(() => {
+    const update = () => setFullscreen(document.fullscreenElement === viewerRef.current);
+    document.addEventListener("fullscreenchange", update);
+    return () => document.removeEventListener("fullscreenchange", update);
+  }, []);
+
+  const toggleFullscreen = async () => {
+    try {
+      if (document.fullscreenElement === viewerRef.current) await document.exitFullscreen();
+      else await viewerRef.current?.requestFullscreen();
+    } catch {
+      setMutationNotice("Full-screen viewing is unavailable in this browser.");
+    }
+  };
 
   const loadDatasetStatus = useCallback(async () => {
     if (!sensorDatasetId) return;
@@ -404,7 +432,7 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
 
   const processingStatus = dataset.processing_status ?? "uploaded";
   const processingStage = dataset.processing_stage ?? "uploaded";
-  const progressPercent = Number(dataset.progress_percent ?? 0);
+  const progressPercent = dataset.progress_percent == null ? null : Number(dataset.progress_percent);
   const currentStageIdx = stageIndexFor(processingStatus, processingStage);
   const isCompleted = isSpatialReady(processingStatus);
   const isFailed = processingStatus === "failed";
@@ -413,6 +441,22 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
   const summary = analysis?.dataset_analysis;
   const profileInfo = analysis?.profile;
   const stats = summary?.aggregate_statistics;
+  const tree = selectedTree;
+  const height = tree?.measurements?.height;
+  const diameter = tree?.measurements?.trunk_diameter;
+  const speciesName = tree?.species?.scientific_name || tree?.species?.name;
+  const speciesStatus = tree?.species?.identification_status || tree?.species?.status;
+  const estimate = tree?.presentation_age;
+  const scientificAge = tree?.age?.value_years == null
+    ? tree?.age?.reason || "Unavailable"
+    : `${tree.age.value_years} years (${(tree.age.status || "").replaceAll("_", " ")})`;
+  const section = diameter?.measurement_height_above_local_base_m;
+  const correctedAxis = height?.vertical_direction_sign === (pointCloudManifest?.vertical_direction_sign ?? 1);
+  const manualBase = measurementDraft.base_endpoint_m
+    ?? (correctedAxis && height?.endpoint_methods?.base?.startsWith("operator") ? height.base_endpoint_m : undefined);
+  const manualTop = measurementDraft.top_endpoint_m
+    ?? (correctedAxis && height?.endpoint_methods?.top?.startsWith("operator") ? height.top_endpoint_m : undefined);
+  const selectedIndex = activeTrees.findIndex((candidate) => candidate.tree_id === selectedTreeId);
 
   const backTarget = dataset.mission_id
     ? `/${prefix}/missions/${dataset.mission_id}`
@@ -422,56 +466,49 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
 
   return (
     <div className="spatial-workspace-page">
-      <div>
+      <header className="spatial-dataset-header">
         <Link className="captured-back-link" to={backTarget}>
-          <ArrowLeft size={14} style={{ marginRight: 6 }} />
-          {dataset.mission_code ? `Back to mission ${dataset.mission_code}` : "Back to captured assets"}
+          <ArrowLeft size={14} aria-hidden="true" />
+          {dataset.mission_code ? `Mission ${dataset.mission_code}` : "Captured assets"}
         </Link>
-      </div>
-
-      <PageHeader
-        eyebrow={`${dataset.site_name ?? "Mangrove Site"} · ${dataset.mission_code ?? "Mission"} · ${dataset.flight_code ?? "Flight"}`}
-        title={dataset.file_name}
-        description={`LiDAR E57 Spatial Intelligence · ${formatBytes(dataset.file_size_bytes)} · Checksum ${dataset.checksum_sha256 ? dataset.checksum_sha256.slice(0, 16) + "…" : "pending"}`}
-        actions={
-          <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", flexWrap: "wrap" }}>
-            <StatusBadge status={processingStatus} />
-            {canMutate && (isFailed || isCompleted || processingStatus === "uploaded") && (
+        <div className="spatial-dataset-heading">
+          <div>
+            <h1>{dataset.file_name}</h1>
+            <p>{[dataset.site_name, dataset.flight_code, dataset.file_size_bytes ? formatBytes(dataset.file_size_bytes) : null].filter(Boolean).join(" · ")}</p>
+          </div>
+          <div className="spatial-dataset-actions">
+            <StatusBadge status={processingStatus}/>
+            {relatedDatasets.some((record) => record.sensor_dataset_id !== sensorDatasetId) && <label className="field">
+              <span>Mission dataset</span>
+              <select value={sensorDatasetId} onChange={(event) => navigate(`/${prefix}/spatial-datasets/${event.target.value}`)}>
+                <option value={sensorDatasetId}>{dataset.file_name}</option>
+                {relatedDatasets.filter((record) => record.sensor_dataset_id !== sensorDatasetId)
+                  .map((record) => <option key={record.sensor_dataset_id} value={record.sensor_dataset_id}>
+                    {record.file_name}{record.flight_code ? ` · ${record.flight_code}` : ""}
+                  </option>)}
+              </select>
+            </label>}
+            {canMutate && (isFailed || processingStatus === "uploaded") && (
               <Button
-                variant={isFailed ? "primary" : "outline"}
                 size="sm"
                 icon={<RefreshCw size={14} />}
                 loading={mutating}
-                onClick={() => void handleTriggerProcessing(isCompleted)}
+                onClick={() => void handleTriggerProcessing()}
               >
-                {isFailed ? "Retry processing" : isCompleted ? "Reprocess dataset" : "Start processing"}
+                {isFailed ? "Retry processing" : "Start processing"}
               </Button>
             )}
           </div>
-        }
-      />
+        </div>
+      </header>
 
-      {/* Pipeline Status & Progress Tracker */}
-      <section className="spatial-pipeline-card" aria-label="Spatial processing pipeline status">
+      {!isCompleted && <section className="spatial-pipeline-card" aria-label="Spatial processing pipeline status">
         <div className="spatial-pipeline-header">
-          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-            {isActive ? <Loader2 className="spinner" size={16} /> : isCompleted ? <CheckCircle2 size={16} color="#059669" /> : isFailed ? <AlertTriangle size={16} color="#dc2626" /> : <Compass size={16} />}
-            <strong>
-              {isCompleted
-                ? "Spatial intelligence artifacts ready"
-                : isFailed
-                ? "Spatial processing failed"
-                : `Processing stage: ${processingStage.replaceAll("_", " ")}`}
-            </strong>
-          </div>
-          <span style={{ fontSize: "0.82rem", color: "var(--text-muted)" }}>
-            {progressPercent}% complete · Profile: {dataset.processing_profile ?? (profileInfo?.matched ? profileInfo.profile_id : "Pending identification")}
-          </span>
+          <strong role="status">{isFailed ? "Spatial processing failed" : (PIPELINE_STEPS[currentStageIdx]?.label ?? processingStage.replaceAll("_", " "))}</strong>
+          {progressPercent != null && Number.isFinite(progressPercent) && <span>{progressPercent}%</span>}
         </div>
 
-        <div className="spatial-progress-track" role="progressbar" aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100}>
-          <div className="spatial-progress-fill" style={{ width: `${Math.max(4, progressPercent)}%` }} />
-        </div>
+        {progressPercent != null && Number.isFinite(progressPercent) && <progress className="spatial-progress-track" aria-label="E57 processing progress" value={progressPercent} max={100}/>}
 
         <div className="spatial-pipeline-stages">
           {PIPELINE_STEPS.map((step, idx) => {
@@ -484,7 +521,6 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
               : "";
             return (
               <div key={step.key} className={`spatial-stage-pill ${stateClass}`}>
-                <span>{idx + 1}.</span>
                 <span>{step.label}</span>
               </div>
             );
@@ -500,11 +536,7 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
             </div>
           </div>
         )}
-      </section>
-
-      {isActive && !isCompleted && (
-        <LoadingState label={`Executing E57 pipeline (${processingStage.replaceAll("_", " ")}) — you may navigate away safely; processing continues in the background.`} rows={4} />
-      )}
+      </section>}
 
       {isCompleted && loadingSpatial && (
         <LoadingState label="Loading spatial manifest, point-cloud preview, and ecological analysis..." rows={5} />
@@ -522,115 +554,43 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
 
       {isCompleted && analysis && summary && (
         <>
-          {/* Provenance & Simulation Disclosure Banner */}
-          <section
-            className={`spatial-disclosure-banner ${
-              profileInfo?.matched ? "spatial-disclosure-banner--sim" : "spatial-disclosure-banner--unsupported"
-            }`}
-            aria-label="Profile and scientific provenance"
-          >
-            <div style={{ display: "flex", gap: "0.75rem", alignItems: "flex-start" }}>
-              {profileInfo?.matched ? <Info size={18} color="#059669" /> : <AlertTriangle size={18} color="#d97706" />}
-              <div>
-                <strong style={{ display: "block", fontSize: "0.92rem" }}>
-                  {profileInfo?.matched
-                    ? `${profileInfo.profile_name || profileInfo.profile_id} — Predefined Simulation Profile Matched`
-                    : "Unsupported E57 Dataset — Predefined Segmentation Profile Unavailable"}
-                </strong>
-                <p style={{ margin: "0.25rem 0 0", fontSize: "0.81rem", color: "var(--text-muted)" }}>
-                  {profileInfo?.matched
-                    ? analysis.provenance_disclosures?.segmentation_type
-                    : profileInfo?.reason || "Generic E57 point-cloud and panorama inspection is available; no tree segments, species labels, or measurements have been fabricated."}
-                </p>
-                {analysis.provenance_disclosures?.species_assignments && (
-                  <p style={{ margin: "0.2rem 0 0", fontSize: "0.78rem", color: "var(--text-muted)" }}>
-                    <strong>Species &amp; Biometrics:</strong> {analysis.provenance_disclosures.species_assignments} {analysis.provenance_disclosures.biometric_measurements}
-                  </p>
-                )}
-              </div>
-            </div>
-            <span className="an-map-badge">
-              {profileInfo?.matched ? `Profile: ${profileInfo.profile_id}` : "Generic E57 Only"}
-            </span>
-          </section>
-
-          {/* Dataset-Level Analysis KPI Strip */}
-          <section className="spatial-kpi-grid" aria-label="Dataset spatial summary">
-            <article className="spatial-kpi-card">
-              <span>Scans &amp; Panoramas</span>
-              <strong>{summary.scan_count} scans · {summary.scene_count} scenes</strong>
-              <small>Terrestrial E57 stations</small>
-            </article>
-            <article className="spatial-kpi-card">
-              <span>Point Cloud Density</span>
-              <strong>{summary.recorded_point_count.toLocaleString()} pts</strong>
-              <small>{summary.renderable_point_count.toLocaleString()} preview pts (stride {summary.sampling_stride ?? "—"})</small>
-            </article>
-            <article className="spatial-kpi-card">
-              <span>Spatial Dimensions</span>
-              <strong>
-                {summary.dimensions_m
-                  ? `${summary.dimensions_m.width_x_m} × ${summary.dimensions_m.depth_y_m} × ${summary.dimensions_m.height_z_m} m`
-                  : "—"}
-              </strong>
-              <small>{summary.coordinate_frame || "right_handed_e57_local"}</small>
-            </article>
-            <article className="spatial-kpi-card">
-              <span>Segmented Trees</span>
-              <strong>{summary.active_tree_count} active</strong>
-              <small>{summary.measured_height_count} reported heights · {summary.measured_diameter_count} trunk sections</small>
-            </article>
-            <article className="spatial-kpi-card">
-              <span>Mean Reported Height</span>
-              <strong>{stats?.height_m.mean != null ? `${stats.height_m.mean} m` : "Unavailable"}</strong>
-              <small>{stats?.height_m.min != null ? `May include lower bounds · range ${stats.height_m.min}–${stats.height_m.max} m` : "Full-res E57 cache"}</small>
-            </article>
-            <article className="spatial-kpi-card">
-              <span>Mean Reported Trunk Section</span>
-              <strong>{stats?.trunk_diameter_m.mean != null ? `${stats.trunk_diameter_m.mean} m` : "Unavailable"}</strong>
-              <small>{stats?.trunk_diameter_m.min != null ? `Not verified DBH · range ${stats.trunk_diameter_m.min}–${stats.trunk_diameter_m.max} m` : "Horizontal circle fit"}</small>
-            </article>
-            <article className="spatial-kpi-card">
-              <span>Demo Age Approximation</span>
-              <strong>{stats?.demo_age_years.mean != null ? `≈ ${stats.demo_age_years.mean} yrs` : "Unavailable"}</strong>
-              <small>{summary.demo_age_available_count} trees · Alam &amp; Siddiqi (2012)</small>
-            </article>
-          </section>
-
-          {/* Interactive Panorama / Point Cloud Workbench + Trees Inspector */}
+          <p className="spatial-provenance-note">
+            {profileInfo?.matched ? "Predefined simulation segments · Provisional species · Measurements from full-resolution scans"
+              : "E57 inspection · No predefined tree profile for this dataset"}
+          </p>
           <section className="spatial-workbench" aria-label="Interactive spatial intelligence viewer">
-            <div className="spatial-stage-panel">
+            <div className="spatial-stage-panel" ref={viewerRef}>
               <div className="spatial-stage-toolbar">
-                <div className="spatial-view-tabs" role="tablist" aria-label="Viewer mode">
+                <div className="spatial-view-tabs" role="group" aria-label="Viewer mode">
                   <button
                     type="button"
-                    role="tab"
                     className="spatial-view-tab"
                     aria-pressed={viewMode === "panorama"}
                     onClick={() => setViewMode("panorama")}
                   >
-                    <Eye size={14} style={{ marginRight: 6, verticalAlign: "text-bottom" }} />
-                    360° Panorama ({scenes.length})
+                    <Eye size={14} aria-hidden="true" />
+                    Panorama <span>{scenes.length} scenes</span>
                   </button>
                   <button
                     type="button"
-                    role="tab"
                     className="spatial-view-tab"
                     aria-pressed={viewMode === "point_cloud"}
                     onClick={() => setViewMode("point_cloud")}
                   >
-                    <Box size={14} style={{ marginRight: 6, verticalAlign: "text-bottom" }} />
-                    3D Point Cloud ({summary.renderable_point_count.toLocaleString()} pts)
+                    <Box size={14} aria-hidden="true" />
+                    Point cloud
                   </button>
                 </div>
-
-                <div style={{ fontSize: "0.78rem", color: "var(--text-muted)" }}>
+                <div className="spatial-viewer-context" role="status">
                   {pickedPoint
                     ? `Picked XYZ: ${pickedPoint.map((n) => n.toFixed(3)).join(", ")} m`
                     : selectedTree
                     ? `Selected: ${selectedTree.tree_id}`
-                    : "Click any segmented tree in panorama or 3D cloud"}
+                    : `${summary.renderable_point_count.toLocaleString()} preview points`}
                 </div>
+                {document.fullscreenEnabled && <Button size="sm" variant="ghost" type="button"
+                  icon={fullscreen ? <Minimize aria-hidden="true" size={16} /> : <Maximize aria-hidden="true" size={16} />}
+                  onClick={() => void toggleFullscreen()}>{fullscreen ? "Exit full screen" : "Full screen"}</Button>}
               </div>
 
               <div hidden={viewMode !== "panorama"}>
@@ -659,71 +619,31 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
               </div>
             </div>
 
-            {/* Right Sidebar: Trees List, Biometrics, Provisional Species, Age Method, Measurement Tools */}
             <aside className="spatial-sidebar" aria-label="Segmented trees and measurements">
-              <div className="panel" style={{ padding: "0.9rem 1rem" }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
-                  <h2 style={{ margin: 0, fontSize: "1rem", display: "flex", alignItems: "center", gap: "0.45rem" }}>
-                    <TreePine size={16} />
-                    Segmented Trees ({activeTrees.length})
-                  </h2>
-                  {selectedTree && (
-                    <Button size="sm" variant="ghost" onClick={() => setSelectedTreeId(null)}>
-                      Clear
-                    </Button>
-                  )}
+              <h2>Tree inspection</h2>
+              {activeTrees.length ? <div className="spatial-tree-controls">
+                <label className="field"><span>Inspect tree</span>
+                  <select aria-label="Inspect tree" value={selectedTreeId ?? ""} onChange={(event) => {
+                    if (event.target.value) handleSelectTree(event.target.value, true);
+                    else setSelectedTreeId(null);
+                  }}>
+                    <option value="">Choose from {activeTrees.length} trees</option>
+                    {activeTrees.map((candidate) => <option key={candidate.tree_id} value={candidate.tree_id}>
+                      {candidate.tree_id}{candidate.species?.scientific_name ? ` · ${candidate.species.scientific_name}` : ""}
+                    </option>)}
+                  </select>
+                </label>
+                <div className="spatial-tree-nav">
+                  <Button size="sm" variant="ghost" disabled={selectedIndex <= 0} onClick={() => handleSelectTree(activeTrees[selectedIndex - 1].tree_id, true)}>Previous tree</Button>
+                  {selectedIndex >= 0 && <span>{selectedIndex + 1} / {activeTrees.length}</span>}
+                  <Button size="sm" variant="ghost" disabled={selectedIndex >= activeTrees.length - 1} onClick={() => handleSelectTree(activeTrees[selectedIndex + 1].tree_id, true)}>Next tree</Button>
                 </div>
-                {mutationNotice && (
-                  <p style={{ margin: "0.5rem 0 0", fontSize: "0.78rem", color: "var(--primary)" }} role="status">
-                    {mutationNotice}
-                  </p>
-                )}
-              </div>
+              </div> : <p>No tree segments are available for this dataset.</p>}
+              {mutationNotice && <p role="status">{mutationNotice}</p>}
+              {activeTrees.length > 0 && !tree && <p>Select a tree in the viewer or use the tree list.</p>}
 
-              {activeTrees.length === 0 ? (
-                <div className="panel" style={{ padding: "1rem" }}>
-                  <p style={{ margin: 0, fontSize: "0.84rem", color: "var(--text-muted)" }}>
-                    {profileInfo?.matched
-                      ? "No active trees in this dataset."
-                      : "No predefined tree segments exist for this uploaded E57 fingerprint. Generic point cloud and cubemap panoramas remain inspectable."}
-                  </p>
-                </div>
-              ) : (
-                activeTrees.map((tree) => {
-                  const selected = tree.tree_id === selectedTreeId;
-                  const height = tree.measurements?.height;
-                  const diameter = tree.measurements?.trunk_diameter;
-                  const speciesName = tree.species?.scientific_name || tree.species?.name;
-                  const speciesStatus = tree.species?.identification_status || tree.species?.status;
-                  const estimate = tree.presentation_age;
-                  const scientificAge =
-                    tree.age?.value_years == null
-                      ? `Unavailable · ${(tree.age?.reason || "No applicable model").replace(/^Unavailable\s*/i, "")}`
-                      : `${tree.age.value_years} years (${(tree.age.status || "").replaceAll("_", " ")})`;
-                  const section = diameter?.measurement_height_above_local_base_m;
-                  const upSign = pointCloudManifest?.vertical_direction_sign ?? 1;
-                  const correctedAxis = height?.vertical_direction_sign === upSign;
-                  const manualBase =
-                    measurementDraft.base_endpoint_m ??
-                    (correctedAxis && height?.endpoint_methods?.base?.startsWith("operator") ? height.base_endpoint_m : undefined);
-                  const manualTop =
-                    measurementDraft.top_endpoint_m ??
-                    (correctedAxis && height?.endpoint_methods?.top?.startsWith("operator") ? height.top_endpoint_m : undefined);
-
-                  return (
-                    <article
-                      key={tree.tree_id}
-                      className={`spatial-tree-card ${selected ? "spatial-tree-card--selected" : ""}`}
-                    >
-                      <button
-                        type="button"
-                        className="spatial-tree-select-btn"
-                        aria-pressed={selected}
-                        onClick={() => handleSelectTree(tree.tree_id, true)}
-                      >
-                        <span className="spatial-swatch" style={{ background: tree.display_color || "#ffbf51" }} />
-                        <span>{tree.tree_id}</span>
-                      </button>
+              {tree && <article className="spatial-tree-inspection" aria-label={`Measurements for ${tree.tree_id}`}>
+                      <h3>{tree.display_color && <span className="spatial-swatch" aria-hidden="true" style={{ background: tree.display_color }} />}{tree.tree_id}</h3>
 
                       <dl className="spatial-dl">
                         <dt>Species</dt>
@@ -762,8 +682,7 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
                         )}
                       </dl>
 
-                      {selected && (
-                        <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem", paddingTop: "0.5rem", borderTop: "1px solid var(--border)" }}>
+                        <div className="spatial-tree-evidence">
                           <dl className="spatial-dl">
                             {estimate?.value_years != null && (
                               <>
@@ -802,19 +721,27 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
                             <dd>{tree.point_count.toLocaleString()}</dd>
                             <dt>Validation</dt>
                             <dd>{(tree.validation_status || "unverified").replaceAll("_", " ")}</dd>
+                            {tree.species?.qualitative_confidence && <><dt>Species confidence</dt><dd>{tree.species.qualitative_confidence.replaceAll("_", " ")}</dd></>}
+                            {tree.species?.identification_method && <><dt>Identification method</dt><dd>{tree.species.identification_method.replaceAll("_", " ")}</dd></>}
                             <dt>Species evidence</dt>
-                            <dd>{tree.species?.visual_evidence?.join("; ") || "No diagnostic evidence recorded"}</dd>
+                            <dd>{tree.species?.visual_evidence?.join(" · ") || "No diagnostic evidence recorded"}</dd>
+                            {height?.method && <><dt>Height method</dt><dd>{height.method.replaceAll("_", " ")}</dd></>}
+                            {height?.reason && <><dt>Height limitation</dt><dd>{height.reason}</dd></>}
+                            {diameter?.method && <><dt>Trunk section method</dt><dd>{diameter.method.replaceAll("_", " ")}</dd></>}
+                            {diameter?.reason && <><dt>Trunk section limitation</dt><dd>{diameter.reason}</dd></>}
+                            {typeof tree.membership?.source === "string" && <><dt>Segmentation source</dt><dd>{tree.membership.source.replaceAll("_", " ")}</dd></>}
+                            {tree.age?.growth_model_source && <><dt>Growth model</dt><dd><a href={tree.age.growth_model_source.source_url} target="_blank" rel="noreferrer">{tree.age.growth_model_source.publication_title} ({tree.age.growth_model_source.publication_year})</a></dd></>}
                           </dl>
 
                           <div style={{ display: "flex", gap: "0.45rem", flexWrap: "wrap" }}>
-                            <Button
+                            {canMutate && <Button
                               size="sm"
                               variant="outline"
                               disabled={!canMutate || mutating}
                               onClick={() => void handleMeasureHeight(tree, false)}
                             >
                               Measure height
-                            </Button>
+                            </Button>}
                             {tree.membership && (
                               <Button
                                 size="sm"
@@ -826,7 +753,8 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
                             )}
                           </div>
 
-                          <div style={{ display: "flex", gap: "0.4rem", alignItems: "center" }}>
+                          {canMutate && <>
+                          <div className="spatial-assignment-form">
                             <select
                               aria-label={`Assign provisional species for ${tree.tree_id}`}
                               className="an-field-select"
@@ -949,14 +877,34 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
                               ) : null}
                             </div>
                           </details>
+                          </>}
                         </div>
-                      )}
-                    </article>
-                  );
-                })
-              )}
+                    </article>}
             </aside>
           </section>
+
+          <details className="spatial-dataset-summary">
+            <summary>Dataset summary and provenance</summary>
+            <dl className="spatial-dl">
+              <dt>Source SHA-256</dt><dd><code>{analysis.source?.sha256 || dataset.checksum_sha256 || "Unavailable"}</code></dd>
+              <dt>Scans and scenes</dt><dd>{summary.scan_count} scans · {summary.scene_count} scenes</dd>
+              <dt>Source points</dt><dd>{summary.recorded_point_count.toLocaleString()}</dd>
+              <dt>Viewer preview points</dt><dd>{summary.renderable_point_count.toLocaleString()}{summary.sampling_stride ? ` · Stride ${summary.sampling_stride}` : ""}</dd>
+              {summary.dimensions_m && <><dt>E57 bounds</dt><dd>{summary.dimensions_m.width_x_m} × {summary.dimensions_m.depth_y_m} × {summary.dimensions_m.height_z_m} m</dd></>}
+              {summary.coordinate_frame && <><dt>Coordinate frame</dt><dd>{summary.coordinate_frame}</dd></>}
+              <dt>Active tree segments</dt><dd>{summary.active_tree_count}</dd>
+              <dt>Reported heights</dt><dd>{summary.measured_height_count}{stats?.height_m.mean != null && ` · Mean ${stats.height_m.mean} m, including lower bounds`}</dd>
+              <dt>Trunk sections</dt><dd>{summary.measured_diameter_count}{stats?.trunk_diameter_m.mean != null && ` · Mean ${stats.trunk_diameter_m.mean} m`}</dd>
+              {stats?.demo_age_years.mean != null && <><dt>Illustrative age</dt><dd>Mean ≈ {stats.demo_age_years.mean} years · {summary.demo_age_available_count} trees · Unverified</dd></>}
+              <dt>Segmentation profile</dt><dd>{profileInfo?.profile_name || profileInfo?.profile_id || "Unavailable"}</dd>
+              {analysis.provenance_disclosures?.segmentation_type && <><dt>Segmentation</dt><dd>{analysis.provenance_disclosures.segmentation_type}</dd></>}
+              {analysis.provenance_disclosures?.species_assignments && <><dt>Species</dt><dd>{analysis.provenance_disclosures.species_assignments}</dd></>}
+              {analysis.provenance_disclosures?.biometric_measurements && <><dt>Measurements</dt><dd>{analysis.provenance_disclosures.biometric_measurements}</dd></>}
+              {analysis.provenance_disclosures?.age_approximations && <><dt>Age reference</dt><dd>{analysis.provenance_disclosures.age_approximations}</dd></>}
+            </dl>
+            {canMutate && <Button variant="outline" size="sm" icon={<RefreshCw size={14}/>} loading={mutating}
+              onClick={() => void handleTriggerProcessing(true)}>Reprocess dataset</Button>}
+          </details>
 
           {/* Species Distribution, Scan Stations & Artifact Inventory */}
           <section className="spatial-details-grid" aria-label="Dataset analysis breakdown">

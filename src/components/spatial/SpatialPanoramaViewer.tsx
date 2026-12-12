@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { spatialApi } from "../../api/spatial";
 import { Button } from "../common/Button";
 import type {
@@ -501,7 +502,7 @@ export function SpatialPanoramaViewer({
           type: "cubemap",
           cubeMap: faceUrls,
           autoLoad: true,
-          showFullscreenCtrl: true,
+          showFullscreenCtrl: false,
           showOrientationCtrl: false,
           hotSpots: nearby.map((near, i) => ({
             pitch: -18,
@@ -584,38 +585,19 @@ export function SpatialPanoramaViewer({
 
   return (
     <div>
-      <div className="spatial-viewport">
-        <div ref={containerRef} className="spatial-panorama-mount" />
-        {state !== "ready" && (
-          <div className="spatial-viewport-overlay">
-            {state === "empty" ? (
-              <p>No panorama scenes are present in this dataset. Switch to the 3D Point Cloud tab to inspect geometry.</p>
-            ) : state === "error" ? (
-              <>
-                <p>{errorMessage || "Could not load panorama scene."}</p>
-                <Button size="sm" onClick={() => setRetrySeed((v) => v + 1)}>Retry panorama</Button>
-              </>
-            ) : (
-              <p>Loading authenticated 360° cubemap panorama...</p>
-            )}
-          </div>
-        )}
-      </div>
-
       <div className="spatial-scene-controls">
-        <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
+        <div className="spatial-scene-nav">
           <Button
-            size="sm"
+            size="icon"
             variant="outline"
+            aria-label="Previous scene"
+            icon={<ChevronLeft size={16} aria-hidden="true" />}
             disabled={!scenes.length}
             onClick={() => onSceneIndexChange((sceneIndex - 1 + scenes.length) % scenes.length)}
-          >
-            Previous scene
-          </Button>
+          />
           <select
             aria-label="Panorama scene selector"
             className="an-field-select"
-            style={{ width: "auto", minWidth: "180px", height: "32px" }}
             value={sceneIndex}
             disabled={!scenes.length}
             onChange={(e) => onSceneIndexChange(Number(e.target.value))}
@@ -627,13 +609,13 @@ export function SpatialPanoramaViewer({
             ))}
           </select>
           <Button
-            size="sm"
+            size="icon"
             variant="outline"
+            aria-label="Next scene"
+            icon={<ChevronRight size={16} aria-hidden="true" />}
             disabled={!scenes.length}
             onClick={() => onSceneIndexChange((sceneIndex + 1) % scenes.length)}
-          >
-            Next scene
-          </Button>
+          />
         </div>
 
         <label style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", fontSize: "0.8rem" }}>
@@ -660,6 +642,24 @@ export function SpatialPanoramaViewer({
         <span style={{ fontSize: "0.78rem", color: "var(--text-muted)", marginLeft: "auto" }}>
           {selectedObsLabel}
         </span>
+      </div>
+
+      <div className="spatial-viewport" data-testid="e57-panorama" data-state={state}>
+        <div ref={containerRef} className="spatial-panorama-mount" />
+        {state !== "ready" && (
+          <div className="spatial-viewport-overlay" role="status">
+            {state === "empty" ? (
+              <p>Choose Point cloud to inspect datasets without panoramas.</p>
+            ) : state === "error" ? (
+              <>
+                <p>{errorMessage || "Could not load panorama scene."}</p>
+                <Button size="sm" onClick={() => setRetrySeed((v) => v + 1)}>Retry panorama</Button>
+              </>
+            ) : (
+              <p>Loading panorama…</p>
+            )}
+          </div>
+        )}
       </div>
 
       {scenes.length > 0 && (

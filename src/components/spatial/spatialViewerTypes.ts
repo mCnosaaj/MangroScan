@@ -162,6 +162,9 @@ export interface SpatialTreeRecord {
     common_name?: string | null;
     identification_status?: string | null;
     status?: string | null;
+    qualitative_confidence?: string | null;
+    identification_method?: string | null;
+    verification_status?: string | null;
     visual_evidence?: string[];
   };
   measurements?: {
