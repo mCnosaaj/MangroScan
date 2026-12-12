@@ -52,7 +52,7 @@ const pathFor = (id: string) => `/species/${encodeURIComponent(id)}`;
 
 export const speciesApi = {
   list: (query: { search: string; status: string; sort: string; page: number }, signal: AbortSignal) =>
-    apiClient.request<Envelope<ReferenceSpecies[], PageMeta>>("/species", { query, signal }),
+    apiClient.request<Envelope<ReferenceSpecies[], PageMeta>>("/species", { query: { ...query, per_page: 12 }, signal }),
   get: (id: string, signal: AbortSignal) => apiClient.request<Envelope<ReferenceSpecies>>(pathFor(id), { signal }).then((result) => result.data),
   photos: (id: string, signal: AbortSignal) =>
     apiClient.request<Envelope<ReferencePhoto[], { cover_photo_id: string | null }>>(`${pathFor(id)}/photos`, { signal }),

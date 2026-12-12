@@ -18,6 +18,7 @@ const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--host
 const name = `Browser verification ${Date.now()}`;
 let browser;
 let fixtureId;
+let cleanupRequired = false;
 
 function png(shade) {
   const header = Buffer.alloc(13);
@@ -50,9 +51,15 @@ async function fillPhoto(dialog, label, shade) {
 }
 
 async function cleanup() {
+  if (!cleanupRequired) return;
+  const headers = { Authorization: `Bearer ${session.accessToken}`, "Content-Type": "application/json", Accept: "application/json" };
+  if (!fixtureId) {
+    const query = new URLSearchParams({ search: name, status: "all" });
+    const response = await fetch(`${api}/species?${query}`, { headers });
+    if (response.ok) fixtureId = (await response.json()).data.find((species) => species.scientific_name === name)?.species_id;
+  }
   if (!fixtureId) return;
   const url = `${api}/species/${fixtureId}`;
-  const headers = { Authorization: `Bearer ${session.accessToken}`, "Content-Type": "application/json", Accept: "application/json" };
   const gallery = await fetch(`${url}/photos`, { headers });
   if (gallery.ok) {
     for (const photo of (await gallery.json()).data) await fetch(`${url}/photos/${photo.photo_id}`, { method: "DELETE", headers });
@@ -92,6 +99,28 @@ async function checkPredictionReference(page, treeId) {
   console.log("Opened the species profile from a persisted AI classification.");
 }
 
+async function checkExpandedCollection(page) {
+  const material = [
+    { name: "Sonneratia alba", image: "Section of a flower with pale stamens", source: /inaturalist\.org\/photos\//, captureName: "live-sonneratia-alba" },
+    { name: "Brownlowia tersa", image: "Photograph of a preserved herbarium specimen from Philippines, voucher L.4220043", source: /gbif\.org\/occurrence\//, captureName: "live-brownlowia-voucher" },
+  ];
+  for (const entry of material) {
+    await page.goto(`${base}/environment/species`);
+    await page.getByRole("searchbox", { name: "Search by name" }).fill(entry.name);
+    await page.getByRole("link", { name: new RegExp(entry.name) }).click();
+    await page.getByRole("heading", { name: entry.name, exact: true, level: 1 }).waitFor();
+    const photo = page.getByRole("img", { name: entry.image });
+    await photo.waitFor();
+    await photo.evaluate((element) => element.decode());
+    assert.match(await page.getByRole("link", { name: "Source photograph" }).getAttribute("href"), entry.source);
+    if (entry.name === "Sonneratia alba") {
+      await page.getByText(/regional synthesis lists this taxon in .*Negros Oriental/i).waitFor();
+      assert.match(await page.getByRole("link", { name: "Regional botanical evidence" }).getAttribute("href"), /mangrove-summit-proceedings/);
+    }
+    if (capture) await page.screenshot({ path: join(capture, `${entry.captureName}-1440.png`), fullPage: true });
+  }
+}
+
 try {
   for (let attempt = 0; attempt < 80; attempt++) {
     if (await fetch(base).then((response) => response.ok).catch(() => false)) break;
@@ -109,6 +138,16 @@ try {
   if (predictionTreeId) await checkPredictionReference(page, predictionTreeId);
   await page.goto(`${base}/environment/species`);
   await page.getByRole("heading", { name: "Species Reference", exact: true }).waitFor();
+  const cover = page.locator(".species-grid img").first();
+  await cover.waitFor({ timeout: 90000 }).catch(async (error) => {
+    console.error((await page.locator("main").innerText()).slice(0, 1000));
+    throw error;
+  });
+  await cover.evaluate((element) => element.decode());
+  if (capture) {
+    await page.locator(".species-grid img").nth(7).waitFor({ timeout: 90000 });
+    await page.screenshot({ path: join(capture, "live-species-catalog-1440.png") });
+  }
   const search = page.getByRole("searchbox", { name: "Search by name" });
   const nipa = page.getByRole("link", { name: /Nypa fruticans/ });
   for (const searchTerm of ["Nypa fruticans", "Nipa palm", "nipa"]) {
@@ -119,7 +158,7 @@ try {
     assert.ok(response.ok());
     await nipa.waitFor();
   }
-  if (capture) await page.screenshot({ path: join(capture, "live-species-catalog-1440.png") });
+  if (capture) await page.screenshot({ path: join(capture, "live-species-search-1440.png") });
   await nipa.click();
   await page.getByRole("heading", { name: "Nypa fruticans", level: 1 }).waitFor();
   const image = page.getByRole("img", { name: "Cluster of nipa palm fruit in Sarawak, Malaysia" });
@@ -154,13 +193,11 @@ try {
   const create = page.getByRole("dialog", { name: "Add species" });
   await create.getByLabel("Scientific name (required)").fill(name);
   await create.getByLabel("Botanical description (Markdown)").fill("Temporary development browser fixture.");
-  if (capture) await page.screenshot({ path: join(capture, "live-species-create-1440.png") });
-  const [created] = await Promise.all([
-    page.waitForResponse((response) => response.request().method() === "POST" && response.url() === `${api}/species`),
-    create.getByRole("button", { name: "Save species" }).click(),
-  ]);
-  assert.equal(created.status(), 201);
-  fixtureId = (await created.json()).data.species_id;
+  if (capture) await page.screenshot({ path: join(capture, "live-species-create-1440.png"), animations: "disabled" });
+  cleanupRequired = true;
+  await create.getByRole("button", { name: "Save species" }).click();
+  await page.getByRole("heading", { name, exact: true, level: 1 }).waitFor({ timeout: 90000 });
+  fixtureId = new URL(page.url()).pathname.split("/").at(-1);
   await page.getByRole("button", { name: "Add photograph" }).click();
   const upload = page.getByRole("dialog", { name: "Add photograph" });
   await fillPhoto(upload, "Photograph", 100);
@@ -192,7 +229,8 @@ try {
   await deletion.getByLabel("Type the scientific name to confirm").fill(name);
   await deletion.getByRole("button", { name: "Delete species", exact: true }).click();
   await page.getByRole("heading", { name: "Species Reference", exact: true }).waitFor();
-  fixtureId = undefined;
+  cleanupRequired = false;
+  await checkExpandedCollection(page);
   assert.deepEqual(errors, []);
   console.log("Live PostgreSQL catalog, imported photo and attribution, complete species lifecycle and photo upload, replacement and removal passed.");
 } finally {

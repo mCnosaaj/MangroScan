@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { speciesApi, type ReferencePhoto, type ReferenceSpecies } from "../../api/species";
 import { Button } from "../../components/common/Button";
@@ -11,10 +11,25 @@ import "../../styles/species-reference.css";
 
 const readableError = (error: unknown) => error instanceof Error ? error.message : "The species reference could not be loaded.";
 
-function Photo({ photo }: { photo: ReferencePhoto }) {
+function Photo({ photo, lazy = false }: { photo: ReferencePhoto; lazy?: boolean }) {
+  const placeholder = useRef<HTMLDivElement>(null);
+  const [nearViewport, setNearViewport] = useState(!lazy);
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
+    const element = placeholder.current;
+    if (nearViewport || !element) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry?.isIntersecting) {
+        setNearViewport(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "180px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [nearViewport]);
+  useEffect(() => {
+    if (!nearViewport) return;
     const controller = new AbortController();
     let url: string | undefined;
     void speciesApi.photoBlob(photo.file_path, controller.signal).then((blob) => {
@@ -27,9 +42,9 @@ function Photo({ photo }: { photo: ReferencePhoto }) {
       controller.abort();
       if (url) URL.revokeObjectURL(url);
     };
-  }, [photo.file_path, photo.sha256]);
+  }, [nearViewport, photo.file_path, photo.sha256]);
   return src ? <img src={src} alt={photo.description} width={photo.width} height={photo.height} />
-    : <div className="species-photo-placeholder">{failed ? "Photograph unavailable" : "Loading photograph"}</div>;
+    : <div className="species-photo-placeholder" ref={placeholder}>{failed ? "Photograph unavailable" : "Loading photograph"}</div>;
 }
 
 function ReferenceLink({ url, children }: { url: string; children: string }) {
@@ -99,7 +114,7 @@ function SpeciesCatalog({ base, canManage }: { base: string; canManage: boolean 
       <ul className="species-grid">
         {response.data.map((species) => <li key={species.species_id}>
           <Link to={`${base}/${species.species_id}`}>
-            {species.cover_photo ? <Photo key={species.cover_photo.sha256} photo={species.cover_photo} />
+            {species.cover_photo ? <Photo key={species.cover_photo.sha256} photo={species.cover_photo} lazy />
               : <div className="species-photo-placeholder">No reference photograph</div>}
             <div className="species-card-label">
               <h2><i>{species.scientific_name}</i></h2>
@@ -195,9 +210,9 @@ function SpeciesProfile({ id, base, canManage }: { id: string; base: string; can
       </header>
       <div className="species-profile">
         <article className="species-botany" aria-label="Botanical information">
-          <p className="species-count">{species.model_taxonomy
-            ? `Bundled model reports ${species.model_taxonomy.label} at ${species.model_taxonomy.level} level.`
-            : "Botanical reference entry."}</p>
+          {species.model_taxonomy && <p className="species-count">
+            Bundled model reports {species.model_taxonomy.label} at {species.model_taxonomy.level} level.
+          </p>}
           <MarkdownContent value={species.description} emptyText="No botanical notes have been recorded." />
           {species.typical_growth_rate_cm_per_year !== null &&
             <p>Recorded typical growth rate {species.typical_growth_rate_cm_per_year} cm/year</p>}
