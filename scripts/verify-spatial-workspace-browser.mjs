@@ -105,17 +105,16 @@ try {
       if (sample.measurements?.trunk_diameter?.value_m != null) {
         await inspection.getByText(`${sample.measurements.trunk_diameter.value_m} m`, { exact: false }).first().waitFor();
       }
-      if (sample.presentation_age?.value_years != null) {
-        await inspection.getByText(`≈ ${sample.presentation_age.value_years} years`, { exact: false }).first().waitFor();
-      }
-      await page.getByText("Dataset summary and provenance", { exact: true }).click();
-      await page.getByText(analysis.source.sha256, { exact: true }).waitFor();
-      const sourceCount = await page.evaluate((count) => count.toLocaleString(), summary.recorded_point_count);
-      await page.getByText(sourceCount, { exact: true }).waitFor();
-      await page.getByText("Dataset summary and provenance", { exact: true }).click();
+      await inspection.locator(".spatial-metric-tile").filter({ hasText: "Age approximation" })
+        .getByText("Unavailable", { exact: true }).waitFor();
+      await page.getByRole("tab", { name: /^Dataset/ }).click();
+      await page.getByText(`${analysis.source.sha256.slice(0, 16)}…`, { exact: true }).waitFor();
+      assert.equal(await page.getByText("Benchmark age", { exact: true }).count(), 0);
+      await page.getByRole("tab", { name: /^Tree/ }).click();
+      await page.getByRole("button", { name: "Focus 3D point cloud" }).click();
       if (width === 1440) {
-        await page.getByRole("button", { name: "Full screen", exact: true }).click();
-        await page.getByRole("button", { name: "Exit full screen", exact: true }).click();
+        await page.getByRole("button", { name: "Fullscreen", exact: true }).click();
+        await page.getByRole("button", { name: "Exit", exact: true }).click();
       }
       await page.locator('[data-testid="e57-point-cloud"][data-state="ready"]').waitFor({ timeout: 60_000 });
     }

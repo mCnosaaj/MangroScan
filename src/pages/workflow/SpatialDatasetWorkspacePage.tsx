@@ -602,7 +602,7 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
             {stats?.height_m.mean != null ? (
               <span>
                 Mean H: <strong>{stats.height_m.mean} m</strong> ({stats.height_m.min}–{stats.height_m.max} m)
-                {stats.trunk_diameter_m.mean != null ? ` · Mean DBH: ${stats.trunk_diameter_m.mean} m` : ""}
+                {stats.trunk_diameter_m.mean != null ? ` · Mean trunk section: ${stats.trunk_diameter_m.mean} m` : ""}
               </span>
             ) : null}
           </div>
@@ -982,7 +982,6 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
                         <dt>SHA-256</dt><dd><code>{(analysis.source?.sha256 || dataset.checksum_sha256 || "Unavailable").slice(0, 16)}…</code></dd>
                         {summary.dimensions_m && <><dt>E57 bounds</dt><dd>{summary.dimensions_m.width_x_m} × {summary.dimensions_m.depth_y_m} × {summary.dimensions_m.height_z_m} m</dd></>}
                         {summary.coordinate_frame && <><dt>Frame</dt><dd>{summary.coordinate_frame}</dd></>}
-                        {stats?.demo_age_years.mean != null && <><dt>Benchmark age</dt><dd>Mean ≈ {stats.demo_age_years.mean} yr ({summary.demo_age_available_count} trees)</dd></>}
                         {analysis.provenance_disclosures?.biometric_measurements && <><dt>Measurements</dt><dd>{analysis.provenance_disclosures.biometric_measurements}</dd></>}
                       </dl>
 
