@@ -126,6 +126,11 @@ try {
       await page.locator(".spatial-stage-panel canvas:visible").first().scrollIntoViewIfNeeded();
       await page.screenshot({ path: join(capture, `spatial-tree-${width}.png`), fullPage: false });
     }
+    if (!before && width === 1440) {
+      await page.goto(`${web}/research/spatial-datasets/reference-dataset?tree=${encodeURIComponent(sample.tree_id)}`);
+      await page.getByRole("article", { name: `Measurements for ${sample.tree_id}` }).waitFor({ timeout: 60_000 });
+      await page.locator('[data-testid="e57-point-cloud"][data-state="ready"]').waitFor({ timeout: 60_000 });
+    }
     await page.close();
   }
   console.log(`Spatial reference: ${summary.scan_count} scans, ${summary.recorded_point_count} source points, ${summary.scene_count} panoramas, ${summary.active_tree_count} active trees.`);

@@ -37,6 +37,9 @@ try {
   for (const width of baseline ? [390, 1440] : [360, 390, 768, 1024, 1440, 1920]) {
     const page = await browser.newPage({ viewport: { width, height: width < 768 ? 844 : 1000 } });
     const matches = [];
+    const reviewedObservations = observations.map((tree) => ({ ...tree }));
+    let status = "open";
+    let metrics = [];
     await page.route("**/api/v1/**", (route) => {
       const url = new URL(route.request().url());
       const path = url.pathname.split("/api/v1")[1];
@@ -48,18 +51,41 @@ try {
       if (path === "/validation/scopes") return send({ missions: [{ ...mission, site, plots: [] }], species: taxa, assignees: [specialist], sessions: [session] });
       if (path === "/validation-sessions") return send([session]);
       if (path === "/validation-sessions/session") return send({
-        context: { mission, site, validator: specialist, session, plot: null }, observations, ground_truth_records: [reference], matches, metrics: [], layers: [],
+        context: { mission, site, validator: specialist, session: { ...session, status }, plot: null },
+        observations: reviewedObservations, ground_truth_records: [reference], matches, metrics, layers: [],
       });
       if (path === "/validation-sessions/session/decisions") {
         const body = route.request().postDataJSON();
-        assert.equal(body.tree_observation_id, "TREE-02");
-        assert.equal(body.ground_truth_id, reference.ground_truth_id);
-        assert.equal(body.decision, "corrected");
-        assert.equal(body.accepted_height_m, 3.3);
-        const match = { ...body, validation_match_id: "decision-1", match_status: body.decision, validated_by: user.user_id,
-          validated_at: "2026-12-12T09:15:00Z", distance_error_meters: null, validation_evidence: { original_prediction: { height_m: 2.7 } } };
+        if (body.decision === "corrected") {
+          assert.equal(body.tree_observation_id, "TREE-02");
+          assert.equal(body.ground_truth_id, reference.ground_truth_id);
+          assert.equal(body.accepted_height_m, 3.3);
+        } else {
+          assert.equal(body.decision, "false_positive");
+          assert.equal(body.rejection_reason, "Field visit identified driftwood.");
+        }
+        const match = { ...body, validation_match_id: `decision-${matches.length + 1}`, match_status: body.decision, validated_by: user.user_id,
+          validated_at: "2026-12-12T09:15:00Z", distance_error_meters: null,
+          validation_evidence: { original_prediction: { height_m: 2.7 }, ...(body.decision === "corrected" && { accepted_observation: { height_m: 3.3 } }) } };
+        const current = reviewedObservations.find((tree) => tree.tree_observation_id === body.tree_observation_id);
+        assert.ok(current);
+        current.validation_status = body.decision === "corrected" ? "corrected" : "rejected";
+        if (body.decision === "corrected") current.final_height_meters = body.accepted_height_m;
         matches.push(match);
         return send(match);
+      }
+      if (path === "/validation-sessions/session/accuracy/recompute") {
+        assert.equal(matches.length, 3);
+        metrics = [["count_precision", "0.333333", 3], ["count_recall", "1", 1], ["count_f1", "0.5", 3], ["species_accuracy", "1", 1], ["height_rmse", "0.6", 1], ["age_mae", "0", 0]].map(([code, value, size]) => ({
+          accuracy_metric_id: code, metric_type: code, metric_value: value, sample_size: size, computed_at: "2026-12-12T09:16:00Z",
+        }));
+        return send(metrics);
+      }
+      if (path === "/validation-sessions/session/complete") {
+        assert.equal(metrics.length, 6);
+        assert.equal(route.request().postDataJSON().notes, "Field review complete.");
+        status = "completed";
+        return send({ ...session, status });
       }
       if (path.startsWith("/tree-observations/")) return send({ tree: observations.find((tree) => path.endsWith(tree.tree_observation_id)),
         species_predictions: [{ predicted_species_name: taxa[0].scientific_name, confidence_score: "0.76" }],
@@ -91,10 +117,34 @@ try {
     await page.getByRole("status").filter({ hasText: "Decision saved" }).waitFor();
     assert.equal(matches.length, 1);
     await page.reload();
-    await queue.getByRole("button", { name: /TREE-02.*Corrected/i }).waitFor();
+    await queue.getByRole("button", { name: /TREE-02.*Corrected/i }).click();
+    await page.getByRole("region", { name: "Accepted values in this review" }).getByText("3.30 m", { exact: true }).waitFor();
+    assert.equal(await page.getByRole("button", { name: "Complete validation", exact: true }).isEnabled(), false);
+    if (width === 1440) {
+      for (const id of ["TREE-01", "TREE-03"]) {
+        await queue.getByRole("button", { name: new RegExp(id) }).click();
+        await page.getByLabel("False-positive reason").fill("Field visit identified driftwood.");
+        await page.getByRole("button", { name: "Record false positive" }).click();
+        await queue.getByRole("button", { name: new RegExp(`${id}.*Rejected`) }).waitFor();
+      }
+      await page.getByRole("button", { name: "Recompute accuracy", exact: true }).click();
+      await page.getByTestId("validation-metric-row").filter({ hasText: "Age MAE" }).getByText("Unavailable").waitFor();
+      await page.getByRole("button", { name: "Complete validation", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "Complete validation session" });
+      await dialog.getByLabel("Completion notes").fill("Field review complete.");
+      await dialog.getByRole("button", { name: "Complete session" }).click();
+      await page.getByRole("status").filter({ hasText: "Validation session completed" }).waitFor();
+      assert.equal(await page.getByText("Record a decision", { exact: true }).count(), 0);
+      await queue.getByRole("button", { name: /TREE-02.*Corrected/i }).click();
+      await page.getByRole("region", { name: "Accepted values in this review" }).getByText("3.30 m", { exact: true }).waitFor();
+      if (capture) await page.screenshot({ path: join(capture, "specialist-completed-1440.png"), fullPage: true });
+      await page.reload();
+      await page.getByRole("region", { name: "Session progress" }).getByText("Completed", { exact: true }).waitFor();
+      assert.equal(await page.getByText("Record a decision", { exact: true }).count(), 0);
+    }
     await page.close();
   }
-  console.log(baseline ? "Captured the earlier specialist review workspace." : "Specialist queue, original model values, unsaved protection, correction and readback passed.");
+  console.log(baseline ? "Captured the earlier specialist review workspace." : "Specialist queue, original model values, draft protection, correction, readback, accuracy and completion passed.");
 } finally {
   await browser?.close();
   server.kill();

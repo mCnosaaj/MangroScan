@@ -631,6 +631,13 @@ export function ResearcherValidationWorkspacePage() {
   const correctedCount = workspace?.matches.filter((match) => match.decision === "corrected").length ?? 0;
   const rejectedCount = workspace?.matches.filter((match) => match.decision === "false_positive").length ?? 0;
   const pendingCount = workspace?.observations.filter((item) => !item.match_state).length ?? 0;
+  const missedCount = workspace?.matches.filter((match) => match.decision === "false_negative").length ?? 0;
+  const matchedGround = new Set(workspace?.matches.map((match) => match.ground_truth_id));
+  const pendingGroundCount = workspace?.ground_truth_records.filter((record) => record.is_tree && !matchedGround.has(record.ground_truth_id)).length ?? 0;
+  const accuracyCurrent = workspace?.metrics.length === 6 && workspace.metrics.every((metric) =>
+    workspace.matches.every((match) => Date.parse(metric.computed_at) >= Date.parse(match.matched_at)));
+  const savedValues = selectedMatch?.validation_evidence.accepted_observation;
+  const acceptedRecord = savedValues && typeof savedValues === "object" ? savedValues as Record<string, unknown> : null;
 
   const protectDraft = (action: () => void) => {
     if (dirty) setDiscardAction(() => action);
@@ -991,7 +998,7 @@ export function ResearcherValidationWorkspacePage() {
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 disabled={
-                  saving ||
+                  saving || dirty ||
                   !profile?.permissions.includes("accuracy.recompute") ||
                   !open || !workspace?.matches.length
                 }
@@ -1009,8 +1016,8 @@ export function ResearcherValidationWorkspacePage() {
                     !workspace
                       ?.ground_truth_records
                       .length) ||
-                  workspace?.metrics.length !== 6 ||
-                  !open || pendingCount > 0 || dirty
+                  !accuracyCurrent ||
+                  !open || pendingCount > 0 || pendingGroundCount > 0 || dirty
                 }
                 icon={
                   <CheckCircle2 size={16} />
@@ -1074,10 +1081,12 @@ export function ResearcherValidationWorkspacePage() {
                 <div><dt>Accepted</dt><dd>{acceptedCount}</dd></div>
                 <div><dt>Corrected</dt><dd>{correctedCount}</dd></div>
                 <div><dt>Rejected</dt><dd>{rejectedCount}</dd></div>
-                <div><dt>Field records</dt><dd>{workspace.ground_truth_records.length}</dd></div>
+                <div><dt>Unmatched field trees</dt><dd>{pendingGroundCount}</dd></div>
               </dl>
               <StatusBadge status={workspace.context.status} />
             </section>
+            {open && pendingCount === 0 && pendingGroundCount === 0 && workspace.matches.length > 0 && !accuracyCurrent &&
+              <p className="specialist-review__muted">Recompute accuracy from the saved decisions before completing this session.</p>}
 
             <div className="specialist-review__layout">
               <aside className="specialist-review__queue" aria-labelledby="review-queue-heading">
@@ -1130,13 +1139,15 @@ export function ResearcherValidationWorkspacePage() {
                   detail={rawModelOutput?.tree.tree_observation_id === observation.tree_observation_id ? rawModelOutput : null} match={selectedMatch}
                   spatialPrefix={basePath.startsWith("/environment") ? "environment" : "research"}
                   canReadMedia={Boolean(profile?.permissions.includes("media.read"))} modelUnavailable={modelUnavailable} />}
-                {observation && <section className="tree-review-values" aria-label="Current observation values">
-                  <h3>Current observation values</h3>
+                {observation && <section className="tree-review-values" aria-label={acceptedRecord ? "Accepted values in this review" : "Current observation values"}>
+                  <h3>{acceptedRecord ? "Accepted values in this review" : "Current observation values"}</h3>
                   <dl>
                     <dt>Review status</dt><dd><StatusBadge status={observation.validation_status} /></dd>
-                    <dt>Species</dt><dd>{(observation.species_id && speciesNameById.get(observation.species_id)) || observation.species || "Unknown"}</dd>
-                    <dt>Height</dt><dd>{measured(observation.height_m, "m")}</dd>
-                    <dt>Estimated age</dt><dd>{measured(observation.estimated_age_years, "years")}</dd>
+                    <dt>Species</dt><dd>{acceptedRecord
+                      ? (typeof acceptedRecord.species_id === "string" && speciesNameById.get(acceptedRecord.species_id)) || "Unknown"
+                      : (observation.species_id && speciesNameById.get(observation.species_id)) || observation.species || "Unknown"}</dd>
+                    <dt>Height</dt><dd>{measured(acceptedRecord ? (acceptedRecord.height_m == null ? null : Number(acceptedRecord.height_m)) : observation.height_m, "m")}</dd>
+                    <dt>Estimated age</dt><dd>{measured(acceptedRecord ? (acceptedRecord.estimated_age_years == null ? null : Number(acceptedRecord.estimated_age_years)) : observation.estimated_age_years, "years")}</dd>
                     {selectedMatch?.notes && <><dt>Review notes</dt><dd>{selectedMatch.notes}</dd></>}
                   </dl>
                 </section>}
@@ -1147,7 +1158,7 @@ export function ResearcherValidationWorkspacePage() {
                       onChange={(event) => setSelectedGroundId(event.target.value)}>
                       <option value="">Select field record</option>
                       {workspace.ground_truth_records.map((item) => <option key={item.ground_truth_id}
-                        disabled={workspace.matches.some((match) => match.ground_truth_id === item.ground_truth_id)}
+                        disabled={!item.is_tree || matchedGround.has(item.ground_truth_id)}
                         value={item.ground_truth_id}>{item.field_code} · {item.species ?? "Unknown"}</option>)}
                     </select>
                   </FormField>
@@ -1511,7 +1522,7 @@ export function ResearcherValidationWorkspacePage() {
                 <div className="flex justify-end border-t border-slate-200 pt-5">
                   <Button
                     disabled={
-                      saving || !point.length || !profile?.permissions.includes("validation.record_ground_truth")
+                      saving || dirty || !point.length || !profile?.permissions.includes("validation.record_ground_truth")
                     }
                     icon={<Plus size={15} />}
                     type="submit"
@@ -1765,7 +1776,7 @@ export function ResearcherValidationWorkspacePage() {
           <Button variant="danger" onClick={() => { clearDecision(); discardAction?.(); setDiscardAction(null); }}>Discard changes</Button>
         </>} />
       <Modal open={completionOpen} title="Complete validation session" eyebrow="Review summary"
-        description={`${acceptedCount} accepted, ${correctedCount} corrected and ${rejectedCount} rejected observations.`}
+        description={`${acceptedCount} accepted, ${correctedCount} corrected, ${rejectedCount} rejected and ${missedCount} missed trees.`}
         onClose={() => { if (!saving) setCompletionOpen(false); }}
         footer={<>
           <Button variant="outline" disabled={saving} onClick={() => setCompletionOpen(false)}>Keep reviewing</Button>

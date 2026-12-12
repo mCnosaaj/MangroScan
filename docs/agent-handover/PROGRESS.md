@@ -61,6 +61,13 @@ The goal covers institutional and individual registration, survey geometry, manu
 
 - Applied `charles-unslop` after capturing the previous workspace. The observation queue, source result details, current values and decision controls share a single workspace. Search and filters preserve the selected review until the specialist switches trees. The optional map and field-record entry are available below the review. Linked E57 records open the source dataset and selected segment where the identifiers exist.
 - `node scripts/verify-specialist-review-browser.mjs` uses an environmental specialist fixture. It checked six viewport widths and, at 390 and 1440 px, filtered the queue, read the original model height, kept a draft through the discard dialog, saved a correction, and verified the saved decision after reload. The preceding and updated Chrome screenshots are under `mangroscan-ui-refinement`. Laravel persistence and downstream regression follow in the next milestone.
+- Web specialist workspace `f84e6f4` was confirmed on `origin/feature/institutional-workflows`.
+
+## Scientific review persistence
+
+- API `4acb6a8` was confirmed on `origin/feature/earljohn/institutional-workflows`. The server persists original model evidence and accepted values on the decision, retains the original baseline in a later review, filters PostGIS sample-plot observations, and checks the remaining reviews and current metrics before completion. The read-model migration changes zero-sample accuracy values to unavailable. Dashboard, map, count, report and export consumers use the saved results with separate rejected counts.
+- The focused PostgreSQL/PostGIS validation, dashboard and read-model run passed 106 tests with 967 assertions. The focused SQLite run passed 82 tests with 791 assertions and three PostGIS-only skips. [Validation data flow](VALIDATION_DATA_FLOW.md)
+- The Web workspace reads the saved accepted values, presents unavailable zero-sample accuracy and gates completion on the remaining reviews. Chrome confirmed correction, recovery, recomputation, completion and post-completion reload. The Web full suite and the live E57 viewer test passed, including selection from the tree URL. The full SQLite run passed 959 tests with 6,798 assertions and 15 skips. The full PostgreSQL run and a repeat of the standalone AI browser checks remain in verification.
 
 ## Workflow milestones
 

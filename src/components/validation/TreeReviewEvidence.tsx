@@ -23,7 +23,9 @@ export function TreeReviewEvidence({ observation, detail, match, spatialPrefix, 
   const segmentId = observation.bounding_box?.spatial_tree_id;
   const spatial = observation.bounding_box?.source === "e57_spatial_pipeline";
   const confidence = prediction?.confidence_score;
-  const sourceName = prediction?.predicted_species_name ?? snapshot?.ai_category ?? observation.ai_category;
+  const sourceName = snapshot?.ai_category ?? prediction?.predicted_species_name ?? observation.ai_category;
+  const modelRunId = snapshot?.model_run_id ?? detail?.tree.model_run_id;
+  const heightIsLowerBound = spatial && observation.bounding_box?.height_status === "lower_bound";
   return <div className="tree-review-evidence">
     {spatial && datasetId && canReadMedia ? <p>
       <Link className="button button--outline" to={`/${spatialPrefix}/spatial-datasets/${encodeURIComponent(datasetId)}${typeof segmentId === "string" ? `?tree=${encodeURIComponent(segmentId)}` : ""}`}>
@@ -44,10 +46,14 @@ export function TreeReviewEvidence({ observation, detail, match, spatialPrefix, 
         <dt>Category</dt><dd>{typeof sourceName === "string" ? sourceName : "Unavailable"}</dd>
         <dt>Detection confidence</dt><dd>{observation.detection_confidence == null ? "Unavailable" : `${(observation.detection_confidence * 100).toFixed(1)}%`}</dd>
         {confidence != null && <><dt>Species confidence</dt><dd>{(Number(confidence) * 100).toFixed(1)}%</dd></>}
-        <dt>Height</dt><dd>{quantity(snapshot?.height_m ?? height?.height_meters, "m")}</dd>
+        <dt>{heightIsLowerBound ? "Height lower bound" : "Height"}</dt>
+        <dd>{quantity(snapshot && "height_m" in snapshot && !heightIsLowerBound ? snapshot.height_m : height?.height_meters, "m")}</dd>
         <dt>Estimated age</dt><dd>{quantity(snapshot?.estimated_age_years ?? age?.estimated_age_years, "years")}</dd>
+        {spatial && <><dt>Trunk diameter</dt><dd>{quantity(observation.bounding_box?.trunk_diameter_m, "m")}</dd></>}
         {height?.method && <><dt>Height method</dt><dd>{height.method.replaceAll("_", " ")}</dd></>}
         {height?.measurement_notes && <><dt>Measurement limitations</dt><dd>{height.measurement_notes}</dd></>}
+        {age?.assumptions && <><dt>Age assumptions</dt><dd>{age.assumptions}</dd></>}
+        {typeof modelRunId === "string" && <><dt>Model run</dt><dd>{modelRunId}</dd></>}
       </dl>
       {modelUnavailable && <p className="specialist-review__muted">Detailed model results could not be retrieved.</p>}
     </section>

@@ -320,8 +320,9 @@ try {
       await page.getByRole("link", { name: "Open session", exact: true }).click();
       await page.getByRole("heading", { name: "MSN-BROWSER-001 validation" }).waitFor();
       await page.getByText("Estuary monitoring site · MSN-BROWSER-001", { exact: true }).waitFor();
-      assert.equal(await page.getByRole("button", { name: "Save ground-truth record" }).isDisabled(), true);
-      assert.equal(await page.getByRole("button", { name: "Save correction" }).isDisabled(), true);
+      await page.getByRole("heading", { name: "Observation queue" }).waitFor();
+      assert.equal(await page.getByText("Add a ground-truth record", { exact: true }).count(), 0);
+      assert.equal(await page.getByText("Record a decision", { exact: true }).count(), 0);
       assertRequest(requests, "GET", "/validation/scopes", "specialist: VAL-01 was not requested");
       assertRequest(requests, "GET", "/validation-sessions", "specialist: VAL-02 was not requested");
       assertRequest(requests, "GET", "/validation-sessions/validation-1", "specialist: VAL-03 was not requested");
