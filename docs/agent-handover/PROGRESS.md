@@ -67,7 +67,14 @@ The goal covers institutional and individual registration, survey geometry, manu
 
 - API `4acb6a8` was confirmed on `origin/feature/earljohn/institutional-workflows`. The server persists original model evidence and accepted values on the decision, retains the original baseline in a later review, filters PostGIS sample-plot observations, and checks the remaining reviews and current metrics before completion. The read-model migration changes zero-sample accuracy values to unavailable. Dashboard, map, count, report and export consumers use the saved results with separate rejected counts.
 - The focused PostgreSQL/PostGIS validation, dashboard and read-model run passed 106 tests with 967 assertions. The focused SQLite run passed 82 tests with 791 assertions and three PostGIS-only skips. [Validation data flow](VALIDATION_DATA_FLOW.md)
-- The Web workspace reads the saved accepted values, presents unavailable zero-sample accuracy and gates completion on the remaining reviews. Chrome confirmed correction, recovery, recomputation, completion and post-completion reload. The Web full suite and the live E57 viewer test passed, including selection from the tree URL. The full SQLite run passed 959 tests with 6,798 assertions and 15 skips. The full PostgreSQL run and a repeat of the standalone AI browser checks remain in verification.
+- The Web workspace reads the saved accepted values, presents unavailable zero-sample accuracy and gates completion on the remaining reviews. Chrome confirmed correction, recovery, recomputation, completion and post-completion reload. The Web full suite and the live E57 viewer test passed, including selection from the tree URL. The full SQLite run passed 959 tests with 6,798 assertions and 15 skips.
+- Web completion and data-flow documentation `baa0056` were confirmed on `origin/feature/institutional-workflows`. The standalone AI Chrome rerun passed all four spatial browser cases. [Test results](TEST_RESULTS.md)
+
+## Regression and handover
+
+- Full PostgreSQL/PostGIS verification passed 974 tests with 6,861 assertions. The isolated test database accepted rollback and reapplication of the accuracy-view migration. Full SQLite, Web, and Expo browser checks passed as detailed in [test results](TEST_RESULTS.md).
+- The verified Web application head is `baa0056`, Laravel is `4acb6a8`, and Expo is `9ff1bc6` on their respective remote feature branches. The verified Python reference checkout is `bdfa77c`. [Repository and operational handover](HANDOVER.md)
+- Browser screenshots are local. Native device and screen-reader verification were unavailable. The E57 browser test uses real Site 001 artifacts with fixture Laravel responses, and the real upload proof is in the preceding E57 audit.
 
 ## Workflow milestones
 
