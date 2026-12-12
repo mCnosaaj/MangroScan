@@ -428,11 +428,11 @@ export function MissionWorkspacePage() {
 
       <section className="mission-relationship-grid mission-support-grid">
         <article className="panel">
-          <div className="panel__header"><div><h2>Mission team accountability</h2></div>{profile?.permissions.includes("mission_team.manage") ? <Link to={`/research/missions/${missionId}/team`}>Manage</Link> : <span>Read only</span>}</div>
+          <div className="panel__header"><div><h2>Mission team accountability</h2></div>{profile?.permissions.includes("mission_team.manage") ? <Link className="button button--outline button--sm" to={`/research/missions/${missionId}/team`}>Manage</Link> : <span className="status-badge status-badge--unknown">Read only</span>}</div>
           {data.team.length ? <div className="relationship-list">{data.team.map((member) => <div key={value(member, "user_id")}><Users aria-hidden="true" size={15} /><span><strong>{value(member, "name")}</strong><small>{value(member, "role").replaceAll("_", " ")}</small></span></div>)}</div> : <EmptyState compact description="Assign accountable mission members before field deployment." title="No team assigned" />}
         </article>
         <article className="panel">
-          <div className="panel__header"><div><h2>Mission resource readiness</h2></div>{profile?.permissions.includes("mission_team.manage") ? <Link to={`/research/missions/${missionId}/resources`}>Manage</Link> : <span>Read only</span>}</div>
+          <div className="panel__header"><div><h2>Mission resource readiness</h2></div>{profile?.permissions.includes("mission_team.manage") ? <Link className="button button--outline button--sm" to={`/research/missions/${missionId}/resources`}>Manage</Link> : <span className="status-badge status-badge--unknown">Read only</span>}</div>
           <dl className="resource-summary-list"><div><dt>Drones</dt><dd>{data.resources.drones.map((item) => value(item, "name")).join(", ") || "None"}</dd></div><div><dt>Sensors</dt><dd>{data.resources.sensors.map((item) => value(item, "name")).join(", ") || "None"}</dd></div><div><dt>Batteries</dt><dd>{data.resources.batteries.map((item) => value(item, "asset_code")).join(", ") || "None"}</dd></div><div><dt>Monitoring plots</dt><dd>{data.plots.map((item) => value(item, "plot_code")).join(", ") || "Entire coverage"}</dd></div></dl>
         </article>
       </section>
