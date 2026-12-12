@@ -96,6 +96,7 @@ export function SpatialDatasetWorkspacePage() {
 
 function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string }) {
   const location = useLocation();
+  const requestedTree = new URLSearchParams(location.search).get("tree");
   const navigate = useNavigate();
   const { profile } = useAuth();
   const { showToast } = useApp();
@@ -269,6 +270,12 @@ function SpatialDatasetWorkspace({ sensorDatasetId }: { sensorDatasetId: string 
       setViewMode("point_cloud");
     }
   }, []);
+
+  useEffect(() => {
+    if (requestedTree && loadedDatasetIdRef.current === sensorDatasetId && activeTrees.some((tree) => tree.tree_id === requestedTree)) {
+      handleSelectTree(requestedTree, true);
+    }
+  }, [activeTrees, handleSelectTree, requestedTree, sensorDatasetId]);
 
   const handlePointPick = useCallback(
     (point: [number, number, number]) => {

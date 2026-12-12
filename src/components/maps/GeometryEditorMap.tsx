@@ -126,7 +126,7 @@ export function GeometryEditorMap({
     else if (latLngs.length > 1) map.current?.fitBounds(L.latLngBounds(latLngs), { animate: false, padding: [32, 32], maxZoom: 19 });
   };
 
-  const contextCenter = collection.features.find((feature) => feature.geometry.type === "Point")?.geometry;
+  const contextCenter = collection.features.find((feature) => feature.geometry.type === "Point" && feature.properties?.kind === "site_center")?.geometry;
   const area = mode === "polygon" && !problem ? previewAreaSquareMeters(value) : undefined;
   const unit = area !== undefined && area < 10_000 ? "m²" : "ha";
   const areaLabel = area === undefined ? "" : new Intl.NumberFormat(undefined, { maximumFractionDigits: unit === "ha" ? 3 : 1 })

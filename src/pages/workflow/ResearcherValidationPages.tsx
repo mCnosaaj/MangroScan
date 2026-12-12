@@ -4,10 +4,8 @@ import {
   Calculator,
   CheckCircle2,
   ClipboardCheck,
-  LocateFixed,
   Plus,
   RefreshCw,
-  Ruler,
   Trees,
 } from "lucide-react";
 import {
@@ -26,32 +24,30 @@ import {
 } from "react-router-dom";
 
 import { ApiError } from "../../api/client";
+import { resultsApi, type TreeDetailResource } from "../../api/results";
 import { Button } from "../../components/common/Button";
+import { Modal } from "../../components/common/Modal";
 import { PageHeader } from "../../components/common/PageHeader";
 import { StatusBadge } from "../../components/common/StatusBadge";
 import { RichTextEditor } from "../../components/common/RichTextEditor";
 import { AppToolbar } from "../../components/common/AppToolbar";
 import { ViewToggle, useCollectionView } from "../../components/common/ViewToggle";
 import { GeometryEditorMap } from "../../components/maps/GeometryEditorMap";
-import { DetectionVisualInspector } from "../../components/evidence/DetectionVisualInspector";
 import {
   SpatialWorkspaceMap,
   type SpatialLayer,
 } from "../../components/maps/SpatialWorkspaceMap";
 import { ResearcherValidationSessionForm } from "../../components/validation/ResearcherValidationSessionForm";
+import { TreeReviewEvidence } from "../../components/validation/TreeReviewEvidence";
 import { useAuth } from "../../context/AuthContext";
 import type { Coordinate } from "../../services/researcherWorkflowService";
-import {
-  formatBboxCoords,
-  formatVideoSegmentLabel,
-  parseBoundingBoxMeta,
-} from "../../utils/detectionEvidence";
 import {
   validationWorkflowService,
   type ValidationDecision,
   type ValidationScopes,
   type ValidationWorkspace,
 } from "../../services/validationWorkflowService";
+import "../../styles/specialist-review.css";
 
 const inputClassName = "app-control";
 const compactInputClassName = "app-control";
@@ -85,18 +81,6 @@ const measured = (
   value == null
     ? "—"
     : `${Number(value).toFixed(2)} ${unit}`;
-
-const formatAgeEstimate = (
-  value: number | null | undefined,
-) =>
-  value == null
-    ? "Age estimate not available"
-    : `Estimated: ${Number(value).toFixed(2)} years (Allometric Canopy-Height Model)`;
-
-const validationConditionLabel = (status: string) =>
-  ["validated", "corrected"].includes(status)
-    ? "Manually verified"
-    : "Not validated - field verification required";
 
 function FormField({
   htmlFor,
@@ -196,37 +180,6 @@ function EmptyState({
       </p>
       {action ? <div style={{ marginTop: "12px" }}>{action}</div> : null}
     </div>
-  );
-}
-
-function ContextCard({
-  label,
-  value,
-  description,
-  children,
-}: {
-  label: string;
-  value?: ReactNode;
-  description?: ReactNode;
-  children?: ReactNode;
-}) {
-  return (
-    <article className="panel stat-card" style={{ padding: "18px 20px" }}>
-      <p style={{ fontSize: "11px", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--text-muted)", margin: "0 0 6px" }}>
-        {label}
-      </p>
-      {value ? (
-        <div style={{ fontSize: "20px", fontWeight: 700, color: "var(--text)", lineHeight: 1.2 }}>
-          {value}
-        </div>
-      ) : null}
-      {description ? (
-        <div style={{ fontSize: "12px", color: "var(--text-muted)", marginTop: "6px", lineHeight: 1.4 }}>
-          {description}
-        </div>
-      ) : null}
-      {children}
-    </article>
   );
 }
 
@@ -539,6 +492,15 @@ export function ResearcherValidationWorkspacePage() {
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [treeSearch, setTreeSearch] = useState("");
+  const [reviewFilter, setReviewFilter] = useState("");
+  const [speciesFilter, setSpeciesFilter] = useState("");
+  const [confidenceFilter, setConfidenceFilter] = useState("");
+  const [discardAction, setDiscardAction] = useState<(() => void) | null>(null);
+  const [completionOpen, setCompletionOpen] = useState(false);
+  const [completionNotes, setCompletionNotes] = useState("");
+  const [rawModelOutput, setRawModelOutput] = useState<TreeDetailResource | null>(null);
+  const [modelUnavailable, setModelUnavailable] = useState(false);
 
   const [point, setPoint] =
     useState<Coordinate[]>([]);
@@ -620,8 +582,7 @@ export function ResearcherValidationWorkspacePage() {
             item.ground_truth_id === current,
         )
           ? current
-          : workspaceData.ground_truth_records[0]
-              ?.ground_truth_id ?? "",
+          : "",
       );
     } catch (failure: unknown) {
       setError(
@@ -652,21 +613,67 @@ export function ResearcherValidationWorkspacePage() {
         selectedGroundId,
     ) ?? null;
 
+  const open = workspace?.context.status === "open";
+  const canDecide = Boolean(profile?.permissions.includes("validation.decide") && open);
+  const dirty = Boolean(matchNotes.trim() || rejectionReason.trim() || acceptedSpecies || acceptedHeight || acceptedAge || correctionPointEdited);
+  const selectedMatch = workspace?.matches.find((match) => match.tree_observation_id === selectedObservationId);
+  const reviewedGround = workspace?.matches.some((match) => match.ground_truth_id === selectedGroundId);
+  const visibleObservations = useMemo(() => (workspace?.observations ?? []).filter((item) => {
+    const query = treeSearch.trim().toLowerCase();
+    const lowConfidence = item.detection_confidence != null && item.detection_confidence < .5;
+    return (!query || `${item.tree_code} ${item.source_file_name ?? ""}`.toLowerCase().includes(query))
+      && (!reviewFilter || (reviewFilter === "pending" ? !item.match_state : item.match_state === reviewFilter))
+      && (!speciesFilter || (speciesFilter === "unknown" ? !item.species_id : item.species_id === speciesFilter))
+      && (!confidenceFilter || (confidenceFilter === "low" ? lowConfidence : item.detection_confidence != null && !lowConfidence));
+  }), [confidenceFilter, reviewFilter, speciesFilter, treeSearch, workspace]);
+  const visibleIndex = visibleObservations.findIndex((item) => item.tree_observation_id === selectedObservationId);
+  const acceptedCount = workspace?.matches.filter((match) => match.decision === "matched").length ?? 0;
+  const correctedCount = workspace?.matches.filter((match) => match.decision === "corrected").length ?? 0;
+  const rejectedCount = workspace?.matches.filter((match) => match.decision === "false_positive").length ?? 0;
+  const pendingCount = workspace?.observations.filter((item) => !item.match_state).length ?? 0;
+
+  const protectDraft = (action: () => void) => {
+    if (dirty) setDiscardAction(() => action);
+    else action();
+  };
+  const clearDecision = () => {
+    setAcceptedSpecies(""); setAcceptedHeight(""); setAcceptedAge("");
+    setMatchNotes(""); setRejectionReason(""); setCorrectionPointEdited(false);
+  };
+  const chooseObservation = (id: string) => {
+    if (id === selectedObservationId) return;
+    protectDraft(() => {
+      clearDecision();
+      setSelectedGroundId("");
+      setSelectedObservationId(id);
+    });
+  };
+  const moveInQueue = (direction: number) => {
+    const next = visibleObservations[visibleIndex + direction];
+    if (next) chooseObservation(next.tree_observation_id);
+  };
+
+  useEffect(() => {
+    if (!dirty) return;
+    const protect = (event: BeforeUnloadEvent) => { event.preventDefault(); };
+    window.addEventListener("beforeunload", protect);
+    return () => window.removeEventListener("beforeunload", protect);
+  }, [dirty]);
+
+  const canReadResults = Boolean(profile?.permissions.includes("results.read"));
+  useEffect(() => {
+    setRawModelOutput(null);
+    setModelUnavailable(false);
+    if (!selectedObservationId || !canReadResults) return;
+    let active = true;
+    void resultsApi.getTree(selectedObservationId).then((result) => {
+      if (active) setRawModelOutput(result);
+    }).catch(() => { if (active) setModelUnavailable(true); });
+    return () => { active = false; };
+  }, [canReadResults, selectedObservationId]);
+
   useEffect(() => {
     if (!observation) return;
-
-    setAcceptedSpecies(
-      observation.species_id ?? "",
-    );
-
-    setAcceptedHeight(
-      observation.height_m?.toString() ?? "",
-    );
-
-    setAcceptedAge(
-      observation.estimated_age_years?.toString() ??
-        "",
-    );
 
     setCorrectionPoint(
       Number.isFinite(observation.longitude) &&
@@ -820,15 +827,14 @@ export function ResearcherValidationWorkspacePage() {
   const saveDecision = async (
     decision: ValidationDecision,
   ) => {
-    if (!profile?.permissions.includes("validation.decide")) return;
-    const heightChanged = acceptedHeight !== (observation?.height_m?.toString() ?? "");
-    const ageChanged = acceptedAge !== (observation?.estimated_age_years?.toString() ?? "");
+    if (!canDecide || saving || (decision !== "false_negative" && (!observation || selectedMatch))) return;
+    if (decision !== "false_positive" && (!ground?.is_tree || reviewedGround)) return;
     if (
       decision === "corrected" &&
       !acceptedSpecies &&
-      (!heightChanged && !ageChanged && !correctionPointEdited)
+      !acceptedHeight && !acceptedAge && !correctionPointEdited
     ) {
-      setError("Invalid category.");
+      setError("Enter at least one correction before saving.");
       return;
     }
 
@@ -870,15 +876,9 @@ export function ResearcherValidationWorkspacePage() {
             acceptedHeight || null,
           accepted_age_years:
             acceptedAge || null,
-          accepted_is_tree:
-            decision !== "false_positive" &&
-            isTree,
-
           corrected_geometry:
             decision === "corrected" &&
-            (correctionPointEdited ||
-              !Number.isFinite(observation?.longitude) ||
-              !Number.isFinite(observation?.latitude)) &&
+            correctionPointEdited &&
             correctionPoint[0]
               ? {
                   type: "Point",
@@ -887,13 +887,7 @@ export function ResearcherValidationWorkspacePage() {
                 }
               : undefined,
 
-          notes:
-            matchNotes ||
-            (decision === "false_positive" ? rejectionReason.trim() : "") ||
-            `${decision.replaceAll(
-              "_",
-              " ",
-            )} recorded in the Researcher validation workspace.`,
+          notes: matchNotes.trim() || null,
           rejection_reason:
             decision === "false_positive"
               ? rejectionReason.trim() || matchNotes.trim()
@@ -905,7 +899,6 @@ export function ResearcherValidationWorkspacePage() {
                 .validation_method,
             source:
               "researcher_validation_workspace",
-            age_limitations: ageNotes,
             ...(decision === "false_positive"
               ? { rejection_reason: rejectionReason.trim() || matchNotes.trim() }
               : {}),
@@ -913,11 +906,16 @@ export function ResearcherValidationWorkspacePage() {
         },
       );
 
-      setNotice("Detection updated.");
-      if (decision === "false_positive") {
-        setRejectionReason("");
+      setNotice("Decision saved.");
+      clearDecision();
+      setSelectedGroundId("");
+      if (treeId) {
+        const queue = workspace?.observations ?? [];
+        const index = queue.findIndex((item) => item.tree_observation_id === treeId);
+        const next = [...queue.slice(index + 1), ...queue.slice(0, index)].find((item) => !item.match_state);
+        if (next) setSelectedObservationId(next.tree_observation_id);
       }
-      await load();
+          await load();
     } catch (failure: unknown) {
       if (failure instanceof ApiError) {
         const firstFieldError = Object.values(failure.fieldErrors).flat().find((msg) => msg.trim().length > 0);
@@ -958,12 +956,6 @@ export function ResearcherValidationWorkspacePage() {
 
   const completeValidation = async () => {
     if (!profile?.permissions.includes("validation.complete")) return;
-    const completionNotes =
-      window.prompt(
-        "Completion notes",
-        "Ground-truth review completed against the canonical AI results.",
-      ) ?? "";
-
     if (!completionNotes.trim()) return;
 
     setSaving(true);
@@ -974,6 +966,8 @@ export function ResearcherValidationWorkspacePage() {
         validationSessionId,
         completionNotes,
       );
+      setCompletionOpen(false);
+      setNotice("Validation session completed.");
 
       await load();
     } catch (failure: unknown) {
@@ -999,7 +993,7 @@ export function ResearcherValidationWorkspacePage() {
                 disabled={
                   saving ||
                   !profile?.permissions.includes("accuracy.recompute") ||
-                  !workspace?.matches.length
+                  !open || !workspace?.matches.length
                 }
                 icon={<Calculator size={16} />}
                 onClick={() => void recompute()}
@@ -1016,29 +1010,26 @@ export function ResearcherValidationWorkspacePage() {
                       ?.ground_truth_records
                       .length) ||
                   workspace?.metrics.length !== 6 ||
-                  workspace?.context.status ===
-                    "completed"
+                  !open || pendingCount > 0 || dirty
                 }
                 icon={
                   <CheckCircle2 size={16} />
                 }
-                onClick={() =>
-                  void completeValidation()
-                }
+                onClick={() => { setCompletionNotes(""); setCompletionOpen(true); }}
                 variant="success"
               >
                 Complete validation
               </Button>
 
               <Button
-                onClick={() => navigate(basePath)}
+                onClick={() => protectDraft(() => navigate(basePath))}
                 variant="outline"
               >
                 All sessions
               </Button>
             </div>
           }
-          description="Compare mission AI observations with field measurements, retain original model evidence, and save accepted outcomes as separate validation records."
+          description={workspace ? `${workspace.context.mission_title} · ${workspace.context.assigned_name || "Unassigned"}` : undefined}
           eyebrow={
             workspace
               ? `${workspace.context.site_name} · ${workspace.context.mission_code}`
@@ -1073,291 +1064,165 @@ export function ResearcherValidationWorkspacePage() {
 
         {workspace && !loading ? (
           <>
-            <section className="grid min-w-0 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <ContextCard
-                description={
-                  workspace.context.mission_title
-                }
-                label="Mission"
-                value={
-                  workspace.context.mission_code
-                }
-              />
-
-              <ContextCard
-                description={`${workspace.observations.length} AI observations`}
-                label="Flight"
-                value={
-                  workspace.context.flight_code ??
-                  "All flights"
-                }
-              />
-
-              <ContextCard
-                description={`${workspace.ground_truth_records.length} field records`}
-                label="Plot"
-                value={
-                  workspace.context.plot_code ??
-                  "Mission coverage"
-                }
-              />
-
-              <ContextCard label="Status">
-                <div className="mt-2">
-                  <StatusBadge
-                    status={
-                      workspace.context.status
-                    }
-                  />
-                </div>
-
-                <p className="mt-2 text-xs text-slate-500">
-                  {workspace.matches.length} saved
-                  decisions
-                </p>
-              </ContextCard>
+            <section className="specialist-review__context" aria-label="Session progress">
+              <div>
+                <strong>{workspace.context.mission_code}</strong>
+                <span>{workspace.context.site_name} · {workspace.context.plot_code ?? "Mission coverage"}</span>
+              </div>
+              <dl>
+                <div><dt>Pending</dt><dd>{pendingCount}</dd></div>
+                <div><dt>Accepted</dt><dd>{acceptedCount}</dd></div>
+                <div><dt>Corrected</dt><dd>{correctedCount}</dd></div>
+                <div><dt>Rejected</dt><dd>{rejectedCount}</dd></div>
+                <div><dt>Field records</dt><dd>{workspace.ground_truth_records.length}</dd></div>
+              </dl>
+              <StatusBadge status={workspace.context.status} />
             </section>
 
-            <section className="grid min-w-0 items-stretch gap-6 xl:grid-cols-[minmax(300px,380px)_minmax(0,1fr)]">
-              <aside className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:h-[620px]">
-                <header className="border-b border-slate-200 px-5 py-4">
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700">
-                    AI observations
-                  </p>
-
-                  <h2 className="mt-1 text-base font-semibold text-slate-950">
-                    Mission tree results
-                  </h2>
-
-                  <p className="mt-1 text-sm text-slate-500">
-                    {workspace.observations.length}{" "}
-                    available observations
-                  </p>
-                </header>
-
-                <div
-                  className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3"
-                  data-testid="validation-observation-list"
-                >
-                  {workspace.observations.map(
-                    (item) => {
-                      const active =
-                        item.tree_observation_id ===
-                        selectedObservationId;
-
-                      return (
-                        <button
-                          aria-current={
-                            active
-                              ? "true"
-                              : undefined
-                          }
-                          className={[
-                            "block w-full min-w-0 overflow-hidden rounded-xl",
-                            "border p-3 text-left transition",
-                            "focus:outline-none focus:ring-4 focus:ring-emerald-100",
-                            active
-                              ? "border-emerald-400 bg-emerald-50 ring-1 ring-emerald-200"
-                              : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50",
-                          ].join(" ")}
-                          key={
-                            item.tree_observation_id
-                          }
-                          onClick={() =>
-                            setSelectedObservationId(
-                              item.tree_observation_id,
-                            )
-                          }
-                          type="button"
-                        >
-                          <div className="flex min-w-0 items-start justify-between gap-3">
-                            <strong
-                              className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-950"
-                              title={
-                                item.tree_code
-                              }
-                            >
-                              {item.tree_code}
-                            </strong>
-
-                            <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                              <StatusBadge
-                                status={
-                                  item.match_state ??
-                                  item.validation_status
-                                }
-                              />
-                            </div>
-                          </div>
-
-                          <p
-                            className="mt-2 min-w-0 truncate text-xs font-medium text-slate-700"
-                            title={`${
-                              (item.species_id ? speciesNameById.get(item.species_id) : null) ??
-                              item.species ??
-                              "Unknown species"
-                            } · ${pct(
-                              item.detection_confidence,
-                            )}`}
-                          >
-                            {(item.species_id ? speciesNameById.get(item.species_id) : null) ??
-                              item.species ??
-                              "Unknown species"}{" "}
-                            ·{" "}
-                            {pct(
-                              item.detection_confidence,
-                            )}
-                          </p>
-
-                          <p className="mt-1 break-words text-xs leading-5 text-slate-500">
-                            {measured(
-                              item.height_m,
-                              "m",
-                            )}{" "}
-                            · {formatAgeEstimate(item.estimated_age_years)}
-                          </p>
-                          <p className="mt-1 break-words text-[11px] font-medium text-slate-600">
-                            {validationConditionLabel(item.validation_status)}
-                          </p>
-                          {(() => {
-                            const boxMeta = parseBoundingBoxMeta(item.bounding_box);
-                            const hasBox = boxMeta.x1 != null;
-                            if (!item.source_file_name && !hasBox) return null;
-                            return (
-                              <p className="mt-1 truncate text-[11px] text-slate-500">
-                                {item.source_file_type === "video" || boxMeta.frameNumber != null
-                                  ? `🎬 ${formatVideoSegmentLabel(boxMeta, item.source_file_type)}`
-                                  : `📷 ${item.source_file_name ?? "Still image"}`}
-                                {hasBox ? ` · ${formatBboxCoords(boxMeta)}` : ""}
-                              </p>
-                            );
-                          })()}
-                        </button>
-                      );
-                    },
-                  )}
-
-                  {!workspace.observations.length ? (
-                    <EmptyState
-                      description="Process mission media before matching AI results with field evidence."
-                      icon={
-                        <Trees
-                          aria-hidden="true"
-                          size={22}
-                        />
-                      }
-                      title="No AI observations"
-                    />
-                  ) : null}
+            <div className="specialist-review__layout">
+              <aside className="specialist-review__queue" aria-labelledby="review-queue-heading">
+                <h2 id="review-queue-heading">Observation queue</h2>
+                <input aria-label="Search trees" className={inputClassName} placeholder="Search trees or source files"
+                  value={treeSearch} onChange={(event) => setTreeSearch(event.target.value)} />
+                <div className="specialist-review__filters">
+                  <select aria-label="Review status" className={inputClassName} value={reviewFilter} onChange={(event) => setReviewFilter(event.target.value)}>
+                    <option value="">All statuses</option><option value="pending">Pending</option>
+                    <option value="matched">Accepted</option><option value="corrected">Corrected</option>
+                    <option value="false_positive">Rejected</option>
+                  </select>
+                  <select aria-label="Filter by species" className={inputClassName} value={speciesFilter} onChange={(event) => setSpeciesFilter(event.target.value)}>
+                    <option value="">All species</option><option value="unknown">Unknown species</option>
+                    {scopes?.species.map((item) => <option key={item.species_id} value={item.species_id}>{item.scientific_name}</option>)}
+                  </select>
+                  <select aria-label="Filter by confidence" className={inputClassName} value={confidenceFilter} onChange={(event) => setConfidenceFilter(event.target.value)}>
+                    <option value="">Any confidence</option><option value="low">Below 50%</option>
+                    <option value="high">50% or higher</option>
+                  </select>
                 </div>
+                <div className="specialist-review__queue-nav">
+                  <Button disabled={visibleIndex <= 0} onClick={() => moveInQueue(-1)} size="sm" variant="outline">Previous</Button>
+                  <span>{visibleObservations.length} shown</span>
+                  <Button disabled={visibleIndex + 1 >= visibleObservations.length} onClick={() => moveInQueue(1)} size="sm" variant="outline">Next</Button>
+                </div>
+                <ul className="specialist-review__tree-list" data-testid="validation-observation-list">
+                  {visibleObservations.map((item) => <li key={item.tree_observation_id}>
+                    <button aria-pressed={item.tree_observation_id === selectedObservationId}
+                      type="button" onClick={() => chooseObservation(item.tree_observation_id)}
+                      onKeyDown={(event) => {
+                        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+                        event.preventDefault();
+                        const row = event.currentTarget.closest("li");
+                        const sibling = event.key === "ArrowDown" ? row?.nextElementSibling : row?.previousElementSibling;
+                        sibling?.querySelector("button")?.focus();
+                      }}>
+                      <strong>{item.tree_code}</strong>
+                      <span>{item.match_state === "matched" ? "Accepted" : item.match_state === "corrected" ? "Corrected" : item.match_state === "false_positive" ? "Rejected" : "Pending"}</span>
+                      <small>{(item.species_id && speciesNameById.get(item.species_id)) || item.species || "Unknown species"} · {pct(item.detection_confidence)}</small>
+                    </button>
+                  </li>)}
+                </ul>
+                {!visibleObservations.length && <p className="specialist-review__muted">{workspace.observations.length ? "No trees match these filters." : "No processed tree observations are available."}</p>}
               </aside>
 
-              <section className="relative z-0 isolate flex min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm xl:h-[620px]">
-                <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4">
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700">
-                      Validation map
-                    </p>
-
-                    <h2 className="mt-1 text-base font-semibold text-slate-950">
-                      AI-to-field evidence
-                    </h2>
-
-                    <p className="mt-1 text-sm text-slate-500">
-                      Select an AI observation or field
-                      record from the map.
-                    </p>
+              <section className="specialist-review__selected" aria-labelledby="selected-evidence-heading">
+                <h2 id="selected-evidence-heading">{observation?.tree_code ?? "Tree evidence"}</h2>
+                {observation && <TreeReviewEvidence observation={observation}
+                  detail={rawModelOutput?.tree.tree_observation_id === observation.tree_observation_id ? rawModelOutput : null} match={selectedMatch}
+                  spatialPrefix={basePath.startsWith("/environment") ? "environment" : "research"}
+                  canReadMedia={Boolean(profile?.permissions.includes("media.read"))} modelUnavailable={modelUnavailable} />}
+                {observation && <section className="tree-review-values" aria-label="Current observation values">
+                  <h3>Current observation values</h3>
+                  <dl>
+                    <dt>Review status</dt><dd><StatusBadge status={observation.validation_status} /></dd>
+                    <dt>Species</dt><dd>{(observation.species_id && speciesNameById.get(observation.species_id)) || observation.species || "Unknown"}</dd>
+                    <dt>Height</dt><dd>{measured(observation.height_m, "m")}</dd>
+                    <dt>Estimated age</dt><dd>{measured(observation.estimated_age_years, "years")}</dd>
+                    {selectedMatch?.notes && <><dt>Review notes</dt><dd>{selectedMatch.notes}</dd></>}
+                  </dl>
+                </section>}
+                {canDecide && <fieldset className="specialist-review__decision" disabled={saving}>
+                  <legend>Record a decision</legend>
+                  <FormField htmlFor="gt-select-match" label="Selected ground-truth record">
+                    <select className={inputClassName} id="gt-select-match" value={selectedGroundId}
+                      onChange={(event) => setSelectedGroundId(event.target.value)}>
+                      <option value="">Select field record</option>
+                      {workspace.ground_truth_records.map((item) => <option key={item.ground_truth_id}
+                        disabled={workspace.matches.some((match) => match.ground_truth_id === item.ground_truth_id)}
+                        value={item.ground_truth_id}>{item.field_code} · {item.species ?? "Unknown"}</option>)}
+                    </select>
+                  </FormField>
+                  {ground && <section className="tree-review-values" aria-label="Field measurements">
+                    <h3>Field measurements</h3>
+                    <dl>
+                      <dt>Height</dt><dd>{measured(ground.height_m, "m")}</dd>
+                      <dt>Estimated age</dt><dd>{measured(ground.estimated_age_years, "years")}</dd>
+                      <dt>Trunk diameter</dt><dd>{measured(ground.diameter_cm, "cm")}</dd>
+                      {ground.notes && <><dt>Field notes</dt><dd>{ground.notes}</dd></>}
+                    </dl>
+                  </section>}
+                  {observation && !selectedMatch && <div>
+                    <div className="specialist-review__corrections">
+                      <FormField htmlFor="accepted-species" label="Final accepted species">
+                        <select className={inputClassName} id="accepted-species" value={acceptedSpecies} onChange={(event) => setAcceptedSpecies(event.target.value)}>
+                          <option value="">No change</option>
+                          {scopes?.species.map((item) => <option key={item.species_id} value={item.species_id}>{item.scientific_name}</option>)}
+                        </select>
+                      </FormField>
+                      <FormField htmlFor="accepted-height" label="Final accepted height" helperText="Meters">
+                        <input className={inputClassName} id="accepted-height" min="0" step=".01" type="number"
+                          value={acceptedHeight} onChange={(event) => setAcceptedHeight(event.target.value)} />
+                      </FormField>
+                      <FormField htmlFor="accepted-age" label="Final accepted age estimate" helperText="Years">
+                        <input className={inputClassName} id="accepted-age" min="0" step=".1" type="number"
+                          value={acceptedAge} onChange={(event) => setAcceptedAge(event.target.value)} />
+                      </FormField>
+                    </div>
+                    <details className="specialist-review__disclosure">
+                      <summary>Set a corrected location</summary>
+                      <GeometryEditorMap contextFeatures={contextFeatures} height={300} label="Correction point" mode="point"
+                        value={correctionPoint} onChange={(next) => { setCorrectionPoint(next); setCorrectionPointEdited(true); }} />
+                    </details>
+                  </div>}
+                  <FormField htmlFor="match-notes" label="Validation notes">
+                    <textarea className={inputClassName} id="match-notes" rows={2} value={matchNotes}
+                      onChange={(event) => setMatchNotes(event.target.value)} />
+                  </FormField>
+                  {observation && !selectedMatch && <FormField htmlFor="rejection-reason" label="False-positive reason">
+                    <input className={inputClassName} id="rejection-reason" value={rejectionReason}
+                      onChange={(event) => setRejectionReason(event.target.value)} />
+                  </FormField>}
+                  <div className="specialist-review__actions">
+                    {observation && !selectedMatch && <>
+                      <Button disabled={!ground || reviewedGround || !ground.is_tree} onClick={() => void saveDecision("matched")}>Accept match and continue</Button>
+                      <Button disabled={!ground || reviewedGround || !ground.is_tree} onClick={() => void saveDecision("corrected")} variant="outline">Save correction and continue</Button>
+                      <Button onClick={() => void saveDecision("false_positive")} variant="danger">Record false positive</Button>
+                    </>}
+                    <Button disabled={!ground || reviewedGround || !ground.is_tree} onClick={() => void saveDecision("false_negative")} variant="outline">Record missed tree</Button>
                   </div>
-
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
-                    <LocateFixed
-                      aria-hidden="true"
-                      size={20}
-                    />
-                  </div>
-                </header>
-
-                <div className="relative z-0 min-h-[420px] flex-1 overflow-hidden">
-                  <SpatialWorkspaceMap
-                    height={500}
-                    layers={mapLayers}
-                    onFeatureClick={(feature) => {
-                      const treeId = String(
-                        feature.properties
-                          ?.tree_observation_id ??
-                          "",
-                      );
-
-                      const groundId = String(
-                        feature.properties
-                          ?.ground_truth_id ?? "",
-                      );
-
-                      if (treeId) {
-                        setSelectedObservationId(
-                          treeId,
-                        );
-                      }
-
-                      if (groundId) {
-                        setSelectedGroundId(
-                          groundId,
-                        );
-                      }
-                    }}
-                  />
-                </div>
-
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-200 px-5 py-3 text-xs text-slate-600">
-                  <MapLegend
-                    className="bg-blue-500"
-                    label="AI trees"
-                  />
-
-                  <MapLegend
-                    className="bg-emerald-500"
-                    label="Ground truth"
-                  />
-
-                  <MapLegend
-                    className="bg-indigo-500"
-                    label="Matches"
-                  />
-
-                  <MapLegend
-                    className="bg-amber-500"
-                    label="False positive"
-                  />
-
-                  <MapLegend
-                    className="bg-rose-500"
-                    label="False negative"
-                  />
-
-                  <MapLegend
-                    className="bg-purple-500"
-                    label="Correction"
-                  />
-                </div>
+                </fieldset>}
               </section>
-            </section>
+            </div>
 
-            <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <header className="border-b border-slate-200 px-5 py-4 sm:px-6">
-                <p className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700">
-                  Field record editor
-                </p>
+            <details className="specialist-review__disclosure">
+              <summary>Spatial context map</summary>
+              <SpatialWorkspaceMap height={440} layers={mapLayers} onFeatureClick={(feature) => {
+                const treeId = feature.properties?.tree_observation_id;
+                const groundId = feature.properties?.ground_truth_id;
+                if (typeof treeId === "string") chooseObservation(treeId);
+                if (typeof groundId === "string") setSelectedGroundId(groundId);
+              }} />
+              <div className="specialist-review__actions">
+                <MapLegend className="bg-blue-500" label="Tree observations" />
+                <MapLegend className="bg-emerald-500" label="Ground truth" />
+                <MapLegend className="bg-indigo-500" label="Matches" />
+                <MapLegend className="bg-amber-500" label="False positive" />
+                <MapLegend className="bg-rose-500" label="Missed tree" />
+                <MapLegend className="bg-purple-500" label="Correction" />
+              </div>
+            </details>
 
-                <h2 className="mt-1 text-base font-semibold text-slate-950">
-                  Ground truth
-                </h2>
-
-                <p className="mt-1 text-sm leading-6 text-slate-600">
-                  Record field measurements and place
-                  the observation on the validation map.
-                </p>
-              </header>
-
+            {open && profile?.permissions.includes("validation.record_ground_truth") && <details className="specialist-review__disclosure">
+              <summary>Add a ground-truth record</summary>
               <form
                 className="space-y-6 p-5 sm:p-6"
                 data-testid="ground-truth-form"
@@ -1655,408 +1520,7 @@ export function ResearcherValidationWorkspacePage() {
                   </Button>
                 </div>
               </form>
-            </section>
-
-            <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-              <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">
-                <div className="min-w-0">
-                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700">
-                    Object-level matching
-                  </p>
-
-                  <h2 className="mt-1 text-base font-semibold text-slate-950">
-                    Confirm evidence and accepted values
-                  </h2>
-                </div>
-
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500">
-                  <Ruler
-                    aria-hidden="true"
-                    size={20}
-                  />
-                </div>
-              </header>
-
-              <div className="space-y-6 p-5 sm:p-6">
-                <section className="grid min-w-0 gap-4 rounded-2xl border border-slate-200 bg-slate-50/70 p-4 md:grid-cols-3">
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-slate-500">
-                      Selected AI observation
-                    </p>
-
-                    {observation ? (
-                      <>
-                        <strong
-                          className="mt-1 block truncate text-sm font-semibold text-slate-950"
-                          title={
-                            observation.tree_code
-                          }
-                        >
-                          {observation.tree_code}
-                        </strong>
-
-                        <p
-                          className="mt-1 truncate text-xs text-slate-600"
-                          title={`${
-                            (observation.species_id ? speciesNameById.get(observation.species_id) : null) ??
-                            observation.species ??
-                            "Unknown"
-                          } · ${pct(
-                            observation.detection_confidence,
-                          )}`}
-                        >
-                          {(observation.species_id ? speciesNameById.get(observation.species_id) : null) ??
-                            observation.species ??
-                            "Unknown"}{" "}
-                          ·{" "}
-                          {pct(
-                            observation.detection_confidence,
-                          )}
-                        </p>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          {formatAgeEstimate(observation.estimated_age_years)} · {validationConditionLabel(observation.validation_status)}
-                        </p>
-                      </>
-                    ) : (
-                      <strong className="mt-1 block text-sm text-slate-400">
-                        None selected
-                      </strong>
-                    )}
-                  </div>
-
-                  <div className="min-w-0">
-                    <p className="text-xs font-medium text-slate-500">
-                      Selected field record
-                    </p>
-
-                    {ground ? (
-                      <>
-                        <strong
-                          className="mt-1 block truncate text-sm font-semibold text-slate-950"
-                          title={ground.field_code}
-                        >
-                          {ground.field_code}
-                        </strong>
-
-                        <p
-                          className="mt-1 truncate text-xs text-slate-600"
-                          title={`${
-                            ground.species ??
-                            "Unknown"
-                          } · ${measured(
-                            ground.height_m,
-                            "m",
-                          )}`}
-                        >
-                          {ground.species ??
-                            "Unknown"}{" "}
-                          ·{" "}
-                          {measured(
-                            ground.height_m,
-                            "m",
-                          )}
-                        </p>
-                      </>
-                    ) : (
-                      <strong className="mt-1 block text-sm text-slate-400">
-                        None selected
-                      </strong>
-                    )}
-                  </div>
-
-                  <FormField
-                    htmlFor="gt-select-match"
-                    label="Ground-truth record"
-                  >
-                    <select
-                      aria-label="Selected ground-truth record"
-                      className={compactInputClassName}
-                      id="gt-select-match"
-                      value={selectedGroundId}
-                      onChange={(event) =>
-                        setSelectedGroundId(
-                          event.target.value,
-                        )
-                      }
-                    >
-                      <option value="">
-                        Select field record
-                      </option>
-
-                      {workspace.ground_truth_records.map(
-                        (item) => (
-                          <option
-                            key={
-                              item.ground_truth_id
-                            }
-                            value={
-                              item.ground_truth_id
-                            }
-                          >
-                            {item.field_code} ·{" "}
-                            {item.species ??
-                              "Unknown"}
-                          </option>
-                        ),
-                      )}
-                    </select>
-                  </FormField>
-                </section>
-
-                {observation && (
-                  <DetectionVisualInspector
-                    aiCategory={observation.ai_category}
-                    aiConfidence={observation.ai_confidence}
-                    boundingBox={observation.bounding_box}
-                    compact
-                    confidence={observation.detection_confidence}
-                    crownPolygon={observation.crown_geometry}
-                    rejectionReason={observation.rejection_reason}
-                    sourceFileName={observation.source_file_name}
-                    sourceFileType={observation.source_file_type}
-                    sourceMediaId={observation.source_media_id}
-                    speciesLabel={
-                      (observation.species_id ? speciesNameById.get(observation.species_id) : null) ??
-                      observation.species ??
-                      null
-                    }
-                    treeCode={observation.tree_code}
-                    validationStatus={observation.validation_status}
-                    verifiedAt={observation.verified_at}
-                    verifiedByName={observation.verified_by_name}
-                  />
-                )}
-
-                <div className="grid min-w-0 gap-5 md:grid-cols-2 xl:grid-cols-4">
-                  <FormField
-                    htmlFor="accepted-species"
-                    label="Final accepted species"
-                  >
-                    <select
-                      className={inputClassName}
-                      id="accepted-species"
-                      value={acceptedSpecies}
-                      onChange={(event) =>
-                        setAcceptedSpecies(
-                          event.target.value,
-                        )
-                      }
-                    >
-                      <option value="">
-                        No accepted species
-                      </option>
-
-                      {scopes?.species.map(
-                        (item) => (
-                          <option
-                            key={item.species_id}
-                            value={
-                              item.species_id
-                            }
-                          >
-                            {item.scientific_name}
-                          </option>
-                        ),
-                      )}
-                    </select>
-                  </FormField>
-
-                  <FormField
-                    htmlFor="accepted-height"
-                    label="Final accepted height"
-                  >
-                    <input
-                      className={inputClassName}
-                      id="accepted-height"
-                      min="0"
-                      step=".01"
-                      type="number"
-                      value={acceptedHeight}
-                      onChange={(event) =>
-                        setAcceptedHeight(
-                          event.target.value,
-                        )
-                      }
-                    />
-                  </FormField>
-
-                  <FormField
-                    htmlFor="accepted-age"
-                    label="Final accepted age"
-                  >
-                    <input
-                      className={inputClassName}
-                      id="accepted-age"
-                      min="0"
-                      step=".1"
-                      type="number"
-                      value={acceptedAge}
-                      onChange={(event) =>
-                        setAcceptedAge(
-                          event.target.value,
-                        )
-                      }
-                    />
-                  </FormField>
-
-                  <FormField
-                    htmlFor="match-notes"
-                    label="Validation notes"
-                  >
-                    <input
-                      className={inputClassName}
-                      id="match-notes"
-                      placeholder="Decision rationale and field evidence."
-                      value={matchNotes}
-                      onChange={(event) =>
-                        setMatchNotes(
-                          event.target.value,
-                        )
-                      }
-                    />
-                  </FormField>
-
-                  <FormField
-                    htmlFor="rejection-reason"
-                    label="Rejection reason (required for false positive)"
-                  >
-                    <input
-                      className={inputClassName}
-                      id="rejection-reason"
-                      placeholder="Why this AI detection is rejected (e.g. shadow, drift-wood, non-mangrove)"
-                      value={rejectionReason}
-                      onChange={(event) =>
-                        setRejectionReason(
-                          event.target.value,
-                        )
-                      }
-                    />
-                  </FormField>
-                </div>
-
-                <details className="group overflow-hidden rounded-2xl border border-slate-200 bg-white">
-                  <summary className="cursor-pointer list-none px-4 py-3 text-sm font-semibold text-slate-800 transition hover:bg-slate-50">
-                    <span className="flex items-center justify-between gap-3">
-                      Correction geometry
-
-                      <span
-                        aria-hidden="true"
-                        className="text-xs text-slate-400 transition group-open:rotate-180"
-                      >
-                        ▼
-                      </span>
-                    </span>
-                  </summary>
-
-                  <div className="border-t border-slate-200 p-4">
-                    {observation &&
-                    (!Number.isFinite(
-                      observation.longitude,
-                    ) ||
-                      !Number.isFinite(
-                        observation.latitude,
-                      )) ? (
-                      <p className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800">
-                        This media detection has no
-                        georeferenced tree point.
-                        Select a correction point on
-                        the map before saving a
-                        correction.
-                      </p>
-                    ) : null}
-
-                    <div className="relative z-0 min-w-0 overflow-hidden rounded-xl border border-slate-200">
-                      <GeometryEditorMap
-                        contextFeatures={
-                          contextFeatures
-                        }
-                        height={300}
-                        label="Correction point"
-                        mode="point"
-                        value={correctionPoint}
-                        onChange={(next) => {
-                          setCorrectionPoint(next);
-                          setCorrectionPointEdited(true);
-                        }}
-                      />
-                    </div>
-                  </div>
-                </details>
-
-                <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 pt-5">
-                  <Button
-                    disabled={
-                      saving ||
-                      !profile?.permissions.includes("validation.decide") ||
-                      !observation ||
-                      !ground
-                    }
-                    icon={
-                      <CheckCircle2 size={15} />
-                    }
-                    onClick={() =>
-                      void saveDecision("matched")
-                    }
-                  >
-                    Confirm match
-                  </Button>
-
-                  <Button
-                    disabled={
-                      saving ||
-                      !profile?.permissions.includes("validation.decide") ||
-                      !observation ||
-                      !ground
-                    }
-                    onClick={() =>
-                      void saveDecision(
-                        "corrected",
-                      )
-                    }
-                    variant="outline"
-                  >
-                    Save correction
-                  </Button>
-
-                  <Button
-                    disabled={
-                      saving || !profile?.permissions.includes("validation.decide") || !observation
-                    }
-                    onClick={() =>
-                      void saveDecision(
-                        "false_positive",
-                      )
-                    }
-                    variant="danger"
-                  >
-                    Record false positive
-                  </Button>
-
-                  <Button
-                    disabled={saving || !profile?.permissions.includes("validation.decide") || !ground}
-                    onClick={() =>
-                      void saveDecision(
-                        "false_negative",
-                      )
-                    }
-                    variant="outline"
-                  >
-                    Record false negative
-                  </Button>
-                </div>
-
-                <p className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-600">
-                  <strong className="font-semibold text-slate-800">
-                    Original prediction preserved:
-                  </strong>{" "}
-                  every decision retains a JSON
-                  snapshot of the original tree,
-                  species, height, age, and geometry.
-                  Accepted values and corrected
-                  geometry are stored separately.
-                </p>
-              </div>
-            </section>
+            </details>}
 
             <section className="grid min-w-0 items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(300px,400px)]">
               <article className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -2070,7 +1534,7 @@ export function ResearcherValidationWorkspacePage() {
                   </h2>
                 </header>
 
-                <div className="overflow-x-auto">
+                {workspace.matches.length ? <div className="overflow-x-auto" role="region" aria-label="Saved validation decisions" tabIndex={0}>
                   <table className="min-w-full border-collapse text-left text-sm">
                     <thead className="bg-slate-50">
                       <tr className="border-b border-slate-200">
@@ -2201,25 +1665,10 @@ export function ResearcherValidationWorkspacePage() {
                         ),
                       )}
 
-                      {!workspace.matches.length ? (
-                        <tr>
-                          <td colSpan={6}>
-                            <EmptyState
-                              description="Select AI and field evidence to save a match or error state."
-                              icon={
-                                <ClipboardCheck
-                                  aria-hidden="true"
-                                  size={22}
-                                />
-                              }
-                              title="No decisions recorded"
-                            />
-                          </td>
-                        </tr>
-                      ) : null}
                     </tbody>
                   </table>
-                </div>
+                </div> : <EmptyState title="No decisions recorded" description="Select evidence and record a decision."
+                  icon={<ClipboardCheck aria-hidden="true" size={22} />} />}
               </article>
 
               <article className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
@@ -2265,7 +1714,7 @@ export function ResearcherValidationWorkspacePage() {
 
                         <div className="shrink-0 text-right">
                           <strong className="block text-sm font-semibold text-slate-950">
-                            {[
+                            {metric.sample_size === 0 ? "Unavailable" : [
                               "detection_precision",
                               "detection_recall",
                               "detection_f1",
@@ -2309,6 +1758,25 @@ export function ResearcherValidationWorkspacePage() {
             </section>
           </>
         ) : null}
+      <Modal open={Boolean(discardAction)} title="Discard unsaved decision?" eyebrow="Tree review"
+        description="The current decision has edits that have not been saved." onClose={() => setDiscardAction(null)}
+        footer={<>
+          <Button variant="outline" onClick={() => setDiscardAction(null)}>Keep editing</Button>
+          <Button variant="danger" onClick={() => { clearDecision(); discardAction?.(); setDiscardAction(null); }}>Discard changes</Button>
+        </>} />
+      <Modal open={completionOpen} title="Complete validation session" eyebrow="Review summary"
+        description={`${acceptedCount} accepted, ${correctedCount} corrected and ${rejectedCount} rejected observations.`}
+        onClose={() => { if (!saving) setCompletionOpen(false); }}
+        footer={<>
+          <Button variant="outline" disabled={saving} onClick={() => setCompletionOpen(false)}>Keep reviewing</Button>
+          <Button variant="success" loading={saving} disabled={!completionNotes.trim()} onClick={() => void completeValidation()}>Complete session</Button>
+        </>}>
+        <FormField htmlFor="completion-notes" label="Completion notes" required>
+          <textarea id="completion-notes" rows={3} className={inputClassName} value={completionNotes}
+            onChange={(event) => setCompletionNotes(event.target.value)} />
+        </FormField>
+        {error && <p role="alert">{error}</p>}
+      </Modal>
     </div>
   );
 }

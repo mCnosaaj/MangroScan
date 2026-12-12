@@ -49,6 +49,18 @@ The goal covers institutional and individual registration, survey geometry, manu
 
 - Applied `charles-design-laws` to make the selected assignment, flight, checklist and capture actions visible. The dashboard fetches the selected flight's actual checklist, aircraft, sensors and capture processing rather than deriving totals from one flight. Survey coverage and recorded no-fly zones use the saved geometry. The operator upload opens the existing uploader with the selected mission and flight. Flight readiness follows the latest checklist, matching Laravel, and abort requires a reason and confirmation.
 - `node scripts/verify-operator-workspace-browser.mjs` passed at six widths. At 390 and 1440 it covered selecting a second mission, aircraft and sensor readback, an older passed checklist superseded by a failure, eligibility for the upload modal, and canceling then confirming an abort. The Chrome test uses assignment and upload-entry fixtures. Before and after screenshots are in `mangroscan-ui-refinement`. Web build and lint passed. Laravel Flight and Media suites passed 124 tests and 943 assertions, with one skipped test.
+- Web operator milestone `847a4f8` was confirmed on `origin/feature/institutional-workflows`.
+
+## Drone operator Expo
+
+- Applied `charles-unslop` to the Web-branded sign-in and the assigned flight screens. Expo uses the existing app authentication and selected flight. The workflow records pre-flight checks, confirmed takeoff, confirmed landing, post-flight checks, and signed capture upload in that order. The latest Laravel status and checklist govern available actions.
+- Expo typecheck, lint, and static Web export passed. The browser script checked six sign-in widths and exercised rejection recovery, the visible confirmation steps, native browser file selection, signed PUT and finalization at 390 and 768 px using API fixtures. The device list was empty. Evidence is under the temporary `mangroscan-ui-refinement` directory.
+- Expo `5136bea` and `9ff1bc6` were pushed to `origin/feature/institutional-workflows`, with the remote head verified at `9ff1bc6aab502f57ea2fa251fef267c70b892c42`.
+
+## Specialist review workspace
+
+- Applied `charles-unslop` after capturing the previous workspace. The observation queue, source result details, current values and decision controls share a single workspace. Search and filters preserve the selected review until the specialist switches trees. The optional map and field-record entry are available below the review. Linked E57 records open the source dataset and selected segment where the identifiers exist.
+- `node scripts/verify-specialist-review-browser.mjs` uses an environmental specialist fixture. It checked six viewport widths and, at 390 and 1440 px, filtered the queue, read the original model height, kept a draft through the discard dialog, saved a correction, and verified the saved decision after reload. The preceding and updated Chrome screenshots are under `mangroscan-ui-refinement`. Laravel persistence and downstream regression follow in the next milestone.
 
 ## Workflow milestones
 

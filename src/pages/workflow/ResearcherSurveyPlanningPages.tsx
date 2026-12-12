@@ -184,7 +184,7 @@ export function SiteGeometryManagementPage({ kind }: { kind: "boundary" | "plot"
         .map((plot) => ({ type: "Feature" as const, geometry: plot.geometry, properties: { name: plot.name } })),
     ];
     if (site.center?.type === "Point") {
-      features.push({ type: "Feature", geometry: site.center, properties: { name: `${site.name} center` } });
+      features.push({ type: "Feature", geometry: site.center, properties: { name: `${site.name} center`, kind: "site_center" } });
     }
     return features;
   }, [editingBoundaryId, kind, selectedBoundaryId, site]);

@@ -10,6 +10,7 @@ export interface TreeObservationResource {
   flight_session_id?: string | null;
   model_run_id?: string | null;
   source_media_id?: string | null;
+  source_dataset_id?: string | null;
   tree_code: string;
   tree_location?: Geometry | null;
   crown_polygon?: Geometry | null;
