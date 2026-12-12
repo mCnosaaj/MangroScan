@@ -501,6 +501,7 @@ export function ResearcherValidationWorkspacePage() {
   const [completionNotes, setCompletionNotes] = useState("");
   const [rawModelOutput, setRawModelOutput] = useState<TreeDetailResource | null>(null);
   const [modelUnavailable, setModelUnavailable] = useState(false);
+  const [gtFormOpen, setGtFormOpen] = useState(false);
 
   const [point, setPoint] =
     useState<Coordinate[]>([]);
@@ -553,15 +554,11 @@ export function ResearcherValidationWorkspacePage() {
     setError("");
 
     try {
-      const [
-        workspaceData,
-        scopeData,
-      ] = await Promise.all([
-        validationWorkflowService.workspace(
-          validationSessionId,
-        ),
-        validationWorkflowService.scopes(),
-      ]);
+      const scopeData = await validationWorkflowService.scopes();
+      const workspaceData = await validationWorkflowService.workspace(
+        validationSessionId,
+        scopeData.species,
+      );
 
       setWorkspace(workspaceData);
       setScopes(scopeData);
@@ -781,7 +778,11 @@ export function ResearcherValidationWorkspacePage() {
   ) => {
     event.preventDefault();
 
-    if (!point[0] || !profile?.permissions.includes("validation.record_ground_truth")) return;
+    if (!profile?.permissions.includes("validation.record_ground_truth")) return;
+    if (!point[0]) {
+      setError("Select a ground-truth location point on the map (or reuse the selected observation coordinates) before saving.");
+      return;
+    }
 
     setSaving(true);
     setError("");
@@ -1155,13 +1156,96 @@ export function ResearcherValidationWorkspacePage() {
                   <legend>Record a decision</legend>
                   <FormField htmlFor="gt-select-match" label="Selected ground-truth record">
                     <select className={inputClassName} id="gt-select-match" value={selectedGroundId}
+                      disabled={loading}
                       onChange={(event) => setSelectedGroundId(event.target.value)}>
-                      <option value="">Select field record</option>
-                      {workspace.ground_truth_records.map((item) => <option key={item.ground_truth_id}
-                        disabled={!item.is_tree || matchedGround.has(item.ground_truth_id)}
-                        value={item.ground_truth_id}>{item.field_code} · {item.species ?? "Unknown"}</option>)}
+                      <option value="">
+                        {loading
+                          ? "Loading ground-truth records..."
+                          : workspace.ground_truth_records.length
+                            ? "Select field record"
+                            : "No ground-truth records available"}
+                      </option>
+                      {workspace.ground_truth_records.map((item) => {
+                        const speciesLabel =
+                          item.species ??
+                          (item.species_id ? speciesNameById.get(item.species_id) : undefined) ??
+                          "Species unrecorded";
+                        const siteOrPlot = workspace.context.plot_code ?? workspace.context.site_code ?? workspace.context.site_name;
+                        const metrics = [
+                          item.height_m != null ? `H ${item.height_m}m` : null,
+                          item.diameter_cm != null ? `DBH ${item.diameter_cm}cm` : null,
+                        ].filter(Boolean).join(", ");
+                        const recordedDate = item.recorded_at ? item.recorded_at.slice(0, 10) : "";
+                        const shortId = item.ground_truth_id.slice(0, 8);
+                        const statusNote = !item.is_tree
+                          ? "Non-tree"
+                          : matchedGround.has(item.ground_truth_id)
+                            ? "Already matched"
+                            : "";
+                        const optionLabel = [
+                          `${item.field_code} (#${shortId})`,
+                          speciesLabel,
+                          siteOrPlot,
+                          metrics || null,
+                          recordedDate || null,
+                          statusNote || null,
+                        ].filter(Boolean).join(" · ");
+
+                        return (
+                          <option
+                            key={item.ground_truth_id}
+                            disabled={!item.is_tree || matchedGround.has(item.ground_truth_id)}
+                            value={item.ground_truth_id}
+                          >
+                            {optionLabel}
+                          </option>
+                        );
+                      })}
                     </select>
                   </FormField>
+                  {!workspace.ground_truth_records.length ? (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-5 text-slate-600">
+                      <p>No ground-truth field records exist in this validation session yet.</p>
+                      {open && profile?.permissions.includes("validation.record_ground_truth") ? (
+                        <Button
+                          className="mt-2"
+                          size="sm"
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            setGtFormOpen(true);
+                            window.setTimeout(() => {
+                              document.getElementById("gt-field-code")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                              document.getElementById("gt-field-code")?.focus();
+                            }, 60);
+                          }}
+                        >
+                          Add ground-truth record
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : workspace.ground_truth_records.every((item) => !item.is_tree || matchedGround.has(item.ground_truth_id)) ? (
+                    <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs leading-5 text-slate-600">
+                      <p>All recorded ground-truth entries in this session are either already matched or marked non-tree.</p>
+                      {open && profile?.permissions.includes("validation.record_ground_truth") ? (
+                        <Button
+                          className="mt-2"
+                          size="sm"
+                          type="button"
+                          variant="outline"
+                          onClick={() => {
+                            setGtFormOpen(true);
+                            window.setTimeout(() => {
+                              document.getElementById("gt-field-code")?.scrollIntoView({ behavior: "smooth", block: "center" });
+                              document.getElementById("gt-field-code")?.focus();
+                            }, 60);
+                          }}
+                        >
+                          Record another tree
+                        </Button>
+                      ) : null}
+                    </div>
+                  ) : null}
                   {ground && <section className="tree-review-values" aria-label="Field measurements">
                     <h3>Field measurements</h3>
                     <dl>
@@ -1232,7 +1316,11 @@ export function ResearcherValidationWorkspacePage() {
               </div>
             </details>
 
-            {open && profile?.permissions.includes("validation.record_ground_truth") && <details className="specialist-review__disclosure">
+            {open && profile?.permissions.includes("validation.record_ground_truth") && <details
+              className="specialist-review__disclosure"
+              open={gtFormOpen}
+              onToggle={(event) => setGtFormOpen(event.currentTarget.open)}
+            >
               <summary>Add a ground-truth record</summary>
               <form
                 className="space-y-6 p-5 sm:p-6"
@@ -1314,8 +1402,8 @@ export function ResearcherValidationWorkspacePage() {
                       <option value="stressed">
                         Stressed
                       </option>
-                      <option value="damaged">
-                        Damaged
+                      <option value="unknown">
+                        Unknown
                       </option>
                       <option value="dead">
                         Dead
@@ -1506,17 +1594,32 @@ export function ResearcherValidationWorkspacePage() {
                   />
                 </label>
 
-                <div className="relative z-0 min-w-0 overflow-hidden rounded-2xl border border-slate-200">
-                  <GeometryEditorMap
-                    contextFeatures={
-                      contextFeatures
-                    }
-                    height={300}
-                    label="Ground-truth point"
-                    mode="point"
-                    value={point}
-                    onChange={setPoint}
-                  />
+                <div className="space-y-2">
+                  {observation?.longitude != null && observation?.latitude != null ? (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+                      <span>Set the surveyed coordinate on the map or snap to the selected tree.</span>
+                      <Button
+                        size="sm"
+                        type="button"
+                        variant="outline"
+                        onClick={() => setPoint([[observation.longitude as number, observation.latitude as number]])}
+                      >
+                        Use {observation.tree_code} coordinates
+                      </Button>
+                    </div>
+                  ) : null}
+                  <div className="relative z-0 min-w-0 overflow-hidden rounded-2xl border border-slate-200">
+                    <GeometryEditorMap
+                      contextFeatures={
+                        contextFeatures
+                      }
+                      height={300}
+                      label="Ground-truth point"
+                      mode="point"
+                      value={point}
+                      onChange={setPoint}
+                    />
+                  </div>
                 </div>
 
                 <div className="flex justify-end border-t border-slate-200 pt-5">

@@ -41,9 +41,30 @@ function mapScopes(raw: ValidationScopesResource, sessions: ValidationSessionRes
   };
 }
 
-function mapGround(item: GroundTruthResource): GroundTruthRecord {
+function mapGround(item: GroundTruthResource, speciesMap?: ReadonlyMap<string, ValidationSpecies>): GroundTruthRecord {
   const coordinates: [number, number] = [Number(item.ground_location.coordinates[0]), Number(item.ground_location.coordinates[1])];
-  return { ground_truth_id: item.ground_truth_id, validation_session_id: item.validation_session_id, field_code: item.field_code ?? "Uncoded field record", species_id: item.species_id, species: null, common_name: null, longitude: coordinates[0], latitude: coordinates[1], location: item.ground_location, height_m: numberOrNull(item.measured_height_meters), crown_diameter_m: numberOrNull(item.crown_diameter_m), estimated_age_years: numberOrNull(item.estimated_age_years), diameter_cm: numberOrNull(item.diameter_cm), health_status: item.health_status, photo_path: null, notes: item.remarks, is_tree: item.is_tree, age_notes: null, recorded_at: item.created_at };
+  const species = item.species_id ? speciesMap?.get(item.species_id) : undefined;
+  return {
+    ground_truth_id: item.ground_truth_id,
+    validation_session_id: item.validation_session_id,
+    field_code: item.field_code ?? "Uncoded field record",
+    species_id: item.species_id,
+    species: species?.scientific_name ?? null,
+    common_name: species?.common_name ?? null,
+    longitude: coordinates[0],
+    latitude: coordinates[1],
+    location: item.ground_location,
+    height_m: numberOrNull(item.measured_height_meters),
+    crown_diameter_m: numberOrNull(item.crown_diameter_m),
+    estimated_age_years: numberOrNull(item.estimated_age_years),
+    diameter_cm: numberOrNull(item.diameter_cm),
+    health_status: item.health_status,
+    photo_path: null,
+    notes: item.remarks,
+    is_tree: item.is_tree,
+    age_notes: null,
+    recorded_at: item.created_at,
+  };
 }
 
 function mapMetric(item: AccuracyMetricResource): AccuracyMetric { return { metric_id: item.accuracy_metric_id, validation_session_id: item.validation_session_id, metric_code: item.metric_type, metric_value: Number(item.metric_value), sample_size: item.sample_size, computed_at: item.computed_at }; }
@@ -56,10 +77,11 @@ function mapMatch(item: ValidationMatchResource, raw: ValidationWorkspaceResourc
   return { validation_match_id: item.validation_match_id, validation_session_id: item.validation_session_id, ground_truth_id: item.ground_truth_id, tree_observation_id: item.tree_observation_id, field_code: ground?.field_code ?? null, tree_code: tree?.tree_code ?? null, decision: item.match_status, distance_error_m: numberOrNull(item.distance_error_meters), height_error_m: numberOrNull(item.height_error_meters), age_error_years: numberOrNull(item.age_error_years), species_correct: item.species_correct, accepted_species_id: item.accepted_species_id, accepted_species: null, accepted_height_m: numberOrNull(item.accepted_height_m), accepted_age_years: numberOrNull(item.accepted_age_years), accepted_is_tree: null, original_prediction: origPred, validation_evidence: item.validation_evidence, notes: item.notes, matched_at: item.validated_at };
 }
 
-function mapWorkspace(raw: ValidationWorkspaceResource): ValidationWorkspace {
+function mapWorkspace(raw: ValidationWorkspaceResource, speciesList?: readonly ValidationSpecies[]): ValidationWorkspace {
+  const speciesMap = new Map((speciesList ?? []).map((item) => [item.species_id, item]));
   const matches = raw.matches.map((item) => mapMatch(item, raw));
   const observations = raw.observations.map((item) => { const coordinates = pointCoordinates(item.tree_location); const rawSource = (item as { source_media?: { media_asset_id?: string; file_name?: string; file_type?: string } | null }).source_media; return { tree_observation_id: item.tree_observation_id, tree_code: item.tree_code, detection_confidence: numberOrNull(item.detection_confidence), validation_status: item.validation_status, ai_category: item.ai_category ?? null, ai_confidence: item.ai_confidence ?? item.detection_confidence ?? null, verified_by_name: item.verified_by_name ?? null, verified_at: item.verified_at ?? null, rejection_reason: item.rejection_reason ?? null, longitude: coordinates?.[0] ?? null, latitude: coordinates?.[1] ?? null, location: item.tree_location ?? null, crown_geometry: item.crown_polygon ?? null, bounding_box: item.bounding_box ?? null, species_id: item.final_species_id ?? null, species: item.final_species_name ?? null, species_confidence: null, height_m: item.final_height_meters ?? null, height_confidence: null, estimated_age_years: item.final_estimated_age_years ?? null, age_confidence: null, source_media_id: item.source_media_id ?? rawSource?.media_asset_id ?? null, source_dataset_id: item.source_dataset_id ?? null, source_file_name: rawSource?.file_name ?? item.source_image_filename ?? null, source_file_type: rawSource?.file_type ?? null, source_storage_path: null, match_state: matches.find((match) => match.tree_observation_id === item.tree_observation_id)?.decision ?? null }; });
-  const grounds = raw.ground_truth_records.map(mapGround);
+  const grounds = raw.ground_truth_records.map((item) => mapGround(item, speciesMap));
   const observationFeatures = observations.flatMap((item) => item.location ? [feature(item.location, { tree_observation_id: item.tree_observation_id, tree_code: item.tree_code })] : []);
   const groundFeatures = grounds.map((item) => feature(item.location, { ground_truth_id: item.ground_truth_id, field_code: item.field_code }));
   const matchLines = matches.flatMap((match) => { const start = observations.find((item) => item.tree_observation_id === match.tree_observation_id); const end = grounds.find((item) => item.ground_truth_id === match.ground_truth_id); return start?.longitude != null && start.latitude != null && end ? [feature({ type: "LineString", coordinates: [[start.longitude, start.latitude], [end.longitude, end.latitude]] }, { decision: match.decision })] : []; });
@@ -122,7 +144,7 @@ export const validationWorkflowService = {
     });
   },
   async createSession(payload: Record<string, unknown>) { return validationApi.createSession({ mission_id: String(payload.mission_id), site_id: String(payload.site_id), plot_id: payload.plot_id ? String(payload.plot_id) : null, validated_by: String(payload.validated_by), validation_date: String(payload.validation_date), method: payload.method as ValidationSessionResource["method"], notes: payload.notes ? String(payload.notes) : null }); },
-  async workspace(sessionId: string) { return mapWorkspace(await validationApi.workspace(sessionId)); },
+  async workspace(sessionId: string, speciesList?: readonly ValidationSpecies[]) { return mapWorkspace(await validationApi.workspace(sessionId), speciesList); },
   async createGroundTruth(payload: Record<string, unknown>) { const sessionId = String(payload.validation_session_id); const notes = [payload.notes, payload.age_notes].filter(Boolean).map(String).join("\n"); return mapGround(await validationApi.createGroundTruth(sessionId, { field_code: payload.field_code ? String(payload.field_code) : null, species_id: payload.species_id ? String(payload.species_id) : null, location: { type: "Point", coordinates: [Number(payload.longitude), Number(payload.latitude)] } as Point, height_m: numberOrNull(payload.height_m as string), age_years: numberOrNull(payload.estimated_age_years as string), diameter_cm: numberOrNull(payload.diameter_cm as string), crown_diameter_m: numberOrNull(payload.crown_diameter_m as string), health_status: String(payload.health_status), is_tree: Boolean(payload.is_tree), photo_path: payload.photo_path ? String(payload.photo_path) : null, notes: notes || null })); },
   async saveDecision(payload: Record<string, unknown>) { const decision = payload.decision as ValidationDecision; const correction = decision === "corrected"; const body = { decision, ...(decision !== "false_negative" && payload.tree_observation_id ? { tree_observation_id: String(payload.tree_observation_id) } : {}), ...(decision !== "false_positive" && payload.ground_truth_id ? { ground_truth_id: String(payload.ground_truth_id) } : {}), ...(correction && payload.accepted_species_id ? { accepted_species_id: String(payload.accepted_species_id) } : {}), ...(correction && numberOrNull(payload.accepted_height_m as string) !== null ? { accepted_height_m: numberOrNull(payload.accepted_height_m as string) } : {}), ...(correction && numberOrNull(payload.accepted_age_years as string) !== null ? { accepted_age_years: numberOrNull(payload.accepted_age_years as string) } : {}), ...(correction && payload.corrected_geometry ? { corrected_geometry: payload.corrected_geometry as Geometry } : {}), ...(decision === "false_positive" && payload.rejection_reason ? { rejection_reason: String(payload.rejection_reason) } : {}), notes: payload.notes ? String(payload.notes) : null, validation_evidence: payload.validation_evidence as Record<string, unknown> | undefined }; return validationApi.createDecision(String(payload.validation_session_id), body); },
   recomputeAccuracy: (sessionId: string) => validationApi.recomputeAccuracy(sessionId).then((items) => items.map(mapMetric)),
