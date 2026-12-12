@@ -25,6 +25,7 @@ const directFetchLimits = new Map([
   [join("src", "api", "governance.ts"), 1], // Laravel report download bytes
   [join("src", "api", "platformCore.ts"), 1], // Health probe
   [join("src", "api", "spatial.ts"), 1], // Laravel's bearer-authenticated PLY and cubemap proxy
+  [join("src", "api", "species.ts"), 1], // Bearer-authenticated reference photograph bytes
   [join("src", "pages", "workflow", "ResearcherCapturedAssetsPage.tsx"), 1], // Annotated media download
   [join("src", "services", "capturedAssetsService.ts"), 1], // PUT to a private, signed upload target
   [join("src", "services", "uploadService.ts"), 2], // Multipart image and avatar uploads

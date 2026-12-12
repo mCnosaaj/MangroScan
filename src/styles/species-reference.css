@@ -1,0 +1,223 @@
+.species-reference {
+  color: var(--text);
+  min-width: 0;
+}
+
+.species-reference h1 i,
+.species-reference h2 i {
+  font-style: italic;
+  font-synthesis: style;
+}
+
+.species-header h1 {
+  margin: 0;
+  font-size: clamp(1.65rem, 3vw, 2.3rem);
+}
+
+.species-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 10px 20px;
+}
+
+.species-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.species-form,
+.species-form label {
+  display: grid;
+  gap: 8px;
+}
+
+.species-form {
+  gap: 14px;
+}
+
+.species-form .species-checkbox {
+  display: flex;
+  align-items: center;
+}
+
+.species-header p,
+.species-count,
+.species-card-label p {
+  color: var(--text-muted);
+}
+
+.species-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(9rem, 1fr) minmax(9rem, 1fr);
+  align-items: end;
+  gap: 12px;
+  max-width: 50rem;
+}
+
+.species-toolbar label {
+  display: grid;
+  gap: 5px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.species-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.species-grid a,
+.species-gallery figure {
+  display: block;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+
+.species-grid a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.species-grid a:hover h2 {
+  text-decoration: underline;
+}
+
+.species-grid a:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.species-grid img,
+.species-photo-placeholder {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--surface-muted);
+}
+
+.species-photo-placeholder {
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  color: var(--text-muted);
+  font-size: .875rem;
+  text-align: center;
+}
+
+.species-card-label,
+.species-gallery figcaption {
+  padding: 12px;
+}
+
+.species-photo-actions {
+  padding: 0 12px 12px;
+}
+
+.species-card-label h2 {
+  font-size: 1.02rem;
+}
+
+.species-card-label p {
+  margin: 4px 0;
+}
+
+.species-pagination {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.species-profile {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(15rem, 1fr);
+  align-items: start;
+  gap: clamp(16px, 4vw, 44px);
+}
+
+.species-botany {
+  max-width: 68ch;
+  overflow-wrap: anywhere;
+}
+
+.species-botany > section {
+  margin-top: 22px;
+}
+
+.species-botany summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.species-botany details {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.species-botany dt {
+  font-weight: 600;
+}
+
+.species-botany dd {
+  margin: 0 0 8px;
+}
+
+.species-gallery figure {
+  margin: 0 0 12px;
+  height: auto;
+}
+
+.species-gallery-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+}
+
+.species-gallery img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.species-gallery figcaption {
+  display: grid;
+  gap: 4px;
+}
+
+.species-reference figcaption a,
+.species-reference .species-back {
+  text-decoration: underline;
+}
+
+@media (max-width: 700px) {
+  .species-profile {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .species-gallery {
+    grid-row: 1;
+  }
+}
+
+@media (max-width: 520px) {
+  .species-toolbar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .species-toolbar label:first-child {
+    grid-column: 1 / -1;
+  }
+}

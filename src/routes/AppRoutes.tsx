@@ -15,7 +15,6 @@ import { ActivateAccountPage, ForgotPasswordPage, ResetPasswordPage } from "../p
 import { RegisterOrganizationPage } from "../pages/RegisterOrganizationPage";
 import { RegisterUserPage } from "../pages/RegisterUserPage";
 import { UnauthorizedPage } from "../pages/UnauthorizedPage";
-import { EndpointUnavailablePage } from "../pages/EndpointUnavailablePage";
 import { MissionStatusGuard } from "../components/missions/MissionStatusGuard";
 
 const Sites = lazy(() => import("../pages/domain/SurveySitesPage").then((m) => ({ default: m.SurveySitesPage })));
@@ -49,6 +48,7 @@ const MissionAnalytics = lazy(() => import("../pages/workflow/MissionAnalyticsPa
 const ValidationIndex = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({ default: m.ResearcherValidationIndexPage })));
 const ValidationCreate = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({ default: m.ResearcherValidationCreatePage })));
 const ValidationWorkspace = lazy(() => import("../pages/workflow/ResearcherValidationPages").then((m) => ({ default: m.ResearcherValidationWorkspacePage })));
+const SpeciesReference = lazy(() => import("../pages/workflow/SpeciesReferencePage").then((m) => ({ default: m.SpeciesReferencePage })));
 const ConfidenceReview = lazy(() => import("../pages/workflow/ConfidenceReviewPage").then((m) => ({ default: m.ConfidenceReviewPage })));
 const AdminDashboard = lazy(() => import("../pages/admin/AdminDashboardPage").then((m) => ({ default: m.AdminDashboardPage })));
 const SensorCalibrations = lazy(() => import("../pages/admin/SensorCalibrationsPage").then((m) => ({ default: m.SensorCalibrationsPage })));
@@ -216,8 +216,9 @@ export function AppRoutes() {
         <Route element={<PermissionRoute required={["share_links.manage"]} />}>
           <Route path="/research/share-links" element={<ShareLinks />} />
         </Route>
-        <Route element={<PermissionRoute required={["species.manage"]} />}>
-          <Route path="/environment/species/*" element={<EndpointUnavailablePage endpointIds="SET-01..02" feature="Managed species and growth references" />} />
+        <Route element={<PermissionRoute required={["results.read"]} />}>
+          <Route path="/environment/species/:speciesId?" element={<SpeciesReference />} />
+          <Route path="/research/species/:speciesId?" element={<SpeciesReference />} />
         </Route>
         <Route element={<PermissionRoute required={["missions.read"]} />}>
           <Route path="/operator/dashboard" element={<OperatorDashboard />} />

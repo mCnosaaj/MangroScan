@@ -56,6 +56,9 @@ export function TreeReviewEvidence({ observation, detail, match, spatialPrefix, 
         {typeof modelRunId === "string" && <><dt>Model run</dt><dd>{modelRunId}</dd></>}
       </dl>
       {modelUnavailable && <p className="specialist-review__muted">Detailed model results could not be retrieved.</p>}
+      {prediction?.predicted_species_id && <p>
+        <Link to={`/${spatialPrefix}/species/${encodeURIComponent(prediction.predicted_species_id)}`}>Open predicted species reference</Link>
+      </p>}
     </section>
   </div>;
 }

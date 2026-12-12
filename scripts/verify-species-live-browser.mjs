@@ -1,0 +1,142 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { crc32, deflateSync } from "node:zlib";
+import { chromium } from "playwright-core";
+
+const api = process.env.MANGROSCAN_SPECIES_LIVE_API ?? "http://127.0.0.1:8874/api/v1";
+assert.equal(new URL(api).hostname, "127.0.0.1", "Use an isolated or development API on loopback.");
+const tokenFile = process.env.MANGROSCAN_SPECIES_BROWSER_SESSION;
+assert.ok(tokenFile, "Supply a temporary development specialist session file.");
+const session = JSON.parse(await readFile(tokenFile, "utf8"));
+const capture = process.env.MANGROSCAN_SPECIES_CAPTURE_DIR;
+const base = "http://127.0.0.1:5226";
+const server = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "5226", "--strictPort"], {
+  stdio: "ignore", windowsHide: true, env: { ...process.env, VITE_API_BASE_URL: api },
+});
+const name = `Browser verification ${Date.now()}`;
+let browser;
+let fixtureId;
+
+function png(shade) {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(64, 0);
+  header.writeUInt32BE(64, 4);
+  header[8] = 8;
+  const pixels = Buffer.alloc(65 * 64, shade);
+  for (let row = 0; row < 64; row++) pixels[row * 65] = 0;
+  const chunk = (kind, data) => {
+    const body = Buffer.concat([Buffer.from(kind), data]);
+    const length = Buffer.alloc(4);
+    const checksum = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    checksum.writeUInt32BE(crc32(body));
+    return Buffer.concat([length, body, checksum]);
+  };
+  return Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), chunk("IHDR", header),
+    chunk("IDAT", deflateSync(pixels)), chunk("IEND", Buffer.alloc(0))]);
+}
+
+async function fillPhoto(dialog, label, shade) {
+  await dialog.getByLabel(label, { exact: true }).setInputFiles({ name: `fixture-${shade}.png`, mimeType: "image/png", buffer: png(shade) });
+  await dialog.getByLabel("Description", { exact: true }).fill(`Browser test photograph ${shade}`);
+  await dialog.getByLabel("Photographer", { exact: true }).fill("Development test fixture");
+  await dialog.getByLabel("Copyright holder").fill("Development test fixture");
+  await dialog.getByLabel("Source URL").fill("https://example.test/species-fixture");
+  await dialog.getByLabel("License category").selectOption("CC0");
+  await dialog.getByLabel("License URL").fill("https://creativecommons.org/publicdomain/zero/1.0/");
+  await dialog.getByLabel("Required attribution").fill("Development test fixture");
+}
+
+async function cleanup() {
+  if (!fixtureId) return;
+  const url = `${api}/species/${fixtureId}`;
+  const headers = { Authorization: `Bearer ${session.accessToken}`, "Content-Type": "application/json", Accept: "application/json" };
+  const gallery = await fetch(`${url}/photos`, { headers });
+  if (gallery.ok) {
+    for (const photo of (await gallery.json()).data) await fetch(`${url}/photos/${photo.photo_id}`, { method: "DELETE", headers });
+  }
+  await fetch(url, { method: "PATCH", headers, body: JSON.stringify({ is_active: false }) });
+  const deleted = await fetch(url, { method: "DELETE", headers, body: JSON.stringify({ confirm_name: name }) });
+  if (!deleted.ok && deleted.status !== 404) console.error("Fixture cleanup failed", fixtureId, deleted.status);
+}
+
+try {
+  for (let attempt = 0; attempt < 80; attempt++) {
+    if (await fetch(base).then((response) => response.ok).catch(() => false)) break;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  if (capture) await mkdir(capture, { recursive: true });
+  browser = await chromium.launch({ executablePath: process.env.CHROME_PATH ?? "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1050 } });
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript((identity) => { sessionStorage.setItem("mangroscan.api.session", JSON.stringify(identity)); }, session);
+  await page.goto(`${base}/environment/species`);
+  await page.getByRole("heading", { name: "Species Reference", exact: true }).waitFor();
+  await page.getByRole("searchbox", { name: "Search by name" }).fill("nipa");
+  const nipa = page.getByRole("link", { name: /Nypa fruticans/ });
+  await nipa.waitFor();
+  await nipa.click();
+  await page.getByRole("heading", { name: "Nypa fruticans", level: 1 }).waitFor();
+  const image = page.getByRole("img", { name: "Cluster of nipa palm fruit in Sarawak, Malaysia" });
+  await image.waitFor();
+  assert.ok(await image.evaluate((element) => element.complete && element.naturalWidth > 0));
+  await page.getByText(/Bernard DUPONT, CC BY-SA 2.0/).waitFor();
+  const source = page.getByRole("link", { name: "Source photograph" });
+  assert.match(await source.getAttribute("href"), /^https:\/\/commons.wikimedia.org\//);
+  if (capture) await page.screenshot({ path: join(capture, "live-nypa-1440.png"), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+  if (capture) await page.screenshot({ path: join(capture, "live-nypa-390.png"), fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1050 });
+  await page.getByRole("link", { name: "All species" }).click();
+  await page.getByRole("button", { name: "Add species", exact: true }).click();
+  const create = page.getByRole("dialog", { name: "Add species" });
+  await create.getByLabel("Scientific name (required)").fill(name);
+  await create.getByLabel("Botanical description (Markdown)").fill("Temporary development browser fixture.");
+  const [created] = await Promise.all([
+    page.waitForResponse((response) => response.request().method() === "POST" && response.url() === `${api}/species`),
+    create.getByRole("button", { name: "Save species" }).click(),
+  ]);
+  assert.equal(created.status(), 201);
+  fixtureId = (await created.json()).data.species_id;
+  await page.getByRole("button", { name: "Add photograph" }).click();
+  const upload = page.getByRole("dialog", { name: "Add photograph" });
+  await fillPhoto(upload, "Photograph", 100);
+  if (capture) await page.screenshot({ path: join(capture, "live-photo-management-1440.png") });
+  await upload.getByRole("button", { name: "Save photograph" }).click();
+  await page.getByRole("img", { name: "Browser test photograph 100" }).waitFor();
+  await page.getByRole("button", { name: "Edit photograph" }).click();
+  const replacement = page.getByRole("dialog", { name: "Edit photograph" });
+  await fillPhoto(replacement, "Replacement image", 180);
+  await replacement.getByRole("button", { name: "Save photograph" }).click();
+  await page.getByRole("img", { name: "Browser test photograph 180" }).waitFor();
+  await page.getByRole("button", { name: "Remove photograph", exact: true }).click();
+  await page.getByRole("dialog", { name: "Remove reference photograph" }).getByRole("button", { name: "Remove photograph", exact: true }).click();
+  await page.getByText("No verified photographs are available for this entry.").waitFor();
+  await page.getByRole("button", { name: "Edit species" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit species" });
+  await edit.getByLabel("Common name").fill("Live QA fixture");
+  await edit.getByRole("button", { name: "Save species" }).click();
+  await page.getByText("Live QA fixture", { exact: true }).waitFor();
+  for (const action of ["Archive", "Restore", "Archive"]) {
+    await page.getByRole("button", { name: action, exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: `${action} species` });
+    await dialog.getByRole("button", { name: `${action} species` }).click();
+    await dialog.waitFor({ state: "hidden" });
+  }
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  const deletion = page.getByRole("dialog", { name: "Permanently delete species" });
+  await deletion.getByLabel("Type the scientific name to confirm").fill(name);
+  await deletion.getByRole("button", { name: "Delete species", exact: true }).click();
+  await page.getByRole("heading", { name: "Species Reference", exact: true }).waitFor();
+  fixtureId = undefined;
+  assert.deepEqual(errors, []);
+  console.log("Live PostgreSQL catalog, imported photo and attribution, complete species lifecycle and photo upload, replacement and removal passed.");
+} finally {
+  await cleanup();
+  await browser?.close();
+  server.kill();
+}

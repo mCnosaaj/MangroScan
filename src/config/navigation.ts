@@ -98,7 +98,7 @@ export const navigation: NavigationItem[] = [
     {id:"environment-map-analysis",label:"Geospatial Results",href:"/environment/analysis/geospatial-results"},
   ]},
   { id: "environment-validation", label: "Ground-Truth Validation", href: "/environment/validation", icon: ClipboardCheck, allowedRoles: [APP_ROLE.environmentalSpecialist], requiredPermissions: ["validation.read"] },
-  { id: "environment-species", label: "Species Reference", href: "/environment/species", icon: Trees, allowedRoles: [APP_ROLE.environmentalSpecialist], requiredPermissions: ["species.manage"] },
+  { id: "environment-species", label: "Species Reference", href: "/environment/species", icon: Trees, allowedRoles: [APP_ROLE.environmentalSpecialist], requiredPermissions: ["results.read"] },
   { id: "environment-reports", label: "Reports", href: "/environment/reports", icon: FileOutput, allowedRoles: [APP_ROLE.environmentalSpecialist], requiredPermissions: ["reports.read"] },
   { id:"operator-dashboard",label:"Field Dashboard",href:"/operator/dashboard",icon:Gauge,allowedRoles:[APP_ROLE.droneOperator],requiredPermissions:["missions.read"] },
   { id:"operator-missions",label:"Assigned Missions",href:"/operator/missions",icon:Map,allowedRoles:[APP_ROLE.droneOperator],requiredPermissions:["missions.read"] },
