@@ -2590,28 +2590,97 @@ tbody tr:hover { background: color-mix(in srgb,var(--primary-soft) 34%,var(--sur
     url("/images/vlcsnap-2026-07-28-21h03m09s663.png");
 }
 
-/* ── Auth Card Glassmorphic Overhaul ──────────────────────────────────────── */
+/* ── Auth Split Container & Refined Showcase ─────────────────────────────── */
+.auth-container {
+  align-items: center;
+  display: grid;
+  gap: 2.5rem;
+  grid-template-columns: 1fr;
+  margin: auto;
+  max-width: 1120px;
+  position: relative;
+  width: 100%;
+  z-index: 1;
+}
+@media (min-width: 980px) {
+  .auth-container {
+    gap: 4rem;
+    grid-template-columns: 1.15fr 0.9fr;
+  }
+}
+
+.auth-hero-showcase {
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding: 0.75rem 0;
+}
+
+.auth-hero-title {
+  color: #ffffff;
+  font-size: clamp(2rem, 3.6vw, 2.85rem);
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.14;
+  margin: 0;
+}
+
+.auth-hero-title span {
+  color: #6ee7b7;
+}
+
+.auth-hero-desc {
+  color: rgba(240, 253, 244, 0.9);
+  font-size: 1rem;
+  line-height: 1.65;
+  margin: 0;
+  max-width: 52ch;
+}
+
+.auth-hero-capabilities {
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  margin: 0.25rem 0 0;
+  padding-top: 1.25rem;
+}
+
+.auth-hero-capabilities div {
+  margin: 0;
+}
+
+.auth-hero-capabilities dt {
+  color: #a7f3d0;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  margin-bottom: 0.25rem;
+}
+
+.auth-hero-capabilities dd {
+  color: rgba(240, 253, 244, 0.8);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  margin: 0;
+}
+
+/* ── Auth Card ─────────────────────────────────────────────────────────────── */
 .auth-card {
-  background: rgba(255, 255, 255, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.6);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  border-radius: 1.5rem;
-  box-shadow:
-    0 24px 60px -12px rgba(0, 0, 0, 0.4),
-    0 0 0 1px rgba(255, 255, 255, 0.7) inset;
-  max-width: 470px;
-  padding: 40px 42px;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.42);
+  max-width: 460px;
+  padding: 36px 38px;
   position: relative;
   width: 100%;
   z-index: 1;
 }
 :root[data-theme="dark"] .auth-card {
-  background: rgba(11, 26, 21, 0.88);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow:
-    0 24px 60px -12px rgba(0, 0, 0, 0.65),
-    0 0 0 1px rgba(255, 255, 255, 0.08) inset;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.7);
 }
 .auth-card h1 { font-size: 28px; font-weight: 750; letter-spacing: -.02em; margin: 8px 0 6px; }
 .auth-card--admin h1 { font-size: 22px; }
