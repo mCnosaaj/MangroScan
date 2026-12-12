@@ -19,6 +19,7 @@ export interface PlanningBoundary {
   name: string;
   boundary_type: "main" | "restoration" | "exclusion";
   geometry: Polygon;
+  area_square_meters?: number | null;
 }
 
 export interface PlanningPlot {
@@ -36,7 +37,7 @@ export interface PlanningSite {
   area_hectares: number | null;
   location: string;
   access_notes: string;
-  center: Geometry;
+  center: Geometry | null;
   boundaries: PlanningBoundary[];
   plots: PlanningPlot[];
   latest_mission: {
@@ -111,8 +112,9 @@ export interface SurveySiteInput {
   environment_type: string;
   access_notes: string;
   status: "active" | "inactive" | "archived";
-  longitude: number;
-  latitude: number;
+  longitude?: number;
+  latitude?: number;
+  initial_boundary?: Polygon;
 }
 
 export interface MissionSortieInput {
@@ -229,7 +231,7 @@ export const researcherWorkflowService = {
             area_hectares: site.area_hectares != null && Number.isFinite(Number(site.area_hectares)) ? Number(site.area_hectares) : null,
             location: [site.barangay, site.city_municipality, site.province].filter(Boolean).join(", "),
             access_notes: site.access_notes ?? "",
-            center: site.center_point ?? { type: "Point", coordinates: [0, 0] },
+            center: site.center_point ?? null,
             boundaries: (Array.isArray(boundaries) ? boundaries : [])
               .filter((boundary: BoundaryResource) => Boolean(boundary?.boundary_geom))
               .map((boundary: BoundaryResource) => ({
@@ -239,6 +241,7 @@ export const researcherWorkflowService = {
                   ? "main"
                   : boundary.boundary_type === "restoration_area" ? "restoration" : "exclusion",
                 geometry: boundary.boundary_geom,
+                area_square_meters: boundary.area_square_meters ?? null,
               })),
             plots: (Array.isArray(plots) ? plots : [])
               .filter((plot: PlotResource) => Boolean(plot?.plot_geom))
@@ -293,7 +296,7 @@ export const researcherWorkflowService = {
             area_hectares: site.area_hectares != null && Number.isFinite(Number(site.area_hectares)) ? Number(site.area_hectares) : null,
             location: [site.barangay, site.city_municipality, site.province].filter(Boolean).join(", "),
             access_notes: site.access_notes ?? "",
-            center: site.center_point ?? { type: "Point", coordinates: [0, 0] },
+            center: site.center_point ?? null,
             boundaries: (Array.isArray(boundaries) ? boundaries : [])
               .filter((boundary: BoundaryResource) => Boolean(boundary?.boundary_geom))
               .map((boundary: BoundaryResource) => ({
@@ -303,6 +306,7 @@ export const researcherWorkflowService = {
                   ? "main"
                   : boundary.boundary_type === "restoration_area" ? "restoration" : "exclusion",
                 geometry: boundary.boundary_geom,
+                area_square_meters: boundary.area_square_meters ?? null,
               })),
             plots: (Array.isArray(plots) ? plots : [])
               .filter((plot: PlotResource) => Boolean(plot?.plot_geom))
@@ -394,7 +398,9 @@ export const researcherWorkflowService = {
       area_hectares: input.area_hectares,
       environment_type: input.environment_type,
       access_notes: input.access_notes || undefined,
-      center_point: { type: "Point", coordinates: [input.longitude, input.latitude] },
+      center_point: input.longitude !== undefined && input.latitude !== undefined
+        ? { type: "Point", coordinates: [input.longitude, input.latitude] } : undefined,
+      initial_boundary: input.initial_boundary,
     });
     await invalidateSiteAndPlanningCaches();
     return { site_id: site.site_id, site_code: site.site_code, name: site.site_name };
@@ -422,6 +428,7 @@ export const researcherWorkflowService = {
 
   async createPlot(input: {
     site_id: string;
+    site_boundary_id?: string;
     plot_code: string;
     name: string;
     geometry: Polygon;
@@ -431,6 +438,7 @@ export const researcherWorkflowService = {
       plot_code: input.plot_code,
       plot_name: input.name || undefined,
       plot_geom: input.geometry,
+      site_boundary_id: input.site_boundary_id,
       description: input.description || undefined,
     });
     await invalidateSiteAndPlanningCaches();

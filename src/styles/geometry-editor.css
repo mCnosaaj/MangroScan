@@ -1,0 +1,95 @@
+.geometry-editor {
+  align-self: start;
+}
+
+.geometry-editor .geometry-editor__instructions span,
+.geometry-editor .geometry-editor__status {
+  font-size: .8125rem;
+  line-height: 1.45;
+}
+
+.geometry-editor__instructions {
+  flex-wrap: wrap;
+}
+
+.geometry-editor__actions,
+.geometry-editor__coordinates {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .5rem;
+}
+
+.geometry-editor__actions .button,
+.geometry-editor__coordinates .button {
+  min-height: 44px;
+}
+
+.geometry-editor .geometry-editor__actions .button {
+  font-size: .75rem;
+}
+
+.geometry-editor__coordinates .field {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+.geometry-coordinate-entry {
+  min-width: 0;
+  margin: .75rem 1rem;
+  border: 1px solid var(--border, #d7e0d9);
+  padding: .5rem .75rem .75rem;
+}
+
+.geometry-coordinate-entry legend {
+  padding-inline: .3rem;
+  font-weight: 600;
+}
+
+.geometry-editor__manual {
+  border-top: 1px solid var(--border, #d7e0d9);
+}
+
+.geometry-editor__manual summary {
+  padding: .75rem 1rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.geometry-editor__vertex {
+  display: grid;
+  justify-items: start;
+  gap: .5rem;
+  padding: .5rem 1rem 1rem;
+}
+
+.geometry-editor__vertex .geometry-coordinate-entry {
+  width: 100%;
+  margin: 0;
+}
+
+.geometry-error {
+  margin: .5rem 1rem;
+  color: #a5232a;
+}
+
+.geometry-vertex-marker {
+  display: grid;
+  place-items: center;
+}
+
+.geometry-vertex-marker::before {
+  width: 12px;
+  height: 12px;
+  border: 2px solid white;
+  border-radius: 50%;
+  background: #126b4b;
+  box-shadow: 0 0 0 1px #126b4b;
+  content: "";
+}
+
+.geometry-vertex-marker:focus-visible,
+.geometry-editor__manual summary:focus-visible {
+  outline: 2px solid #126b4b;
+  outline-offset: 2px;
+}

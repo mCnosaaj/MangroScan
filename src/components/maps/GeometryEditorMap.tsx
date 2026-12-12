@@ -1,68 +1,75 @@
-import L from "leaflet";
+﻿import L from "leaflet";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-  CircleMarker,
-  GeoJSON,
-  MapContainer,
-  Polygon,
-  Polyline,
-  useMap,
-  useMapEvents,
-} from "react-leaflet";
-import type { Feature, FeatureCollection, GeoJsonObject } from "geojson";
+import { CircleMarker, GeoJSON, MapContainer, Marker, Polygon, Polyline, useMap, useMapEvents } from "react-leaflet";
+import type { Feature, FeatureCollection } from "geojson";
 import type { Coordinate } from "../../services/researcherWorkflowService";
+import { isWgs84Coordinate, parseCoordinate, polygonProblem, previewAreaSquareMeters } from "../../utils/surveyGeometry";
 import { Button } from "../common/Button";
 import { MapInteractionController, MapInteractionGuard } from "./MapInteractionGuard";
 import { MapSizeSynchronizer, MapTileLayer } from "./MapLayers";
+import "../../styles/geometry-editor.css";
 
 type GeometryMode = "point" | "line" | "polygon";
 
-const isFiniteCoordinate = (value: Coordinate): boolean =>
-  Number.isFinite(value[0]) && Number.isFinite(value[1]);
+const EMPTY_FEATURES: Feature[] = [];
+const VERTEX_ICON = L.divIcon({ className: "geometry-vertex-marker", iconSize: [24, 24] });
 
-function CaptureClicks({
-  mode,
-  value,
-  onChange,
-}: {
-  mode: GeometryMode;
-  value: Coordinate[];
-  onChange: (coordinates: Coordinate[]) => void;
-}) {
+function CaptureClicks({ enabled, onPoint }: { enabled: boolean; onPoint: (point: Coordinate) => void }) {
   useMapEvents({
-    click(event) {
-      const next: Coordinate = [event.latlng.lng, event.latlng.lat];
-      onChange(mode === "point" ? [next] : [...value, next]);
+    click({ latlng }) {
+      if (!enabled) return;
+      const { lng, lat } = latlng.wrap();
+      if (isWgs84Coordinate([lng, lat])) onPoint([lng, lat]);
     },
   });
   return null;
 }
 
-function FitContext({ features }: { features: Feature[] }) {
+function FitContext({ collection }: { collection: FeatureCollection }) {
   const map = useMap();
   useEffect(() => {
-    const collection: FeatureCollection = {
-      type: "FeatureCollection",
-      features: [
-        ...features,
-      ],
-    };
     const bounds = L.geoJSON(collection).getBounds();
-    if (bounds.isValid()) {
-      map.stop();
-      map.fitBounds(bounds, { animate: false, padding: [30, 30], maxZoom: 18 });
-    }
-  }, [features, map]);
+    if (bounds.isValid()) map.fitBounds(bounds, { animate: false, padding: [30, 30], maxZoom: 18 });
+  }, [collection, map]);
   return null;
 }
 
+function CoordinateEntry({ initial, label, action, onApply }: {
+  initial?: Coordinate;
+  label: string;
+  action: string;
+  onApply: (point: Coordinate) => void;
+}) {
+  const [latitude, setLatitude] = useState(initial ? String(initial[1]) : "");
+  const [longitude, setLongitude] = useState(initial ? String(initial[0]) : "");
+  const [invalid, setInvalid] = useState(false);
+
+  return <fieldset className="geometry-coordinate-entry">
+    <legend>{label}</legend>
+    <div className="geometry-editor__coordinates">
+      <label className="field"><span>Latitude</span><input inputMode="decimal" aria-invalid={invalid || undefined} value={latitude}
+        onChange={(event) => {
+          const text = event.target.value;
+          const match = /^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/.exec(text);
+          setLatitude(match?.[1] ?? text);
+          if (match) setLongitude(match[2]);
+          setInvalid(false);
+        }} /></label>
+      <label className="field"><span>Longitude</span><input inputMode="decimal" aria-invalid={invalid || undefined} value={longitude}
+        onChange={(event) => { setLongitude(event.target.value); setInvalid(false); }} /></label>
+      <Button type="button" variant="outline" size="sm" onClick={() => {
+        const point = parseCoordinate(latitude, longitude);
+        setInvalid(!point);
+        if (point) onApply(point);
+      }}>{action}</Button>
+    </div>
+    {invalid && <p role="alert" className="app-field__error">Enter valid WGS 84 latitude and longitude.</p>}
+  </fieldset>;
+}
+
 export function GeometryEditorMap({
-  mode,
-  value,
-  onChange,
-  contextFeatures = [],
-  height = 390,
-  label,
+  mode, value, onChange, contextFeatures = EMPTY_FEATURES, height = 390, label,
+  confirmed, onConfirm,
 }: {
   mode: GeometryMode;
   value: Coordinate[];
@@ -70,137 +77,165 @@ export function GeometryEditorMap({
   contextFeatures?: Feature[];
   height?: number;
   label: string;
+  confirmed?: boolean;
+  onConfirm?: () => void;
 }) {
+  const map = useRef<L.Map | null>(null);
   const [interactionEnabled, setInteractionEnabled] = useState(false);
-  const [latitudeInput, setLatitudeInput] = useState("");
-  const [longitudeInput, setLongitudeInput] = useState("");
-  useEffect(() => setInteractionEnabled(false), [label]);
-  const validContextFeatures = useMemo(
-    () => contextFeatures.filter((feature) => feature?.geometry != null),
-    [contextFeatures],
-  );
-  const validValue = useMemo(() => value.filter(isFiniteCoordinate), [value]);
-  const latLngs = validValue.map(([longitude, latitude]) => [latitude, longitude] as [number, number]);
-  const externalPoint = validValue[0];
-  const externalLng = externalPoint?.[0];
-  const externalLat = externalPoint?.[1];
-  const lastPointKeyRef = useRef<string>("");
+  const [drawing, setDrawing] = useState(false);
+  const [closed, setClosed] = useState(false);
+  const [history, setHistory] = useState<Coordinate[][]>([]);
+  const [selected, setSelected] = useState(0);
+  const [triedClose, setTriedClose] = useState(false);
 
-  useEffect(() => {
-    if (mode !== "point") return;
-    const nextKey = externalLat != null && externalLng != null ? `${externalLat},${externalLng}` : "";
-    if (nextKey === lastPointKeyRef.current) return;
-    lastPointKeyRef.current = nextKey;
-    setLatitudeInput(externalLat == null ? "" : String(externalLat));
-    setLongitudeInput(externalLng == null ? "" : String(externalLng));
-  }, [mode, externalLat, externalLng]);
+  const collection = useMemo<FeatureCollection>(() => ({
+    type: "FeatureCollection", features: contextFeatures.filter((feature) => Boolean(feature.geometry)),
+  }), [contextFeatures]);
+  const [initialExtent] = useState<FeatureCollection>(() => ({
+    type: "FeatureCollection",
+    features: value.filter(isWgs84Coordinate).map((coordinates) => ({
+      type: "Feature", geometry: { type: "Point", coordinates }, properties: null,
+    })),
+  }));
+  const contextKey = useMemo(() => JSON.stringify(collection), [collection]);
+  const validValue = value.filter(isWgs84Coordinate);
+  const latLngs = validValue.map(([lng, lat]): [number, number] => [lat, lng]);
+  const problem = mode === "polygon" ? polygonProblem(value) : null;
+  const polygonClosed = (closed || confirmed) && !problem;
+  const selectedIndex = Math.min(selected, validValue.length - 1);
+  const vertex = validValue[selectedIndex];
 
-  const updatePoint = (rawLatitudeText: string, rawLongitudeText: string) => {
-    let latitudeText = rawLatitudeText;
-    let longitudeText = rawLongitudeText;
-
-    // Convenience: if user pastes "lat, lng" (e.g. from Google Maps) into Latitude field
-    if (latitudeText.includes(",")) {
-      const parts = latitudeText.split(",").map((p) => p.trim()).filter(Boolean);
-      if (parts.length === 2 && !Number.isNaN(Number(parts[0])) && !Number.isNaN(Number(parts[1]))) {
-        latitudeText = parts[0];
-        longitudeText = parts[1];
-      }
-    }
-
-    setLatitudeInput(latitudeText);
-    setLongitudeInput(longitudeText);
-
-    const latitude = Number(latitudeText);
-    const longitude = Number(longitudeText);
-    if (
-      latitudeText.trim() !== ""
-      && longitudeText.trim() !== ""
-      && Number.isFinite(latitude)
-      && Number.isFinite(longitude)
-      && latitude >= -90
-      && latitude <= 90
-      && longitude >= -180
-      && longitude <= 180
-    ) {
-      lastPointKeyRef.current = `${latitude},${longitude}`;
-      onChange([[longitude, latitude]]);
-    } else if (latitudeText.trim() === "" && longitudeText.trim() === "" && validValue.length > 0) {
-      lastPointKeyRef.current = "";
-      onChange([]);
-    }
+  const update = (coordinates: Coordinate[]) => {
+    setHistory((current) => [...current.slice(-49), value]);
+    setClosed(false);
+    onChange(coordinates);
   };
+
+  const add = (point: Coordinate) => {
+    setSelected(validValue.length);
+    update(mode === "point" ? [point] : [...validValue, point]);
+  };
+
+  const move = (index: number, point: Coordinate) => update(
+    validValue.map((current, position) => position === index ? point : current),
+  );
+
+  const locate = ([longitude, latitude]: Coordinate) => map.current?.setView([latitude, longitude], 17, { animate: false });
+  const fit = () => {
+    if (latLngs.length === 1) locate(validValue[0]);
+    else if (latLngs.length > 1) map.current?.fitBounds(L.latLngBounds(latLngs), { animate: false, padding: [32, 32], maxZoom: 19 });
+  };
+
+  const contextCenter = collection.features.find((feature) => feature.geometry.type === "Point")?.geometry;
+  const area = mode === "polygon" && !problem ? previewAreaSquareMeters(value) : undefined;
+  const unit = area !== undefined && area < 10_000 ? "m²" : "ha";
+  const areaLabel = area === undefined ? "" : new Intl.NumberFormat(undefined, { maximumFractionDigits: unit === "ha" ? 3 : 1 })
+    .format(unit === "ha" ? area / 10_000 : area);
+
   return <section className="geometry-editor" aria-label={label} data-testid="geometry-editor">
     <div className="geometry-editor__instructions">
       <div>
         <strong>{label}</strong>
-        <span>
-          {mode === "point"
-            ? "Click the map to set the location."
-            : `Click the map to add ${mode === "polygon" ? "boundary vertices" : "ordered waypoints"}.`}
-        </span>
+        <span>{mode === "polygon"
+          ? polygonClosed ? "Review the outline. Edit it before saving if the perimeter needs to change."
+            : "Locate the site, choose Draw boundary, then tap around its perimeter. Close the boundary when the outline is ready."
+          : mode === "line" ? "Unlock the map and tap to add waypoints in order." : "Set a location on the map or enter its coordinates."}</span>
       </div>
       <div className="geometry-editor__actions">
-        <Button type="button" disabled={!validValue.length} onClick={() => onChange(validValue.slice(0, -1))} size="sm" variant="ghost">Undo point</Button>
-        <Button type="button" disabled={!validValue.length} onClick={() => onChange([])} size="sm" variant="ghost">Clear</Button>
+        {mode === "polygon" && <Button type="button" size="sm" variant="outline" onClick={() => {
+          setInteractionEnabled(true);
+          setDrawing(true);
+          setClosed(false);
+        }}>{polygonClosed ? "Extend boundary" : "Draw boundary"}</Button>}
+        <Button type="button" disabled={history.length === 0} size="sm" variant="ghost" onClick={() => {
+          const previous = history.at(-1);
+          if (!previous) return;
+          setHistory(history.slice(0, -1));
+          setClosed(false);
+          onChange(previous);
+        }}>Undo</Button>
+        <Button type="button" disabled={!value.length} size="sm" variant="ghost" onClick={() => { setTriedClose(false); update([]); }}>Clear</Button>
+        <Button type="button" disabled={!latLngs.length} size="sm" variant="ghost" onClick={fit}>Zoom to selection</Button>
       </div>
     </div>
+
     <div className="spatial-map-shell" style={{ height }}>
-      <MapContainer
-        center={[9.0694, 123.139]}
-        className="spatial-map"
-        fadeAnimation={false}
-        markerZoomAnimation={false}
-        zoom={16}
-        zoomAnimation={false}
-      >
+      <MapContainer ref={map} center={[9.0694, 123.139]} className="spatial-map" fadeAnimation={false}
+        markerZoomAnimation={false} zoom={16} zoomAnimation={false}>
         <MapSizeSynchronizer />
-        <MapInteractionController enabled={interactionEnabled}/>
+        <MapInteractionController enabled={interactionEnabled} />
         <MapTileLayer />
-        <FitContext features={validContextFeatures}/>
-        <CaptureClicks mode={mode} onChange={onChange} value={validValue}/>
-        {validContextFeatures.length > 0 && <GeoJSON
-          data={{ type: "FeatureCollection", features: validContextFeatures } as GeoJsonObject}
-          key={`ctx-${validContextFeatures.length}`}
+        <FitContext collection={initialExtent.features.length ? initialExtent : collection} />
+        <CaptureClicks enabled={interactionEnabled && (mode !== "polygon" || drawing)} onPoint={add} />
+        {collection.features.length > 0 && <GeoJSON data={collection} key={contextKey}
+          pointToLayer={(_, position) => L.circleMarker(position, { radius: 6, color: "#ffffff", fillColor: "#126b4b", fillOpacity: 1 })}
           style={(feature) => feature?.properties?.selected
             ? { color: "#126b4b", fillColor: "#72b08f", fillOpacity: .24, weight: 3, dashArray: "7 4" }
-            : { color: "#678278", fillColor: "#dbe9e2", fillOpacity: .12, weight: 2 }}
-        />}
-        {mode === "line" && latLngs.length > 1 && <Polyline color="#126b4b" positions={latLngs}/>}
-        {mode === "polygon" && latLngs.length > 2 && <Polygon
-          color="#126b4b"
-          fillColor="#72b08f"
-          fillOpacity={.28}
-          positions={latLngs}
-        />}
-        {latLngs.map((position, index) => <CircleMarker
-          center={position}
-          fillColor={index === 0 ? "#0d5139" : "#f2b84b"}
-          fillOpacity={1}
-          key={`${position[0]}-${position[1]}-${index}`}
-          pathOptions={{ color: "#ffffff", weight: 2 }}
-          radius={6}
-        />)}
+            : { color: "#678278", fillColor: "#dbe9e2", fillOpacity: .12, weight: 2 }} />}
+        {latLngs.length > 1 && (mode === "polygon" && polygonClosed
+          ? <Polygon color="#126b4b" fillColor="#72b08f" fillOpacity={.24} positions={latLngs} interactive={false} />
+          : <Polyline color={mode === "polygon" && value.length >= 3 && problem ? "#b42328" : "#126b4b"}
+            positions={mode === "polygon" && value.length >= 3 ? [...latLngs, latLngs[0]] : latLngs}
+            dashArray={mode === "polygon" ? "5 5" : undefined} interactive={false} />)}
+        {latLngs.map((position, index) => mode === "point" ? (
+          <CircleMarker key={index} center={position} radius={7} pathOptions={{ color: "#ffffff", fillColor: "#126b4b", fillOpacity: 1 }} />
+        ) : (
+          <Marker key={index} position={position} icon={VERTEX_ICON} draggable={interactionEnabled}
+            title={(mode === "line" ? "Waypoint " : "Vertex ") + (index + 1)}
+            eventHandlers={{
+              click: () => setSelected(index),
+              dragend: (event) => {
+                const { lng, lat } = event.target.getLatLng().wrap();
+                setSelected(index);
+                move(index, [lng, lat]);
+              },
+            }} />
+        ))}
       </MapContainer>
-      <MapInteractionGuard
-        enabled={interactionEnabled}
-        label="Click to draw on the map"
-        onEnable={() => setInteractionEnabled(true)}
-        onLock={() => setInteractionEnabled(false)}
-      />
+      <MapInteractionGuard enabled={interactionEnabled} label="Unlock map navigation"
+        onEnable={() => setInteractionEnabled(true)} onLock={() => setInteractionEnabled(false)} />
     </div>
-    <div className="geometry-editor__status">
-      <span>{validValue.length} {mode === "line" ? "waypoints" : mode === "polygon" ? "vertices" : "location selected"}</span>
-      {mode === "point" ? <div className="geometry-editor__coordinates">
-        <label>
-          <span>Latitude</span>
-          <input aria-label="Latitude" inputMode="decimal" placeholder="e.g. 9.074296" type="text" value={latitudeInput} onChange={(event) => updatePoint(event.target.value, longitudeInput)} />
-        </label>
-        <label>
-          <span>Longitude</span>
-          <input aria-label="Longitude" inputMode="decimal" placeholder="e.g. 123.154055" type="text" value={longitudeInput} onChange={(event) => updatePoint(latitudeInput, event.target.value)} />
-        </label>
-      </div> : validValue.length > 0 && <code>{validValue.map(([lng, lat]) => `${lat.toFixed(6)}, ${lng.toFixed(6)}`).join(" · ")}</code>}
+
+    <div className="geometry-editor__status" aria-live="polite">
+      <span>{mode === "point" ? (value.length ? "Location selected" : "Choose a location")
+        : `${value.length} ${mode === "line" ? (value.length === 1 ? "waypoint" : "waypoints") : (value.length === 1 ? "vertex" : "vertices")}`}
+        {areaLabel && ` · Preview area ${areaLabel} ${unit}`}</span>
+      {contextCenter?.type === "Point" && <span>Site center {contextCenter.coordinates[1].toFixed(6)}, {contextCenter.coordinates[0].toFixed(6)}</span>}
+      {mode === "polygon" && <div className="geometry-editor__actions">
+        <Button type="button" size="sm" disabled={Boolean(polygonClosed)} onClick={() => {
+          setTriedClose(true);
+          if (!problem) {
+            setClosed(true);
+            setDrawing(false);
+            fit();
+          }
+        }}>Close boundary</Button>
+        {onConfirm && <Button type="button" size="sm" variant="outline" disabled={!polygonClosed || confirmed} onClick={onConfirm}>
+          {confirmed ? "Boundary confirmed" : "Confirm boundary"}
+        </Button>}
+      </div>}
     </div>
+    {mode === "polygon" && problem && (triedClose || value.length >= 3) && <p className="geometry-error" role="alert">{problem}</p>}
+
+    {mode === "point" ? <CoordinateEntry label="Location coordinates" initial={vertex} key={vertex?.join(",")}
+      action="Set location" onApply={(point) => { add(point); locate(point); }} /> : <details className="geometry-editor__manual">
+      <summary>Locate and edit using coordinates</summary>
+      <CoordinateEntry label="Find a location by coordinates" action="Go to location" onApply={locate} />
+      <CoordinateEntry label={mode === "line" ? "Add waypoint" : "Add vertex"} action={mode === "line" ? "Add waypoint" : "Add vertex"}
+        onApply={(point) => { add(point); locate(point); }} />
+      {vertex && <div className="geometry-editor__vertex">
+        <label className="field"><span>{mode === "line" ? "Waypoint" : "Vertex"}</span>
+          <select value={selectedIndex} onChange={(event) => setSelected(Number(event.target.value))}>
+            {validValue.map(([longitude, latitude], index) => (
+              <option key={index} value={index}>{index + 1} · {latitude.toFixed(6)}, {longitude.toFixed(6)}</option>
+            ))}
+          </select>
+        </label>
+        <CoordinateEntry key={vertex.join(",")} initial={vertex} label="Selected position" action="Move selected point"
+          onApply={(point) => { move(selectedIndex, point); locate(point); }} />
+        <Button type="button" size="sm" variant="outline"
+          onClick={() => update(validValue.filter((_, index) => index !== selectedIndex))}>Remove selected point</Button>
+      </div>}
+    </details>}
   </section>;
 }

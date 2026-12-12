@@ -16,6 +16,7 @@ export interface BoundaryResource {
   boundary_id: string; site_id: string; boundary_name: string;
   boundary_type: "survey_area" | "no_fly_zone" | "restoration_area";
   boundary_geom: Polygon; source?: "manual" | "drone_map" | "imported_geojson";
+  area_square_meters?: number | null;
   created_by?: string; created_at?: string; updated_at?: string;
 }
 export interface PlotResource {
@@ -33,7 +34,7 @@ export function createSurveyPlanningApi(client: ApiClient) {
   const unwrap = async <T>(request: Promise<Envelope<T>>) => (await request).data;
   return {
     listSites: (query: ApiQuery = {}) => unwrap(client.request<Envelope<SiteResource[]>>("/sites", { query })),
-    createSite: (body: SiteWrite) => unwrap(client.request<Envelope<SiteResource>>("/sites", { method: "POST", body })),
+    createSite: (body: SiteWrite & { initial_boundary?: Polygon }) => unwrap(client.request<Envelope<SiteResource>>("/sites", { method: "POST", body })),
     getSite: (id: string, query: ApiQuery = {}) => unwrap(client.request<Envelope<SiteDetail>>(`/sites/${id}`, { query })),
     updateSite: (id: string, body: Partial<SiteWrite>) => unwrap(client.request<Envelope<SiteResource>>(`/sites/${id}`, { method: "PATCH", body })),
     replaceSite: (id: string, body: SiteWrite) => unwrap(client.request<Envelope<SiteResource>>(`/sites/${id}`, { method: "PUT", body })),
@@ -48,7 +49,7 @@ export function createSurveyPlanningApi(client: ApiClient) {
       unwrap(client.request<Envelope<BoundaryResource>>(`/boundaries/${id}`, { method: "PUT", body })),
     deleteBoundary: (id: string) => client.request<void>(`/boundaries/${id}`, { method: "DELETE" }),
     listPlots: (siteId: string) => unwrap(client.request<Envelope<PlotResource[]>>(`/sites/${siteId}/plots`)),
-    createPlot: (siteId: string, body: Omit<PlotResource, "plot_id" | "site_id" | "created_at" | "updated_at">) =>
+    createPlot: (siteId: string, body: Omit<PlotResource, "plot_id" | "site_id" | "created_at" | "updated_at"> & { site_boundary_id?: string }) =>
       unwrap(client.request<Envelope<PlotResource>>(`/sites/${siteId}/plots`, { method: "POST", body })),
     getPlot: (id: string) => unwrap(client.request<Envelope<PlotResource>>(`/plots/${id}`)),
     updatePlot: (id: string, body: Partial<Omit<PlotResource, "plot_id" | "site_id" | "created_at" | "updated_at">> & { archive?: boolean }) =>
