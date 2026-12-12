@@ -93,9 +93,8 @@ export function TreeResultDetailPage() {
     () => parseBoundingBoxMeta((observation.bounding_box as Record<string, unknown> | null | undefined) ?? null),
     [observation.bounding_box],
   );
-  const backAnalysisPath = profile?.role === "environmental_specialist"
-    ? `/environment/analysis/tree-detection?mission=${text(mission, "id", "")}`
-    : `/research/analysis/tree-detection?mission=${text(mission, "id", "")}`;
+  const workspace = profile?.role === "environmental_specialist" ? "environment" : "research";
+  const backAnalysisPath = `/${workspace}/analysis/tree-detection?mission=${text(mission, "id", "")}`;
   const mapLayers = useMemo<SpatialLayer[]>(() => [{
     id: "tree",
     label: "Tree location and crown",
@@ -177,15 +176,17 @@ export function TreeResultDetailPage() {
         {
           key: "predicted_species",
           label: "Predicted species",
-          render: (row) => (
-            <div className="flex flex-col gap-0.5">
-              <em className="scientific-name" style={{ fontWeight: 600 }}>{text(row, "predicted_species")}</em>
+          render: (row) => {
+            const speciesId = typeof row.predicted_species_id === "string" ? row.predicted_species_id : null;
+            const name = <em className="scientific-name" style={{ fontWeight: 600 }}>{text(row, "predicted_species")}</em>;
+            return <div className="flex flex-col gap-0.5">
+              {speciesId ? <Link to={`/${workspace}/species/${encodeURIComponent(speciesId)}`}>{name}</Link> : name}
               {row.predicted_common_name ? <small className="table-subtext">{text(row, "predicted_common_name")}</small> : null}
               {row.ai_category && String(row.ai_category) !== String(row.predicted_species) ? (
                 <small className="table-subtext">AI model class: {text(row, "ai_category")}</small>
               ) : null}
-            </div>
-          ),
+            </div>;
+          },
         },
         { key: "confidence_score", label: "Confidence", render: (row) => confidence(row, "confidence_score") },
         { key: "corrected_species", label: "Corrected species", render: (row) => row.corrected_species ? <em className="scientific-name">{text(row, "corrected_species")}</em> : "None" },

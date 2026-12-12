@@ -62,6 +62,36 @@ async function cleanup() {
   if (!deleted.ok && deleted.status !== 404) console.error("Fixture cleanup failed", fixtureId, deleted.status);
 }
 
+async function checkReferencedDeletion(page, protectedId) {
+  assert.match(protectedId, /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i);
+  await page.goto(`${base}/environment/species/${protectedId}`);
+  const protectedName = "Archived verification taxon";
+  const heading = page.getByRole("heading", { name: protectedName, exact: true, level: 1 });
+  await heading.waitFor();
+  await page.getByText("Isolated QA browser fixture (archived)", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  const deletion = page.getByRole("dialog", { name: "Permanently delete species" });
+  await deletion.getByLabel("Type the scientific name to confirm").fill(protectedName);
+  const [response] = await Promise.all([
+    page.waitForResponse((candidate) => candidate.request().method() === "DELETE" && candidate.url() === `${api}/species/${protectedId}`),
+    deletion.getByRole("button", { name: "Delete species", exact: true }).click(),
+  ]);
+  assert.equal(response.status(), 409);
+  await deletion.getByText("Scientific records still reference this species. Keep it archived.", { exact: true }).waitFor();
+  assert.equal(await heading.innerText(), protectedName);
+  console.log("Live PostgreSQL rejected deletion of the archived fixture referenced by a growth model.");
+}
+
+async function checkPredictionReference(page, treeId) {
+  await page.goto(`${base}/results/trees/${encodeURIComponent(treeId)}?tab=species`);
+  await page.getByRole("heading", { name: "Species classification evidence", exact: true }).waitFor({ timeout: 90000 });
+  const prediction = page.getByRole("link", { name: "Rhizophora mucronata", exact: true }).first();
+  assert.match(await prediction.getAttribute("href"), /^\/environment\/species\//);
+  await prediction.click();
+  await page.getByRole("heading", { name: "Rhizophora mucronata", exact: true, level: 1 }).waitFor();
+  console.log("Opened the species profile from a persisted AI classification.");
+}
+
 try {
   for (let attempt = 0; attempt < 80; attempt++) {
     if (await fetch(base).then((response) => response.ok).catch(() => false)) break;
@@ -73,6 +103,10 @@ try {
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.addInitScript((identity) => { sessionStorage.setItem("mangroscan.api.session", JSON.stringify(identity)); }, session);
+  const protectedId = process.env.MANGROSCAN_SPECIES_PROTECTED_PROFILE;
+  if (protectedId) await checkReferencedDeletion(page, protectedId);
+  const predictionTreeId = process.env.MANGROSCAN_SPECIES_PREDICTION_TREE;
+  if (predictionTreeId) await checkPredictionReference(page, predictionTreeId);
   await page.goto(`${base}/environment/species`);
   await page.getByRole("heading", { name: "Species Reference", exact: true }).waitFor();
   const search = page.getByRole("searchbox", { name: "Search by name" });
