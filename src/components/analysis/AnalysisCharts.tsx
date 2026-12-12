@@ -55,7 +55,7 @@ function StandardChart({ data, type = "bar" }: { data: AnalysisChartSeries[]; ty
       estimate: Number(item.value),
       reference: Number(item.reference),
     }));
-    return <ResponsiveContainer height={260} width="100%">
+    return <ResponsiveContainer height={260} minWidth={0} width="100%">
       <ScatterChart margin={{ left: 4, right: 18, top: 12, bottom: 12 }}>
         <CartesianGrid strokeDasharray="3 3"/>
         <XAxis dataKey="reference" name="Reference" type="number" unit=""/>
@@ -67,7 +67,7 @@ function StandardChart({ data, type = "bar" }: { data: AnalysisChartSeries[]; ty
     </ResponsiveContainer>;
   }
   if (type === "line") {
-    return <ResponsiveContainer height={260} width="100%">
+    return <ResponsiveContainer height={260} minWidth={0} width="100%">
       <LineChart data={data} margin={{ left: 4, right: 18, top: 12, bottom: 12 }}>
         <CartesianGrid strokeDasharray="3 3"/>
         <XAxis dataKey="label" minTickGap={22}/>
@@ -77,7 +77,7 @@ function StandardChart({ data, type = "bar" }: { data: AnalysisChartSeries[]; ty
       </LineChart>
     </ResponsiveContainer>;
   }
-  return <ResponsiveContainer height={260} width="100%">
+  return <ResponsiveContainer height={260} minWidth={0} width="100%">
     <BarChart data={data} margin={{ left: 4, right: 18, top: 12, bottom: 12 }}>
       <CartesianGrid strokeDasharray="3 3"/>
       <XAxis dataKey="label" minTickGap={18}/>

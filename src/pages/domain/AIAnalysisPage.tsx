@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   ArrowRight,
+  Box,
   Calendar,
   Check,
   CheckCircle2,
@@ -40,7 +41,9 @@ import { TablePagination } from "../../components/common/TablePagination";
 import { DetectionVisualInspector } from "../../components/evidence/DetectionVisualInspector";
 import { SpatialWorkspaceMap, type SpatialLayer } from "../../components/maps/SpatialWorkspaceMap";
 import { hardwareApi } from "../../api/hardware";
+import { mediaApi } from "../../api/media";
 import { operationsApi } from "../../api/operations";
+import { useAuth } from "../../context/AuthContext";
 import { queryClient } from "../../lib/queryClient";
 import { queryKeys, STALE_TIME } from "../../lib/queryKeys";
 import {
@@ -125,8 +128,67 @@ const asNumber = (value: string | null, fallback: number) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
 };
-const pct = (value: number | null) => value == null ? "—" : `${(value * 100).toFixed(1)}%`;
-const fixed = (value: number | null, unit = "") => value == null ? "N/A" : `${value.toFixed(2)}${unit}`;
+const pct = (value: number | null) => {
+  const parsed = value == null ? null : Number(value);
+  return parsed == null || !Number.isFinite(parsed) ? "—" : `${(parsed * 100).toFixed(1)}%`;
+};
+const fixed = (value: number | string | null | undefined, unit = "") => {
+  const parsed = value == null || value === "" ? null : Number(value);
+  return parsed == null || !Number.isFinite(parsed) ? "N/A" : `${parsed.toFixed(2)}${unit}`;
+};
+
+const AVAILABILITY_META: Record<string, { label: string; badge: string; tone: "neutral" | "info" | "warn" | "success" }> = {
+  no_lidar_dataset: {
+    label: "No LiDAR dataset available",
+    badge: "Unavailable",
+    tone: "warn",
+  },
+  awaiting_processing: {
+    label: "Dataset awaiting processing",
+    badge: "Queued",
+    tone: "info",
+  },
+  processing_in_progress: {
+    label: "Processing in progress",
+    badge: "Running",
+    tone: "info",
+  },
+  processing_failed: {
+    label: "Processing failed",
+    badge: "Failed",
+    tone: "warn",
+  },
+  measurements_available: {
+    label: "Measurements available",
+    badge: "Ready",
+    tone: "success",
+  },
+  partial_measurements: {
+    label: "Partial measurements available",
+    badge: "Partial",
+    tone: "info",
+  },
+  species_identification_required: {
+    label: "Species identification required",
+    badge: "Species needed",
+    tone: "warn",
+  },
+  growth_model_unavailable: {
+    label: "Applicable growth model unavailable",
+    badge: "Model needed",
+    tone: "warn",
+  },
+  validation_pending: {
+    label: "Validation pending",
+    badge: "Unvalidated",
+    tone: "info",
+  },
+  validated_available: {
+    label: "Validated results available",
+    badge: "Validated",
+    tone: "success",
+  },
+};
 
 const ALL_KINDS: Array<{ id: AnalysisKind; label: string; icon: typeof TreePine; requiresLidar?: boolean }> = [
   { id: "tree-detection", label: "Tree Detection & Counting", icon: TreePine },
@@ -240,6 +302,9 @@ function MissionCard({
 }
 
 export function AIAnalysisPage() {
+  const { profile } = useAuth();
+  const canListJobs = Boolean(profile?.permissions.includes("processing_jobs.manage"));
+  const canReadMedia = Boolean(profile?.permissions.includes("media.read"));
   const location = useLocation();
   const segment = location.pathname.split("/").at(-1) as AnalysisKind;
   const kind: AnalysisKind = segment in COPY ? segment : "tree-detection";
@@ -282,7 +347,7 @@ export function AIAnalysisPage() {
   }), [confidenceMax, confidenceMin, dateFrom, dateTo, flightId, missionId, modelVersionId, page, pageSize, speciesFilter, validationStatus]);
 
   const cachedPayload = missionId
-    ? queryClient.getQueryData<AnalysisPayload>(["analysis-payload", kind, analysisFilters])
+    ? queryClient.getQueryData<AnalysisPayload>(["analysis-payload", kind, analysisFilters, canListJobs, canReadMedia])
     : undefined;
   const [rawPayload, setPayload] = useState<AnalysisPayload | null>(cachedPayload ?? null);
   const payload = rawPayload?.kind === kind ? rawPayload : (cachedPayload ?? null);
@@ -300,7 +365,7 @@ export function AIAnalysisPage() {
   };
   useEffect(() => { loadScopes(false); }, []);
 
-  // Check hardware for LiDAR sensors using cached React Query keys
+  // Check hardware drones AND imported E57 sensor datasets for LiDAR availability.
   useEffect(() => {
     if (!missionId) {
       setHasLidarSensor(null);
@@ -309,14 +374,24 @@ export function AIAnalysisPage() {
     let current = true;
     void (async () => {
       try {
-        const flights = await queryClient.fetchQuery({
-          queryKey: queryKeys.missions.flights(missionId),
-          queryFn: () => operationsApi.listFlights(missionId, { per_page: 50 }),
-          staleTime: STALE_TIME.STANDARD,
-        });
+        const [flights, datasets] = await Promise.all([
+          queryClient.fetchQuery({
+            queryKey: queryKeys.missions.flights(missionId),
+            queryFn: () => operationsApi.listFlights(missionId, { per_page: 50 }),
+            staleTime: STALE_TIME.STANDARD,
+          }).catch(() => []),
+          canReadMedia
+            ? queryClient.fetchQuery({
+                queryKey: ["mission-sensor-datasets", missionId],
+                queryFn: () => mediaApi.listMissionSensorDatasets(missionId),
+                staleTime: STALE_TIME.FAST,
+              }).catch(() => [])
+            : Promise.resolve([]),
+        ]);
+        const hasImportedE57 = datasets.length > 0;
         const droneIds = Array.from(new Set(flights.map((f) => f.drone_id).filter(Boolean)));
         if (!droneIds.length) {
-          if (current) setHasLidarSensor(false);
+          if (current) setHasLidarSensor(hasImportedE57);
           return;
         }
         const droneDetails = await Promise.all(
@@ -328,14 +403,14 @@ export function AIAnalysisPage() {
             }).catch(() => null),
           ),
         );
-        const hasLidar = droneDetails.some((d) => d?.sensors.some((s) => s.sensor_type === "lidar" || s.sensor_type.toLowerCase().includes("lidar")));
-        if (current) setHasLidarSensor(hasLidar);
+        const hasDroneLidar = droneDetails.some((d) => d?.sensors.some((s) => s.sensor_type === "lidar" || s.sensor_type.toLowerCase().includes("lidar")));
+        if (current) setHasLidarSensor(hasDroneLidar || hasImportedE57);
       } catch {
         if (current) setHasLidarSensor(false);
       }
     })();
     return () => { current = false; };
-  }, [missionId]);
+  }, [canReadMedia, missionId]);
 
   const missions = useMemo(
     () => (scope?.missions ?? []).filter((mission) => !siteId || mission.site_id === siteId),
@@ -345,9 +420,11 @@ export function AIAnalysisPage() {
 
   const reloadAnalysisPayload = () => {
     if (!missionId) return;
-    void invalidateAnalysisCache(missionId).then(() => getAnalysisPayload(kind, analysisFilters)).then((result) => {
-      setPayload(result);
-    });
+    void invalidateAnalysisCache(missionId)
+      .then(() => getAnalysisPayload(kind, analysisFilters, { canListJobs, canReadMedia }))
+      .then((result) => {
+        setPayload(result);
+      });
   };
 
   useEffect(() => {
@@ -358,7 +435,7 @@ export function AIAnalysisPage() {
       return;
     }
     let current = true;
-    const warm = queryClient.getQueryData<AnalysisPayload>(["analysis-payload", kind, analysisFilters]);
+    const warm = queryClient.getQueryData<AnalysisPayload>(["analysis-payload", kind, analysisFilters, canListJobs, canReadMedia]);
     if (warm) {
       setPayload(warm);
       setLoading(false);
@@ -367,7 +444,7 @@ export function AIAnalysisPage() {
       setLoading(true);
     }
     setError("");
-    void getAnalysisPayload(kind, analysisFilters).then((result) => {
+    void getAnalysisPayload(kind, analysisFilters, { canListJobs, canReadMedia }).then((result) => {
       if (current) setPayload(result);
     }).catch((failure: unknown) => {
       if (current) setError(failure instanceof Error ? failure.message : "Analysis could not be loaded");
@@ -375,7 +452,7 @@ export function AIAnalysisPage() {
       if (current) setLoading(false);
     });
     return () => { current = false; };
-  }, [analysisFilters, kind, missionId]);
+  }, [analysisFilters, canListJobs, canReadMedia, kind, missionId]);
 
   const updateParams = (changes: Record<string, string | null>, resetPage = true) => {
     const next = new URLSearchParams(searchParams);
@@ -414,8 +491,18 @@ export function AIAnalysisPage() {
     { id: "validation", label: "Validation points", features: payload.layers.validation_points?.features ?? [] },
   ] : [], [copy.layerId, copy.resultLabel, payload]);
 
+  const hasExistingResults = Boolean(
+    payload && payload.records.length > 0,
+  );
+  const hasSpatialDatasets = Boolean(payload?.scientific_state?.spatial_datasets.length);
   const isLidarRequiredKind = kind === "canopy-height" || kind === "age-approximation";
-  const isLidarBlocked = isLidarRequiredKind && hasLidarSensor === false;
+  const isLidarBlocked = Boolean(
+    isLidarRequiredKind
+    && hasLidarSensor === false
+    && !hasSpatialDatasets
+    && !hasExistingResults
+    && payload?.scientific_state?.availability_code === "no_lidar_dataset",
+  );
 
   const basePrefix = location.pathname.startsWith("/environment/") ? "/environment" : "/research";
 
@@ -437,26 +524,13 @@ export function AIAnalysisPage() {
         ) : undefined}
       />
 
-      {/* Modern Segmented Navigation Tabs */}
+      {/* Segmented Navigation Tabs */}
       <div className="analysis-tabs an-tabs-bar" role="tablist">
         {ALL_KINDS.map((item) => {
-          const itemBlocked = item.requiresLidar && hasLidarSensor === false;
           const currentParams = searchParams.toString();
           const targetUrl = `${basePrefix}/analysis/${item.id}${currentParams ? `?${currentParams}` : ""}`;
           const Icon = item.icon;
-          return itemBlocked ? (
-            <button
-              key={item.id}
-              className="analysis-tab an-tab an-tab--disabled"
-              disabled
-              title="LiDAR sensor required on attached drone"
-              type="button"
-            >
-              <Icon size={14} />
-              <span>{item.label}</span>
-              <span className="an-tab-badge">No LiDAR</span>
-            </button>
-          ) : (
+          return (
             <Link
               key={item.id}
               className={`analysis-tab an-tab ${kind === item.id ? "analysis-tab--active an-tab--active" : ""}`}
@@ -495,8 +569,8 @@ export function AIAnalysisPage() {
         <section className="notice notice--warning" style={{ margin: "16px 0" }}>
           <AlertTriangle size={20} />
           <div>
-            <strong>LiDAR Sensor Required for {copy.title}</strong>
-            <p>No LiDAR sensor is attached to the drone associated with this mission. Canopy Height Estimation and Age Approximation are disabled without LiDAR depth point clouds.</p>
+            <strong>No LiDAR dataset available for {copy.title}</strong>
+            <p>Neither an attached LiDAR drone sensor nor an imported .e57 terrestrial laser scan dataset exists for this mission yet. Upload an .e57 archive on the mission workspace to compute structural height and provisional age approximations.</p>
           </div>
         </section>
       )}
@@ -741,6 +815,63 @@ export function AIAnalysisPage() {
                 </section>
               )}
 
+              {isLidarRequiredKind && payload.scientific_state && (() => {
+                const sci = payload.scientific_state;
+                const statusInfo = AVAILABILITY_META[sci.availability_code] ?? AVAILABILITY_META.no_lidar_dataset;
+                const primaryDataset = sci.spatial_datasets[0];
+                return (
+                  <section className="panel" style={{ marginBottom: "var(--space-4)" }} aria-label="Scientific measurement provenance and availability">
+                    <div className="panel__header">
+                      <div>
+                        <span className="section-kicker">Scientific provenance &amp; availability</span>
+                        <h2>{statusInfo.label}</h2>
+                      </div>
+                      <div style={{ display: "flex", gap: "8px", alignItems: "center", flexWrap: "wrap" }}>
+                        <StatusBadge status={statusInfo.badge} />
+                        {primaryDataset ? (
+                          <Link
+                            className="button button--primary button--sm"
+                            to={`${basePrefix}/spatial-datasets/${primaryDataset.sensor_dataset_id}`}
+                          >
+                            Open E57 Spatial Viewer
+                          </Link>
+                        ) : null}
+                      </div>
+                    </div>
+                    <div style={{ display: "grid", gap: "12px", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", fontSize: "13px", lineHeight: 1.5 }}>
+                      <div>
+                        <strong style={{ display: "block", marginBottom: "4px" }}>Source Acquisition</strong>
+                        <p style={{ margin: 0, color: "var(--text-muted)" }}>
+                          {primaryDataset
+                            ? `Imported E57 Terrestrial Scan (${primaryDataset.file_name}) · Profile: ${primaryDataset.processing_profile ?? "generic"}`
+                            : hasLidarSensor
+                              ? "Drone-mounted LiDAR sensor payload"
+                              : "No E57 or drone LiDAR dataset attached"}
+                        </p>
+                      </div>
+                      {kind === "canopy-height" ? (
+                        <div>
+                          <strong style={{ display: "block", marginBottom: "4px" }}>Individual Tree Height vs. Canopy Surface</strong>
+                          <p style={{ margin: 0, color: "var(--text-muted)" }}>
+                            {sci.measured_height_trees} of {sci.total_segmented_trees} segmented stems have E57 full-resolution structural height bounds. These are individual tree heights (not an interpolated aerial Canopy Height Model surface).
+                          </p>
+                        </div>
+                      ) : (
+                        <div>
+                          <strong style={{ display: "block", marginBottom: "4px" }}>Growth Model &amp; Limitations</strong>
+                          <p style={{ margin: 0, color: "var(--text-muted)" }}>
+                            {sci.growth_models.length
+                              ? sci.growth_models.map((m) => `${m.model_name}: ${m.formula_expression} — ${m.source_reference}`).join(" | ")
+                              : "No species growth model registered in database."}
+                            {" "}Provisional species assignments remain unverified ({sci.provisional_species_trees} provisional, {sci.unidentified_species_trees} unidentified requiring species ID).
+                          </p>
+                        </div>
+                      )}
+                    </div>
+                  </section>
+                );
+              })()}
+
               {/* Executive Survey Context Strip (6 Articles) */}
               <section className="analysis-context-strip an-context-strip">
                 <article className="an-context-card">
@@ -900,7 +1031,13 @@ export function AIAnalysisPage() {
                 </div>
 
                 <SpatialWorkspaceMap
-                  emptyMessage={hasActiveFilters ? "No records match the selected filters." : undefined}
+                  emptyMessage={
+                    hasActiveFilters
+                      ? "No records match the selected filters."
+                      : payload.layers.results.features.length === 0 && payload.scientific_state?.spatial_datasets.length
+                        ? "Terrestrial E57 tree segments are measured in local scanner coordinates rather than WGS84; open the 3D Spatial Dataset Viewer to inspect individual trees."
+                        : undefined
+                  }
                   height={560}
                   isFiltered={hasActiveFilters}
                   layers={layers}
@@ -910,6 +1047,19 @@ export function AIAnalysisPage() {
                   }}
                   onResetFilters={hasActiveFilters ? clearFilters : undefined}
                 />
+                {payload.layers.results.features.length === 0 && payload.scientific_state?.spatial_datasets[0] ? (
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "12px", padding: "12px 16px", borderTop: "1px solid var(--border)", background: "var(--surface-raised)", fontSize: "13px" }}>
+                    <span style={{ color: "var(--text-muted)" }}>
+                      Terrestrial E57 scans ({payload.scientific_state.spatial_datasets[0].file_name}) preserve metric ENU tree coordinates rather than guessed GPS coordinates.
+                    </span>
+                    <Link
+                      className="button button--outline button--sm"
+                      to={`${basePrefix}/spatial-datasets/${payload.scientific_state.spatial_datasets[0].sensor_dataset_id}`}
+                    >
+                      Inspect in 3D Spatial Viewer
+                    </Link>
+                  </div>
+                ) : null}
               </section>
 
               {/* Analysis Charts Grid */}
@@ -1090,6 +1240,11 @@ export function AIAnalysisPage() {
                                     icon: Eye,
                                     label: "Inspect result",
                                   },
+                                  ...(record.source_dataset_id ? [{
+                                    href: `${basePrefix}/spatial-datasets/${record.source_dataset_id}`,
+                                    icon: Box,
+                                    label: "Open in 3D Spatial Viewer",
+                                  }] : []),
                                 ]}
                               />
                             </td>

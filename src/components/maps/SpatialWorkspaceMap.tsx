@@ -31,20 +31,45 @@ function isFeatureApproximate(layer: SpatialLayer, feature: Feature): boolean {
   return geomType === "Polygon" || geomType === "MultiPolygon";
 }
 
+function isValidRenderableGeometry(geom: unknown): geom is Feature["geometry"] {
+  if (!geom || typeof geom !== "object") return false;
+  const g = geom as { type?: string; coordinates?: unknown; geometries?: unknown[] };
+  if (!g.type) return false;
+  if (g.type === "GeometryCollection") {
+    return Array.isArray(g.geometries) && g.geometries.some((child) => isValidRenderableGeometry(child));
+  }
+  if (!Array.isArray(g.coordinates) || g.coordinates.length === 0) return false;
+  if (g.type === "Point") {
+    const lng = Number(g.coordinates[0]);
+    const lat = Number(g.coordinates[1]);
+    return g.coordinates.length >= 2 && Number.isFinite(lat) && Number.isFinite(lng) && !(Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001);
+  }
+  return true;
+}
+
 function Fit({ features }: { features: Feature[] }) {
   const map = useMap();
-  const boundsSignature = useMemo(
-    () => features.map((f) => String(f.id ?? f.properties?.tree_observation_id ?? f.properties?.name ?? "")).slice(0, 50).join("|") + `:${features.length}`,
+  const validFeatures = useMemo(
+    () => features.filter((f) => isValidRenderableGeometry(f?.geometry)),
     [features],
   );
+  const boundsSignature = useMemo(
+    () => validFeatures.map((f) => String(f.id ?? f.properties?.tree_observation_id ?? f.properties?.name ?? "")).slice(0, 50).join("|") + `:${validFeatures.length}`,
+    [validFeatures],
+  );
   useEffect(() => {
-    const layer = L.geoJSON({ type: "FeatureCollection", features } as FeatureCollection);
-    const bounds = layer.getBounds();
-    if (bounds.isValid()) {
-      map.stop();
-      map.fitBounds(bounds, { animate: false, padding: [28, 28], maxZoom: 18 });
+    if (!validFeatures.length) return;
+    try {
+      const layer = L.geoJSON({ type: "FeatureCollection", features: validFeatures } as FeatureCollection);
+      const bounds = layer.getBounds();
+      if (bounds.isValid()) {
+        map.stop();
+        map.fitBounds(bounds, { animate: false, padding: [28, 28], maxZoom: 18 });
+      }
+    } catch {
+      // Ignore non-renderable local-frame geometries cleanly.
     }
-  }, [boundsSignature, features, map]);
+  }, [boundsSignature, map, validFeatures]);
   return null;
 }
 
@@ -428,7 +453,7 @@ export function SpatialWorkspaceMap({
       .filter((layer) => layer.enabled !== false)
       .map((layer) => ({
         ...layer,
-        features: layer.features.filter((feature) => feature.geometry !== null),
+        features: layer.features.filter((feature) => isValidRenderableGeometry(feature?.geometry)),
       })),
     [layers],
   );

@@ -174,6 +174,7 @@ Do not integrate the unavailable endpoints above yet. Jessamae Sumanoy's `BAT-01
 | `RESULT-01` | GET | `/api/v1/tree-observations/{id}/species` | P1 | Done | ✅ AVAILABLE |
 | `RESULT-02` | GET | `/api/v1/tree-observations/{id}/heights` | P1 | Done | ✅ AVAILABLE |
 | `RESULT-03` | GET | `/api/v1/tree-observations/{id}/ages` | P1 | Done | ✅ AVAILABLE |
+| `RESULT-04` | GET | `/api/v1/growth-models` | P1 | Done | ✅ AVAILABLE |
 | `LAYER-01` | GET | `/api/v1/missions/{id}/layers` | P1 | Done | ✅ AVAILABLE |
 | `LAYER-02` | POST | `/api/v1/missions/{id}/layers/build` | P1 | Done | ✅ AVAILABLE |
 | `CONF-01` | GET | `/api/v1/confidence-review` | P1 | Done | ✅ AVAILABLE |
@@ -8075,6 +8076,10 @@ Representative response using only implemented keys (full resource fields are li
 ```
 
 **Workflow / UI integration note:** Dependency recorded by the approved contract: TREE-02.
+
+### RESULT-04 — Active growth-model references.
+
+`GET /api/v1/growth-models` requires `results.read`. The `data` array contains active models with species name, formula, height limits, source reference and confidence notes. This endpoint supplies provenance to the analysis workspace.
 
 ### LAYER-01 — List geospatial/photogrammetry outputs.
 

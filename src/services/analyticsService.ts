@@ -1,12 +1,62 @@
 import type { FeatureCollection } from "geojson";
 import { operationsApi } from "../api/operations";
 import { surveyPlanningApi } from "../api/surveyPlanning";
-import { resultsApi, type TreeObservationResource } from "../api/results";
+import { resultsApi, type GrowthModelResource, type TreeObservationResource } from "../api/results";
 import { aiApi } from "../api/ai";
+import { mediaApi, type SensorDatasetDetailResource } from "../api/media";
 import { platformApi } from "../api/platform";
 import { validationApi } from "../api/validation";
 import { queryClient } from "../lib/queryClient";
 import { queryKeys, STALE_TIME } from "../lib/queryKeys";
+
+const num = (value: unknown): number | null => {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+};
+
+const hasValidWgsGeometry = (geom: unknown): boolean => {
+  if (!geom || typeof geom !== "object") return false;
+  const g = geom as { type?: string; coordinates?: unknown; geometries?: unknown[] };
+  if (!g.type) return false;
+  if (g.type === "GeometryCollection") {
+    return Array.isArray(g.geometries) && g.geometries.some((child) => hasValidWgsGeometry(child));
+  }
+  if (!Array.isArray(g.coordinates) || g.coordinates.length === 0) return false;
+  if (g.type === "Point") {
+    const lng = Number(g.coordinates[0]);
+    const lat = Number(g.coordinates[1]);
+    return g.coordinates.length >= 2 && Number.isFinite(lat) && Number.isFinite(lng) && !(Math.abs(lat) < 0.0001 && Math.abs(lng) < 0.0001);
+  }
+  return true;
+};
+
+export type AvailabilityStatusCode =
+  | "no_lidar_dataset"
+  | "awaiting_processing"
+  | "processing_in_progress"
+  | "processing_failed"
+  | "measurements_available"
+  | "partial_measurements"
+  | "species_identification_required"
+  | "growth_model_unavailable"
+  | "validation_pending"
+  | "validated_available";
+
+export interface AnalysisScientificState {
+  has_drone_lidar: boolean;
+  spatial_datasets: SensorDatasetDetailResource[];
+  growth_models: GrowthModelResource[];
+  total_segmented_trees: number;
+  measured_height_trees: number;
+  unmeasured_height_trees: number;
+  measured_age_trees: number;
+  unidentified_species_trees: number;
+  provisional_species_trees: number;
+  missing_model_trees: number;
+  validated_trees: number;
+  availability_code: AvailabilityStatusCode;
+}
 
 export type AnalysisKind =
   | "tree-detection"
@@ -191,6 +241,7 @@ export interface AnalysisPayload {
   page: number;
   page_size: number;
   missing_reasons: string[];
+  scientific_state?: AnalysisScientificState;
 }
 
 export async function getResearcherAnalysisScopes(): Promise<ResearcherAnalysisScope> {
@@ -254,7 +305,11 @@ export async function getResearcherAnalysisScopes(): Promise<ResearcherAnalysisS
             }),
             queryClient.fetchQuery({
               queryKey: ["analysis-scope-trees", mission.mission_id],
-              queryFn: () => resultsApi.listTrees({ mission_id: mission.mission_id, per_page: 100 }),
+              queryFn: () => resultsApi.listTrees({
+                mission_id: mission.mission_id,
+                include: "height_estimations,age_estimations",
+                per_page: 100,
+              }),
               staleTime: STALE_TIME.REFERENCE,
             }),
           ]);
@@ -274,9 +329,13 @@ export async function getResearcherAnalysisScopes(): Promise<ResearcherAnalysisS
             coverage_completed_ha: Number(mission.coverage_completed_hectares ?? 0),
             result_counts: {
               tree_detection: activeTrees.length,
-              species_classification: activeTrees.filter((tree) => tree.final_species_id).length,
-              canopy_height: activeTrees.filter((tree) => tree.final_height_meters != null).length,
-              age_approximation: activeTrees.filter((tree) => tree.final_estimated_age_years != null).length,
+              species_classification: activeTrees.filter((tree) => tree.final_species_id || tree.ai_category).length,
+              canopy_height: activeTrees.filter((tree) => tree.final_height_meters != null || (tree.height_estimations?.length ?? 0) > 0).length,
+              age_approximation: activeTrees.filter(
+                (tree) => tree.final_estimated_age_years != null
+                  || (tree.age_estimations?.length ?? 0) > 0
+                  || Boolean((tree.bounding_box as Record<string, unknown> | null)?.source === "e57_spatial_pipeline"),
+              ).length,
             },
             flights: flights.map((flight) => ({
               flight_session_id: flight.flight_session_id,
@@ -322,22 +381,30 @@ export async function invalidateAnalysisCache(missionId?: string): Promise<void>
   ]);
 }
 
-export async function getAnalysisPayload(kind: AnalysisKind, filters: AnalysisFilters): Promise<AnalysisPayload> {
+export async function getAnalysisPayload(
+  kind: AnalysisKind,
+  filters: AnalysisFilters,
+  options: { canListJobs?: boolean; canReadMedia?: boolean } = {},
+): Promise<AnalysisPayload> {
   return queryClient.fetchQuery({
-    queryKey: ["analysis-payload", kind, filters],
+    queryKey: ["analysis-payload", kind, filters, Boolean(options.canListJobs), options.canReadMedia !== false],
     staleTime: STALE_TIME.REFERENCE,
-    queryFn: async () => buildAnalysisPayload(kind, filters),
+    queryFn: async () => buildAnalysisPayload(kind, filters, options),
   });
 }
 
-async function buildAnalysisPayload(kind: AnalysisKind, filters: AnalysisFilters): Promise<AnalysisPayload> {
+async function buildAnalysisPayload(
+  kind: AnalysisKind,
+  filters: AnalysisFilters,
+  options: { canListJobs?: boolean; canReadMedia?: boolean } = {},
+): Promise<AnalysisPayload> {
   const missionDetail = await queryClient.fetchQuery({
     queryKey: queryKeys.missions.detail(filters.missionId),
     queryFn: () => operationsApi.getMission(filters.missionId),
     staleTime: STALE_TIME.REFERENCE,
   });
   const mission = missionDetail.mission;
-  const [siteDetailResult, flightsResult, rawTreesResult, treeMapResult, boundariesResult, jobsResult, scopesResult, runtimeSettingsResult] = await Promise.allSettled([
+  const [siteDetailResult, flightsResult, rawTreesResult, treeMapResult, boundariesResult, jobsResult, scopesResult, runtimeSettingsResult, datasetsResult, growthModelsResult] = await Promise.allSettled([
     queryClient.fetchQuery({
       queryKey: queryKeys.sites.detail(mission.site_id),
       queryFn: () => surveyPlanningApi.getSite(mission.site_id),
@@ -357,7 +424,7 @@ async function buildAnalysisPayload(kind: AnalysisKind, filters: AnalysisFilters
             : kind === "canopy-height"
               ? ",height_estimations"
               : kind === "age-approximation"
-                ? ",age_estimations"
+                ? ",age_estimations,height_estimations"
                 : "";
         return resultsApi.listTrees({
           mission_id: mission.mission_id,
@@ -380,11 +447,13 @@ async function buildAnalysisPayload(kind: AnalysisKind, filters: AnalysisFilters
       queryFn: () => surveyPlanningApi.listBoundaries(mission.site_id),
       staleTime: STALE_TIME.REFERENCE,
     }),
-    queryClient.fetchQuery({
-      queryKey: ["mission-jobs", mission.mission_id],
-      queryFn: () => aiApi.listJobs({ mission_id: mission.mission_id, per_page: 100 }),
-      staleTime: STALE_TIME.REFERENCE,
-    }),
+    options.canListJobs
+      ? queryClient.fetchQuery({
+          queryKey: ["mission-jobs", mission.mission_id],
+          queryFn: () => aiApi.listJobs({ mission_id: mission.mission_id, per_page: 100 }),
+          staleTime: STALE_TIME.REFERENCE,
+        })
+      : Promise.resolve([]),
     queryClient.fetchQuery({
       queryKey: ["validation-scopes"],
       queryFn: () => validationApi.scopes().catch(() => null),
@@ -400,7 +469,22 @@ async function buildAnalysisPayload(kind: AnalysisKind, filters: AnalysisFilters
       })),
       staleTime: STALE_TIME.REFERENCE,
     }),
+    options.canReadMedia !== false
+      ? queryClient.fetchQuery({
+          queryKey: ["mission-sensor-datasets", mission.mission_id],
+          queryFn: () => mediaApi.listMissionSensorDatasets(mission.mission_id).catch(() => []),
+          staleTime: STALE_TIME.FAST,
+        })
+      : Promise.resolve([]),
+    queryClient.fetchQuery({
+      queryKey: ["growth-models"],
+      queryFn: () => resultsApi.listGrowthModels().catch(() => []),
+      staleTime: STALE_TIME.REFERENCE,
+    }),
   ]);
+  const spatialDatasets = datasetsResult.status === "fulfilled" ? datasetsResult.value : [];
+  const growthModels = growthModelsResult.status === "fulfilled" ? growthModelsResult.value : [];
+  const growthModelMap = new Map(growthModels.map((item) => [item.growth_model_id, item]));
   const confThreshold = runtimeSettingsResult.status === "fulfilled"
     ? Number(runtimeSettingsResult.value.conf_threshold ?? 0.65)
     : 0.65;
@@ -453,6 +537,7 @@ async function buildAnalysisPayload(kind: AnalysisKind, filters: AnalysisFilters
   const treeById = new Map(trees.map((tree) => [tree.tree_observation_id, tree]));
   const filteredTreeFeatures = (treeMap.features ?? [])
     .filter((feat) => {
+      if (!hasValidWgsGeometry(feat?.geometry)) return false;
       const id = String(feat.properties?.tree_observation_id ?? feat.id ?? "");
       return treeById.has(id);
     })
@@ -511,12 +596,40 @@ async function buildAnalysisPayload(kind: AnalysisKind, filters: AnalysisFilters
     verified_at: tree.verified_at ?? null,
     rejection_reason: tree.rejection_reason ?? null,
     ground_truth_height_m: null, height_error_m: null, ground_truth_age_years: null, age_error_years: null,
-    growth_model_name: null, location: tree.tree_location ?? { type: "GeometryCollection", geometries: [] }, crown_polygon: tree.crown_polygon ?? null,
+    growth_model_name: null, location: hasValidWgsGeometry(tree.tree_location) ? (tree.tree_location as GeoJSON.Geometry) : { type: "GeometryCollection", geometries: [] }, crown_polygon: hasValidWgsGeometry(tree.crown_polygon) ? (tree.crown_polygon as GeoJSON.Geometry) : null,
     bounding_box: tree.bounding_box ?? null, created_at: tree.created_at ?? "",
   });
+  const datasetMap = new Map(spatialDatasets.map((ds) => [ds.sensor_dataset_id, ds]));
   const groups = await Promise.all(trees.map(async (tree): Promise<AnalysisRecord[]> => {
-    const resolvedSpName = tree.final_species_id ? (speciesLookup.get(tree.final_species_id) ?? tree.final_species_id) : null;
-    if (kind === "tree-detection") return [{ ...base(tree), result_id: tree.tree_observation_id, confidence: tree.detection_confidence ?? null, result_label: resolvedSpName ?? "Tree detection", numeric_value: null, species_name: resolvedSpName, rank_no: null, classification_basis: null, estimation_method: null, source_dataset_id: null, min_age_years: null, max_age_years: null, assumptions: null }];
+    const bbox = (tree.bounding_box ?? {}) as Record<string, unknown>;
+    const provisionalSpeciesName = typeof bbox.provisional_species_name === "string"
+      ? bbox.provisional_species_name
+      : (typeof (bbox.species_assignment as Record<string, unknown> | undefined)?.scientific_name === "string"
+        ? String((bbox.species_assignment as Record<string, unknown>).scientific_name)
+        : null);
+    const resolvedSpName = tree.final_species_id
+      ? (speciesLookup.get(tree.final_species_id) ?? tree.final_species_id)
+      : (provisionalSpeciesName ?? null);
+    const sourceDatasetName = tree.source_dataset_id ? (datasetMap.get(tree.source_dataset_id)?.file_name ?? null) : null;
+
+    if (kind === "tree-detection") {
+      return [{
+        ...base(tree),
+        source_file_name: tree.source_media?.file_name ?? sourceDatasetName,
+        result_id: tree.tree_observation_id,
+        confidence: num(tree.detection_confidence),
+        result_label: resolvedSpName ?? "Tree detection",
+        numeric_value: null,
+        species_name: resolvedSpName,
+        rank_no: null,
+        classification_basis: null,
+        estimation_method: null,
+        source_dataset_id: tree.source_dataset_id ?? null,
+        min_age_years: null,
+        max_age_years: null,
+        assumptions: null,
+      }];
+    }
     if (kind === "species-classification") {
       const speciesRows = Array.isArray(tree.species_predictions)
         ? tree.species_predictions
@@ -539,16 +652,17 @@ async function buildAnalysisPayload(kind: AnalysisKind, filters: AnalysisFilters
             ?? "Unclassified";
           return {
             ...base(tree),
+            source_file_name: tree.source_media?.file_name ?? sourceDatasetName,
             model_run_id: result.model_run_id ?? tree.model_run_id ?? null,
             result_id: result.classification_result_id,
-            confidence: result.confidence_score ?? null,
+            confidence: num(result.confidence_score),
             result_label: predictedName,
             numeric_value: null,
             species_name: predictedName,
             rank_no: result.rank_no ?? null,
             classification_basis: result.classification_basis ?? null,
             estimation_method: null,
-            source_dataset_id: null,
+            source_dataset_id: tree.source_dataset_id ?? null,
             min_age_years: null,
             max_age_years: null,
             assumptions: null,
@@ -556,7 +670,22 @@ async function buildAnalysisPayload(kind: AnalysisKind, filters: AnalysisFilters
         });
       }
       if (resolvedSpName || tree.ai_category) {
-        return [{ ...base(tree), result_id: tree.tree_observation_id, confidence: tree.ai_confidence ?? tree.detection_confidence ?? null, result_label: resolvedSpName ?? tree.ai_category ?? "Unclassified", numeric_value: null, species_name: resolvedSpName ?? tree.ai_category ?? null, rank_no: 1, classification_basis: null, estimation_method: null, source_dataset_id: null, min_age_years: null, max_age_years: null, assumptions: null }];
+        return [{
+          ...base(tree),
+          source_file_name: tree.source_media?.file_name ?? sourceDatasetName,
+          result_id: tree.tree_observation_id,
+          confidence: num(tree.ai_confidence ?? tree.detection_confidence),
+          result_label: resolvedSpName ?? tree.ai_category ?? "Unclassified",
+          numeric_value: null,
+          species_name: resolvedSpName ?? tree.ai_category ?? null,
+          rank_no: 1,
+          classification_basis: null,
+          estimation_method: null,
+          source_dataset_id: tree.source_dataset_id ?? null,
+          min_age_years: null,
+          max_age_years: null,
+          assumptions: null,
+        }];
       }
       return [];
     }
@@ -568,7 +697,47 @@ async function buildAnalysisPayload(kind: AnalysisKind, filters: AnalysisFilters
             queryFn: () => resultsApi.getHeightResults(tree.tree_observation_id),
             staleTime: STALE_TIME.REFERENCE,
           });
-      return heightRows.map((result) => ({ ...base(tree), result_id: result.height_estimation_id, confidence: result.height_confidence_score ?? null, result_label: result.method ?? "Height estimate", numeric_value: result.height_meters ?? null, species_name: resolvedSpName, rank_no: null, classification_basis: null, estimation_method: result.method ?? null, source_dataset_id: result.source_dataset_id ?? null, min_age_years: null, max_age_years: null, assumptions: result.measurement_notes ?? null }));
+      if (heightRows.length > 0) {
+        return heightRows.map((result) => {
+          const val = num(result.height_meters);
+          const heightStatus = typeof bbox.height_status === "string" ? bbox.height_status : null;
+          return {
+            ...base(tree),
+            source_file_name: tree.source_media?.file_name ?? sourceDatasetName,
+            result_id: result.height_estimation_id,
+            confidence: num(result.height_confidence_score),
+            result_label: `${val != null ? `${val.toFixed(2)} m` : "Height unavailable"} (${result.method ?? "lidar"}${heightStatus ? ` · ${heightStatus.replaceAll("_", " ")}` : ""})`,
+            numeric_value: val,
+            species_name: resolvedSpName,
+            rank_no: null,
+            classification_basis: null,
+            estimation_method: result.method ?? null,
+            source_dataset_id: result.source_dataset_id ?? tree.source_dataset_id ?? null,
+            min_age_years: null,
+            max_age_years: null,
+            assumptions: result.measurement_notes ?? null,
+          };
+        });
+      }
+      if (bbox.source === "e57_spatial_pipeline") {
+        return [{
+          ...base(tree),
+          source_file_name: sourceDatasetName,
+          result_id: `${tree.tree_observation_id}-unmeasured`,
+          confidence: null,
+          result_label: "Height unavailable (occluded / missing vertical bounds)",
+          numeric_value: null,
+          species_name: resolvedSpName,
+          rank_no: null,
+          classification_basis: null,
+          estimation_method: "lidar",
+          source_dataset_id: tree.source_dataset_id ?? null,
+          min_age_years: null,
+          max_age_years: null,
+          assumptions: "E57 scan endpoints were blocked by overlapping canopy or missing ground contact.",
+        }];
+      }
+      return [];
     }
     const ageRows = Array.isArray(tree.age_estimations)
       ? tree.age_estimations
@@ -577,24 +746,201 @@ async function buildAnalysisPayload(kind: AnalysisKind, filters: AnalysisFilters
           queryFn: () => resultsApi.getAgeResults(tree.tree_observation_id),
           staleTime: STALE_TIME.REFERENCE,
         });
-    return ageRows.map((result) => ({ ...base(tree), result_id: result.age_estimation_id, confidence: result.confidence_score ?? null, result_label: "Approximate age", numeric_value: result.estimated_age_years ?? null, species_name: resolvedSpName, rank_no: null, classification_basis: null, estimation_method: null, source_dataset_id: null, min_age_years: result.min_estimated_age_years ?? null, max_age_years: result.max_estimated_age_years ?? null, assumptions: result.assumptions ?? null, growth_model_name: result.growth_model_id ?? null }));
+    const availableAgeRows = bbox.source === "e57_spatial_pipeline" ? ageRows.filter((result) => {
+      const model = result.growth_model_id ? growthModelMap.get(result.growth_model_id) : undefined;
+      const age = num(result.estimated_age_years);
+      const low = num(result.min_estimated_age_years);
+      const high = num(result.max_estimated_age_years);
+      return Boolean(result.is_final && model?.source_reference && age !== null && low !== null && high !== null
+        && low >= 0 && low <= age && age <= high);
+    }) : ageRows;
+    if (availableAgeRows.length > 0) {
+      return availableAgeRows.map((result) => {
+        const val = num(result.estimated_age_years);
+        const model = result.growth_model_id ? growthModelMap.get(result.growth_model_id) : undefined;
+        return {
+          ...base(tree),
+          source_file_name: tree.source_media?.file_name ?? sourceDatasetName,
+          result_id: result.age_estimation_id,
+          confidence: num(result.confidence_score),
+          result_label: `${val != null ? `~${val.toFixed(1)} yr` : "Unavailable"} (${result.is_final ? "Verified" : "Provisional approximation"})`,
+          numeric_value: val,
+          species_name: resolvedSpName,
+          rank_no: null,
+          classification_basis: null,
+          estimation_method: model?.formula_type ?? "allometric_growth_model",
+          source_dataset_id: tree.source_dataset_id ?? null,
+          min_age_years: num(result.min_estimated_age_years),
+          max_age_years: num(result.max_estimated_age_years),
+          assumptions: result.assumptions ?? null,
+          growth_model_name: model?.model_name ?? result.growth_model_id ?? null,
+        };
+      });
+    }
+    if (bbox.source === "e57_spatial_pipeline") {
+      const scientificAge = (bbox.scientific_age ?? {}) as Record<string, unknown>;
+      const reason = typeof scientificAge.reason === "string"
+        ? scientificAge.reason
+        : (!resolvedSpName
+          ? "Species identification required before applying a species-specific growth equation."
+          : "No validated local growth model or required measurement available.");
+      return [{
+        ...base(tree),
+        source_file_name: sourceDatasetName,
+        result_id: `${tree.tree_observation_id}-age-unavailable`,
+        confidence: null,
+        result_label: !resolvedSpName ? "Unavailable · Species identification required" : "Unavailable · Applicable model or DBH missing",
+        numeric_value: null,
+        species_name: resolvedSpName,
+        rank_no: null,
+        classification_basis: null,
+        estimation_method: "unavailable",
+        source_dataset_id: tree.source_dataset_id ?? null,
+        min_age_years: null,
+        max_age_years: null,
+        assumptions: reason,
+        growth_model_name: "Not applicable",
+      }];
+    }
+    return [];
   }));
   const allRecords = groups.flat();
   const activeRecords = allRecords.filter((record) => record.validation_status !== "rejected");
   const activeTrees = trees.filter((tree) => tree.validation_status !== "rejected");
   const start = (filters.page - 1) * filters.pageSize;
   const records = allRecords.slice(start, start + filters.pageSize);
-  const confidences = activeRecords.map((record) => record.confidence).filter((value): value is number => value != null);
-  const values = activeRecords.map((record) => record.numeric_value).filter((value): value is number => value != null).sort((a, b) => a - b);
+  const confidences = activeRecords.map((record) => record.confidence).filter((value): value is number => value != null && Number.isFinite(value));
+  const values = activeRecords.map((record) => record.numeric_value).filter((value): value is number => value != null && Number.isFinite(value)).sort((a, b) => a - b);
   const series = (items: string[]) => [...new Set(items)].map((label) => ({ label, value: items.filter((item) => item === label).length }));
+  const buildValueBands = (nums: number[]): AnalysisChartSeries[] => {
+    if (!nums.length) return [];
+    const bands = kind === "canopy-height"
+      ? [
+          { label: "0–2 m", test: (v: number) => v < 2 },
+          { label: "2–4 m", test: (v: number) => v >= 2 && v < 4 },
+          { label: "4–6 m", test: (v: number) => v >= 4 && v < 6 },
+          { label: "6+ m", test: (v: number) => v >= 6 },
+        ]
+      : [
+          { label: "0–5 yr", test: (v: number) => v < 5 },
+          { label: "5–10 yr", test: (v: number) => v >= 5 && v < 10 },
+          { label: "10–20 yr", test: (v: number) => v >= 10 && v < 20 },
+          { label: "20+ yr", test: (v: number) => v >= 20 },
+        ];
+    return bands.map((band) => ({ label: band.label, value: nums.filter(band.test).length }));
+  };
   const emptyCollection: FeatureCollection = { type: "FeatureCollection", features: [] };
   const pctThreshold = Math.round(confThreshold * 100);
+  const validBoundaries = boundaries
+    .filter((boundary) => hasValidWgsGeometry(boundary.boundary_geom))
+    .map((boundary) => ({ type: "Feature" as const, geometry: boundary.boundary_geom, properties: { boundary_id: boundary.boundary_id, name: boundary.boundary_name, is_approximate: true } }));
+
+  const measuredHeightCount = activeTrees.filter((t) => (t.height_estimations?.length ?? 0) > 0 || t.final_height_meters != null).length;
+  const measuredAgeCount = activeTrees.filter((t) => (t.age_estimations?.length ?? 0) > 0 || t.final_estimated_age_years != null).length;
+  const unidentifiedCount = activeTrees.filter((t) => {
+    const b = (t.bounding_box ?? {}) as Record<string, unknown>;
+    return !t.final_species_id && typeof b.provisional_species_name !== "string";
+  }).length;
+  const provisionalCount = activeTrees.filter((t) => {
+    const b = (t.bounding_box ?? {}) as Record<string, unknown>;
+    return !t.final_species_id && typeof b.provisional_species_name === "string";
+  }).length;
+  const validatedCount = activeTrees.filter((t) => ["validated", "corrected"].includes(t.validation_status)).length;
+  const hasReadyDataset = spatialDatasets.some((d) => ["ready", "completed"].includes(d.processing_status ?? ""));
+  const hasFailedDataset = spatialDatasets.some((d) => d.processing_status === "failed");
+  const hasRunningDataset = spatialDatasets.some((d) =>
+    ["validating", "extracting_scans", "generating_panoramas", "processing_point_cloud", "applying_segmentation", "calculating_measurements", "generating_analysis"].includes(d.processing_status ?? ""),
+  );
+  const hasQueuedDataset = spatialDatasets.some((d) => ["uploaded", "queued"].includes(d.processing_status ?? ""));
+
+  let availability_code: AvailabilityStatusCode = "no_lidar_dataset";
+  if (hasReadyDataset || measuredHeightCount > 0 || measuredAgeCount > 0) {
+    if (kind === "age-approximation") {
+      if (measuredAgeCount > 0) {
+        availability_code = validatedCount > 0 ? "validated_available" : (unidentifiedCount > 0 ? "partial_measurements" : "measurements_available");
+      } else if (unidentifiedCount > 0) {
+        availability_code = "species_identification_required";
+      } else {
+        availability_code = "growth_model_unavailable";
+      }
+    } else if (measuredHeightCount > 0) {
+      availability_code = validatedCount > 0
+        ? "validated_available"
+        : (measuredHeightCount < activeTrees.length ? "partial_measurements" : "validation_pending");
+    } else {
+      availability_code = "measurements_available";
+    }
+  } else if (hasRunningDataset) {
+    availability_code = "processing_in_progress";
+  } else if (hasQueuedDataset) {
+    availability_code = "awaiting_processing";
+  } else if (hasFailedDataset) {
+    availability_code = "processing_failed";
+  }
+
   return {
     kind,
-    context: { site_id: site.site_id, site_code: site.site_code, site_name: site.site_name, mission_id: mission.mission_id, mission_code: mission.mission_code, mission_title: mission.mission_title, mission_status: mission.status, survey_date: mission.actual_start_at ?? mission.planned_start_at ?? "", flight_count: flights.length, approved_flights: flights.filter((flight) => flight.status === "completed").length, coverage_target_ha: mission.coverage_target_hectares ?? null, coverage_completed_ha: Number(mission.coverage_completed_hectares ?? 0), processing_complete: jobs.some((job) => job.job_status === "completed"), validation_progress: { total: activeTrees.length, validated: activeTrees.filter((tree) => tree.validation_status !== "unvalidated").length }, conf_threshold: confThreshold },
-    summary: { total: activeRecords.length, validated: activeRecords.filter((record) => record.validation_status !== "unvalidated").length, high_confidence: confidences.filter((value) => value >= .85).length, low_confidence: confidences.filter((value) => value < confThreshold).length, average: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null, median: values.length ? values[Math.floor(values.length / 2)] : null, minimum: values[0] ?? null, maximum: values.at(-1) ?? null },
-    charts: { confidence_distribution: [{ label: "High (≥85%)", value: confidences.filter((value) => value >= .85).length }, { label: `Medium (${pctThreshold}-84%)`, value: confidences.filter((value) => value >= confThreshold && value < .85).length }, { label: `Low (<${pctThreshold}%)`, value: confidences.filter((value) => value < confThreshold).length }], by_flight: series(activeRecords.map((record) => record.flight_code ?? "Mission-level")), by_plot: [], by_species: series(activeRecords.map((record) => record.species_name).filter((value): value is string => Boolean(value))), validation: series(allRecords.map((record) => record.validation_status)), value_distribution: [], trend: [], ground_truth_comparison: [] },
-    layers: { site_boundary: { type: "FeatureCollection", features: boundaries.map((boundary) => ({ type: "Feature", geometry: boundary.boundary_geom, properties: { boundary_id: boundary.boundary_id, name: boundary.boundary_name, is_approximate: true } })) }, mission_coverage: emptyCollection, flight_routes: emptyCollection, results: filteredTreeMap, validation_points: emptyCollection },
-    records, available_species, total_count: allRecords.length, page: filters.page, page_size: filters.pageSize, missing_reasons: allRecords.length ? [] : ["processing_results_not_available"],
+    context: {
+      site_id: site.site_id,
+      site_code: site.site_code,
+      site_name: site.site_name,
+      mission_id: mission.mission_id,
+      mission_code: mission.mission_code,
+      mission_title: mission.mission_title,
+      mission_status: mission.status,
+      survey_date: mission.actual_start_at ?? mission.planned_start_at ?? "",
+      coverage_target_ha: mission.coverage_target_hectares ?? null,
+      coverage_completed_ha: Number(mission.coverage_completed_hectares ?? 0),
+      flight_count: flights.length,
+      approved_flights: flights.filter((flight) => flight.status === "completed").length,
+      processing_complete: jobs.some((job) => job.job_status === "completed") || hasReadyDataset,
+      validation_progress: { total: activeTrees.length, validated: activeTrees.filter((tree) => tree.validation_status !== "unvalidated").length },
+      conf_threshold: confThreshold,
+    },
+    summary: {
+      total: values.length || activeRecords.length,
+      validated: activeRecords.filter((record) => record.validation_status !== "unvalidated").length,
+      high_confidence: confidences.filter((value) => value >= .85).length,
+      low_confidence: confidences.filter((value) => value < confThreshold).length,
+      average: values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null,
+      median: values.length ? values[Math.floor(values.length / 2)] : null,
+      minimum: values[0] ?? null,
+      maximum: values.at(-1) ?? null,
+    },
+    charts: {
+      confidence_distribution: [
+        { label: "High (≥85%)", value: confidences.filter((value) => value >= .85).length },
+        { label: `Medium (${pctThreshold}-84%)`, value: confidences.filter((value) => value >= confThreshold && value < .85).length },
+        { label: `Low (<${pctThreshold}%)`, value: confidences.filter((value) => value < confThreshold).length },
+      ],
+      by_flight: series(activeRecords.map((record) => record.flight_code ?? "Mission-level")),
+      by_plot: [],
+      by_species: series(activeRecords.map((record) => record.species_name ?? "Unidentified")),
+      validation: series(allRecords.map((record) => record.validation_status)),
+      value_distribution: buildValueBands(values),
+      trend: [],
+      ground_truth_comparison: [],
+    },
+    layers: { site_boundary: { type: "FeatureCollection", features: validBoundaries }, mission_coverage: emptyCollection, flight_routes: emptyCollection, results: filteredTreeMap, validation_points: emptyCollection },
+    records,
+    available_species,
+    total_count: allRecords.length,
+    page: filters.page,
+    page_size: filters.pageSize,
+    missing_reasons: allRecords.length ? [] : ["processing_results_not_available"],
+    scientific_state: {
+      has_drone_lidar: false,
+      spatial_datasets: spatialDatasets,
+      growth_models: growthModels,
+      total_segmented_trees: activeTrees.length,
+      measured_height_trees: measuredHeightCount,
+      unmeasured_height_trees: Math.max(0, activeTrees.length - measuredHeightCount),
+      measured_age_trees: measuredAgeCount,
+      unidentified_species_trees: unidentifiedCount,
+      provisional_species_trees: provisionalCount,
+      missing_model_trees: Math.max(0, activeTrees.length - measuredAgeCount - unidentifiedCount),
+      validated_trees: validatedCount,
+      availability_code,
+    },
   };
 }
