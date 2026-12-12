@@ -18,8 +18,16 @@ The role fixture at 390, 768 and 1440 px checked the specialist navigation, loca
 - `0106a5d` added audited create, update, archive, restore and protected deletion.
 - `0e0ccc3` added the authenticated photo gallery with locked UUID manifests.
 - `2e102af` added the verified Philippine manifest and importer, and protected genus-level inference from the expanded species catalog. The before-and-after PostgreSQL schema snapshots were identical.
+- `42e4540` expanded the verified gallery to ten original photographs, added safe cleanup for superseded photo files and confirmed PostgreSQL's protected-deletion response.
 - The research import and schema proof are recorded in the [API Species Reference guide](../../../mangroscan-api/docs/SPECIES_REFERENCE.md).
 
 The live PostgreSQL browser run loaded the imported Nypa profile and verified an actual image response and attribution at desktop and mobile widths. It exercised create, edit, archive, restore, permanent deletion, photo upload, photo replacement and removal against the local Laravel API. The temporary Browser verification record was removed. The standalone specialist fixture passed all three widths. The schema comparison and selected PostGIS regressions passed.
 
 The gallery uses bearer authentication to fetch image bytes from the same Laravel API origin. Its adapter validates the UUID path and image content type, rejects redirects, and releases object URLs when the displayed file changes or unmounts. The cutover check permits this specific non-JSON request.
+
+## Verification
+
+- The isolated Web build, lint and full Web automated suite passed. The latest focused PostgreSQL/PostGIS run passed 22 tests and 260 assertions for the catalog, YOLO and E57. The AI tracking, spatial measurement and E57 test selection passed 15 tests with one skip.
+- Live Chrome followed the Kew taxonomic link, searched scientific and common names, expanded the single existing growth model for `Avicennia spp.`, and captured the catalog, Nypa profile, growth panel and editing flows. The fixture browser also exercised the rejected-deletion message. PostgreSQL independently verified that a foreign-key reference prevents deletion.
+- On the current Antigravity Web bundle, the access smoke covered six widths using the restored login labels, registration and organization join. Manual and autonomous flight-plan creation, stored waypoints, editing, and the specialist validation workflow passed.
+- The older operator assertion for the exact `shoreline.jpg` row timed out. The spatial test reached the live E57 panorama and tree measurements using the reference AI service, then timed out on its age and dataset provenance text assertions. The separate Laravel and Python E57 tests passed. These screens and fixtures remained outside the species change.

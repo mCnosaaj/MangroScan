@@ -32,6 +32,7 @@ try {
     const page = await browser.newPage({ viewport: { width, height: 950 } });
     const errors = [];
     let editable;
+    let hasReferences = true;
     const editableId = "3b7fe856-a336-49c8-a058-a82e25ace9c7";
     page.on("pageerror", (error) => errors.push(error.message));
     await page.route("**/api/v1/**", (route) => {
@@ -54,6 +55,7 @@ try {
         if (route.request().method() === "PATCH") editable = { ...editable, ...route.request().postDataJSON() };
         if (route.request().method() === "DELETE") {
           assert.equal(route.request().postDataJSON().confirm_name, "Browser fixture");
+          if (hasReferences) return route.fulfill({ status: 409, json: { error: { code: "CONFLICT", message: "This species is referenced by existing records." } } });
           editable = undefined;
           return send({ species_id: editableId });
         }
@@ -120,6 +122,10 @@ try {
       await page.getByRole("button", { name: "Delete", exact: true }).click();
       const deletion = page.getByRole("dialog", { name: "Permanently delete species" });
       await deletion.getByLabel("Type the scientific name to confirm").fill("Browser fixture");
+      await deletion.getByRole("button", { name: "Delete species" }).click();
+      await deletion.getByText("This species is referenced by existing records.", { exact: true }).waitFor();
+      assert.ok(editable, "A rejected deletion keeps the record available.");
+      hasReferences = false;
       await deletion.getByRole("button", { name: "Delete species" }).click();
       await page.getByRole("heading", { name: "Species Reference", exact: true }).waitFor();
       assert.equal(editable, undefined);

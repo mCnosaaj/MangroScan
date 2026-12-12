@@ -75,9 +75,17 @@ try {
   await page.addInitScript((identity) => { sessionStorage.setItem("mangroscan.api.session", JSON.stringify(identity)); }, session);
   await page.goto(`${base}/environment/species`);
   await page.getByRole("heading", { name: "Species Reference", exact: true }).waitFor();
-  await page.getByRole("searchbox", { name: "Search by name" }).fill("nipa");
+  const search = page.getByRole("searchbox", { name: "Search by name" });
   const nipa = page.getByRole("link", { name: /Nypa fruticans/ });
-  await nipa.waitFor();
+  for (const searchTerm of ["Nypa fruticans", "Nipa palm", "nipa"]) {
+    const [response] = await Promise.all([
+      page.waitForResponse((candidate) => new URL(candidate.url()).searchParams.get("search") === searchTerm, { timeout: 10000 }),
+      search.fill(searchTerm),
+    ]);
+    assert.ok(response.ok());
+    await nipa.waitFor();
+  }
+  if (capture) await page.screenshot({ path: join(capture, "live-species-catalog-1440.png") });
   await nipa.click();
   await page.getByRole("heading", { name: "Nypa fruticans", level: 1 }).waitFor();
   const image = page.getByRole("img", { name: "Cluster of nipa palm fruit in Sarawak, Malaysia" });
@@ -86,16 +94,33 @@ try {
   await page.getByText(/Bernard DUPONT, CC BY-SA 2.0/).waitFor();
   const source = page.getByRole("link", { name: "Source photograph" });
   assert.match(await source.getAttribute("href"), /^https:\/\/commons.wikimedia.org\//);
+  const taxonomy = page.getByRole("link", { name: "Taxonomic record" });
+  const taxonomyUrl = await taxonomy.getAttribute("href");
+  assert.equal(new URL(taxonomyUrl).hostname, "powo.science.kew.org");
+  const [reference] = await Promise.all([page.waitForEvent("popup"), taxonomy.click()]);
+  await reference.waitForURL((url) => url.hostname === "powo.science.kew.org" && url.pathname === new URL(taxonomyUrl).pathname);
+  await reference.close();
   if (capture) await page.screenshot({ path: join(capture, "live-nypa-1440.png"), fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
   if (capture) await page.screenshot({ path: join(capture, "live-nypa-390.png"), fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1050 });
   await page.getByRole("link", { name: "All species" }).click();
+  await search.fill("Avicennia spp.");
+  await page.getByRole("link", { name: /Avicennia spp\./ }).click();
+  const growth = page.getByRole("region", { name: "Growth models" });
+  await growth.locator("summary").click();
+  await growth.getByText("Expression", { exact: true }).waitFor();
+  if (capture) {
+    await growth.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(capture, "live-growth-model-1440.png") });
+  }
+  await page.getByRole("link", { name: "All species" }).click();
   await page.getByRole("button", { name: "Add species", exact: true }).click();
   const create = page.getByRole("dialog", { name: "Add species" });
   await create.getByLabel("Scientific name (required)").fill(name);
   await create.getByLabel("Botanical description (Markdown)").fill("Temporary development browser fixture.");
+  if (capture) await page.screenshot({ path: join(capture, "live-species-create-1440.png") });
   const [created] = await Promise.all([
     page.waitForResponse((response) => response.request().method() === "POST" && response.url() === `${api}/species`),
     create.getByRole("button", { name: "Save species" }).click(),
@@ -119,6 +144,7 @@ try {
   await page.getByRole("button", { name: "Edit species" }).click();
   const edit = page.getByRole("dialog", { name: "Edit species" });
   await edit.getByLabel("Common name").fill("Live QA fixture");
+  if (capture) await page.screenshot({ path: join(capture, "live-species-edit-1440.png") });
   await edit.getByRole("button", { name: "Save species" }).click();
   await page.getByText("Live QA fixture", { exact: true }).waitFor();
   for (const action of ["Archive", "Restore", "Archive"]) {
