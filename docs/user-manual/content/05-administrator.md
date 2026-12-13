@@ -4,6 +4,8 @@
 
 Use **Dashboard** for organization, user, system and evidence summaries available to the administrator. Expand **Survey Management**, **AI & Analysis**, **Hardware** or **Access Control** in the sidebar. Workspaces can be hidden when a grant is absent. View **Audit Logs** to trace recorded actor, operation and timestamp. Filter before interpreting a list or exporting information.
 
+{{figure:admin-dashboard}}
+
 ## Review organizations and members
 
 1. Open **Organizations** and review organization access requests. Compare the official name and request details with the institution’s intake information.

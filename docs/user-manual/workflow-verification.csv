@@ -1,0 +1,55 @@
+id,chapter,platform,role,module,workflow,status,evidence,observed_or_limit
+W01,2,Web,Public,Access,Open restored portal sign-in,executed,web-sign-in,The live development route showed the restored portal and actions.
+W02,2,Web,Public,Access,Open institution request and individual membership forms,executed,web-register-organization and web-join-organization,Both current forms opened browser-side. Submission was not performed in the live capture.
+W03,2,Web,Public,Access,Submit an institution registration request,source only,RegisterOrganizationPage.tsx,Fields and submission are implemented. No live institution was created for documentation.
+W04,2,Web,Public,Access,Search and submit a membership request,source only,RegisterUserPage.tsx,Production account or membership requests were outside documentation fixture scope.
+W05,2,Web,Public,Access,Open password reset request,executed,web-password-recovery,The account email recovery screen was visible. Delivery was not triggered.
+W06,2,Web,Public,Access,Receive reset or activation delivery,unavailable,ForgotPasswordPage and ActivateAccountPage,Delivery requires the institution's mail service and an eligible account.
+W07,2,Web,Authenticated user,Account,Use profile settings and sign out,source only,AccountSettingsPage and auth routes,Source inspected.
+W08,5,Web,Administrator,Administration,Role-based dashboard entry,executed,verify-role-ui-browser.mjs,Actual Web bundle reached the correct dashboard using contract-shaped role fixtures.
+W09,5,Web,Administrator,Administration,Approve or reject organization,source only,AccessAdministrationPages.tsx,Source and controller behavior inspected. No live organization was modified.
+W10,5,Web,Administrator,Administration,Review approve or reject membership,executed,admin-membership,Search and decision readback passed with training fixture responses.
+W11,5,Web,Administrator,Administration,Review and update role permission grants,executed,admin-role,Permission preload edit confirmation and readback passed with a role fixture.
+W12,5,Web,Administrator,Hardware,Create or update drone record,source only,Hardware pages and drone routes,Data mutation was not executed.
+W13,5,Web,Administrator,Hardware,Register a sensor or calibration,source only,Hardware and Sensor Calibration routes,No physical sensor or device calibration was performed.
+W14,5,Web,Administrator,Hardware,Review battery and resource availability,source only,Hardware and mission resources,Feature follows effective role and workspace permissions.
+W15,5,Web,Administrator,AI management,Inspect AI services and model registry,executed,verify-role-ui-browser.mjs,AI service dashboard and role navigation rendered against contract fixtures.
+W16,5,Web,Administrator,Operations,Inspect processing jobs settings audit logs and notifications,source only,AppRoutes.tsx and API routes,Relevant screens and action guards inspected.
+W17,6,Web,Researcher,Geometry,Register a survey site,executed,research-site,Site design and confirmation workflow tested through the Web bundle with fixtures.
+W18,6,Web,Researcher,Geometry,Draw edit and confirm boundary or plot,executed,research-boundary,Boundary create and edit and plot registration passed at 390 and 1440 px.
+W19,6,Web,Researcher,Planning,Create a manual flight plan,executed,research-manual,Manual plan creation and saved readback passed with browser fixtures.
+W20,6,Web,Researcher,Planning,Create and review autonomous plan with waypoints,executed,research-autonomous,Mode switches waypoint persistence and flight editing passed.
+W21,4,Web,Environmental Specialist,Planning,Record mission approval or rejection,source only,MissionApprovalService,Approval is metadata on a planned mission. Rejection sets cancelled.
+W22,4,Web,Researcher,Planning,Finalize a started mission,source only,MissionCompletionService,Requires an actual start and completed linked flights.
+W23,6,Web,Researcher,Mission Journey,Review team resources and linked evidence,source only,MissionWorkspacePage,Workspace stages and scoped action links inspected.
+W24,7,Expo Web,Drone Operator,Field access,Sign in and open assigned mission,executed,ipad-sign-in and ipad-assigned-mission,Actual Expo browser app with a labelled training fixture at 820 x 1180.
+W25,7,Expo Web,Drone Operator,Field checks,Open preflight checklist and read readiness,executed,ipad-preflight,The six-item checklist rendered. Only the form-opening workflow was executed.
+W26,7,Expo Web,Drone Operator,Field checks,Submit checklist and record takeoff or completion,source only,Expo missions and checklists screens,Persistence documented from client and API. Native hardware and real flights were not exercised.
+W27,7,Expo Web,Drone Operator,Uploads,Review upload lock and file setup,executed,ipad-uploads-locked,Readiness and upload metadata rendered. No file was sent in this capture.
+W28,7,Expo Web,Drone Operator,Sync,Inspect pending outbox and session settings,executed,ipad-sync and ipad-settings,Actual preview rendered each screen with fixture records.
+W29,7,Native iPad,Drone Operator,Device workflow,Use native camera and document picker,hardware unverified,Expo uploads screen and platform declarations,No attached native iPad or iOS simulator was available.
+W30,7,Native iPad,Drone Operator,Device workflow,Verify GNSS aircraft or sensor readiness,hardware unverified,Flight checklist,No physical flight or telemetry test was attempted.
+W31,7,Expo Web,Drone Operator,Field navigation,Tap Work after preflight,blocked,Expo capture session,Development error overlay intercepted pointer input. Direct route rendered with the active authenticated fixture.
+W32,8,Web,Drone Operator,Operations,Open assigned mission console,executed,operator-console,Live local role reached the console and displayed assigned mission summaries.
+W33,8,Web,Drone Operator,Operations,Complete operator media-row regression,blocked,verify-operator-workspace-browser.mjs,The legacy browser case timed out waiting for shoreline.jpg. Console visibility was verified separately.
+W34,8,Web,Drone Operator,Operations,Record flight actions and upload captures,source only,OperatorDashboardPage and flight/media routes,Conditional UI and action guards inspected.
+W35,9,AI service,Authorized processing,Image inference,Process an aerial documentation crop,executed,ai-image-canopy,Loopback authenticated image analysis returned HTTP 200 and recorded three unvalidated model observations.
+W36,9,AI output,Authorized processing,Video inference,Inspect tracked detection artifact,executed,ai-video,Read a frame from the verified tracked inference MP4. This is not a fresh end-to-end processing run.
+W37,9,Web,Researcher,Video inference,Open a stored raw video in Web,executed,private development capture,The protected preview played. The selected record did not expose an annotated switch during this capture.
+W38,9,Web,Environmental Specialist,Processing,Start and monitor an interactive media job,source only,Captured Assets and processing-job controllers,Controls and required grants inspected. No fresh Web processing write was performed.
+W39,10,Web,Drone Operator,Spatial ingestion,Upload and register an original E57,source only,Sensor dataset upload and historical integration handover,Large scan was not uploaded again for the manual.
+W40,10,Web,Researcher,Spatial viewer,Inspect panorama then selected point-cloud segment,executed,spatial-panorama and spatial-tree,Actual reference artifact loaded through the test fixture. It reported 14 scans and 24 active tree segments.
+W41,10,Web,Environmental Specialist,Spatial viewer,Edit provisional species or measure endpoints,source only,SpatialDatasetWorkspacePage,Relevant controls inspected. No research measurement was changed.
+W42,11,Web,Researcher,Scientific measurement,Review height completeness and trunk section,executed,height-evidence,Reference tree inspector reported measurements and provenance.
+W43,11,Web,Researcher,Scientific measurement,Review unavailable age,executed,age-unavailable,Reference viewer rendered unavailable age when no defensible interval was supplied.
+W44,12,Web,Environmental Specialist,Validation,Review eligible queue and original prediction,executed,specialist-review,Actual UI exercised with protected training field evidence.
+W45,12,Web,Environmental Specialist,Validation,Create session or record new ground truth,source only,ResearcherValidationPages and validation API,Steps and guards source-checked. No real field measurement was fabricated.
+W46,12,Web,Environmental Specialist,Validation,Record correction and review readback,executed,specialist-review,Correction readback and preservation of original values passed with fixture.
+W47,12,Web,Environmental Specialist,Validation,Review accuracy and complete session,executed,specialist-completed,Fixture run tested metric interaction and completion.
+W48,12,Web,Environmental Specialist,Confidence,Flag questionable results,source only,Confidence Review and media quality routes,Source-based instructions.
+W49,13,Web,Environmental Specialist,Species Reference,Browse names photographs attribution and growth fields,executed,species-catalog and species-profile,Recent live captured source matched the local release catalog.
+W50,13,Web,Environmental Specialist,Species Reference,Create edit archive restore or delete eligible species,executed,species-form and Species Reference prior live verification,Exact temporary record created and cleaned through the local UI. Reference protection tested on isolated PostGIS.
+W51,13,Web,Environmental Specialist,Species Reference,Upload replace and remove photograph,executed,species-photo and Species Reference prior live verification,Temporary image lifecycle ran against development Laravel. Readback preserved attribution.
+W52,14,Web,Researcher,Reporting,Author and reopen report content,executed,reports-editor,Actual editor and readback passed with controlled report endpoints.
+W53,14,Web,Researcher,Reporting,Run export and download generated output,source only,ReportsExportsPage and export routes,No report artifact was generated from private institutional data.
+W54,14,Web,Researcher,Sharing,Create or revoke a mission share link,source only,Share Links workflow and authorization routes,Source inspected. No public link created.

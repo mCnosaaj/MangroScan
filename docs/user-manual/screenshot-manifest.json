@@ -1,0 +1,1373 @@
+[
+  {
+    "id": "web-sign-in",
+    "source": "entry-field/web-sign-in.png",
+    "role": "Public",
+    "chapter": 2,
+    "route": "/login",
+    "caption": "Restored Web portal sign-in.",
+    "crop": [
+      0.2,
+      0.16,
+      0.88,
+      0.82
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.74,
+        "y": 0.4,
+        "label": "Enter the account address and password in the sign-in card."
+      },
+      {
+        "number": 2,
+        "x": 0.75,
+        "y": 0.62,
+        "label": "Use Sign in to open your role workspace."
+      }
+    ],
+    "verification": "Chrome and authorized local development Laravel",
+    "original": "screenshots/original/web-sign-in.png",
+    "annotated": "screenshots/annotated/web-sign-in.jpg",
+    "cropped": "screenshots/cropped/web-sign-in.png",
+    "platform": "Web",
+    "viewport_css_pixels": [
+      1920,
+      1080
+    ],
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1920,
+      1080
+    ]
+  },
+  {
+    "id": "web-register-organization",
+    "source": "entry-field/web-register-organization.png",
+    "role": "Public",
+    "chapter": 2,
+    "route": "/register",
+    "caption": "Institutional organization request.",
+    "crop": [
+      0.29,
+      0.01,
+      0.73,
+      0.86
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.45,
+        "y": 0.18,
+        "label": "Use the organization request form rather than the individual membership form."
+      },
+      {
+        "number": 2,
+        "x": 0.49,
+        "y": 0.47,
+        "label": "Enter the official organization name and intake details."
+      }
+    ],
+    "verification": "Chrome and authorized local development Laravel",
+    "original": "screenshots/original/web-register-organization.png",
+    "annotated": "screenshots/annotated/web-register-organization.jpg",
+    "cropped": "screenshots/cropped/web-register-organization.png",
+    "platform": "Web",
+    "viewport_css_pixels": [
+      1920,
+      1080
+    ],
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1920,
+      1080
+    ]
+  },
+  {
+    "id": "web-join-organization",
+    "source": "entry-field/web-join-organization.png",
+    "role": "Public",
+    "chapter": 2,
+    "route": "/register-user",
+    "caption": "Join an existing organization.",
+    "crop": [
+      0.27,
+      0.01,
+      0.73,
+      0.95
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.48,
+        "y": 0.22,
+        "label": "Search for and select the institution."
+      },
+      {
+        "number": 2,
+        "x": 0.53,
+        "y": 0.64,
+        "label": "Complete requester and account details."
+      }
+    ],
+    "verification": "Chrome and authorized local development Laravel",
+    "original": "screenshots/original/web-join-organization.png",
+    "annotated": "screenshots/annotated/web-join-organization.jpg",
+    "cropped": "screenshots/cropped/web-join-organization.png",
+    "platform": "Web",
+    "viewport_css_pixels": [
+      1920,
+      1080
+    ],
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1920,
+      1080
+    ]
+  },
+  {
+    "id": "web-password-recovery",
+    "source": "entry-field/web-password-recovery.png",
+    "role": "Public",
+    "chapter": 2,
+    "route": "/forgot-password",
+    "caption": "Web password reset request.",
+    "crop": [
+      0.32,
+      0.2,
+      0.69,
+      0.81
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.47,
+        "y": 0.49,
+        "label": "Enter the email address linked to your account."
+      },
+      {
+        "number": 2,
+        "x": 0.53,
+        "y": 0.64,
+        "label": "Submit the reset request."
+      }
+    ],
+    "verification": "Chrome and authorized local development Laravel",
+    "original": "screenshots/original/web-password-recovery.png",
+    "annotated": "screenshots/annotated/web-password-recovery.jpg",
+    "cropped": "screenshots/cropped/web-password-recovery.png",
+    "platform": "Web",
+    "viewport_css_pixels": [
+      1920,
+      1080
+    ],
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1920,
+      1080
+    ]
+  },
+  {
+    "id": "admin-dashboard",
+    "source": "roles/admin-dashboard.png",
+    "role": "Administrator",
+    "chapter": 5,
+    "route": "/admin/dashboard",
+    "caption": "Administration dashboard with controlled training service states.",
+    "crop": [
+      0.16,
+      0.14,
+      0.99,
+      0.68
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.86,
+        "y": 0.13,
+        "label": "Refresh Telemetry to check the latest states."
+      },
+      {
+        "number": 2,
+        "x": 0.29,
+        "y": 0.52,
+        "label": "Inspect individual Service Health Status cards."
+      }
+    ],
+    "verification": "Browser with training fixtures",
+    "original": "screenshots/original/admin-dashboard.png",
+    "annotated": "screenshots/annotated/admin-dashboard.jpg",
+    "cropped": "screenshots/cropped/admin-dashboard.png",
+    "platform": "Web",
+    "viewport_css_pixels": [
+      1440,
+      1000
+    ],
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      1000
+    ]
+  },
+  {
+    "id": "admin-membership",
+    "source": "membership-admin-browser/membership-admin-1440.png",
+    "role": "Administrator",
+    "chapter": 5,
+    "route": "/admin/users",
+    "caption": "Administrator membership request queue using training records.",
+    "crop": [
+      0.15,
+      0.03,
+      0.99,
+      0.61
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.29,
+        "y": 0.21,
+        "label": "Use the membership request controls and search."
+      },
+      {
+        "number": 2,
+        "x": 0.79,
+        "y": 0.53,
+        "label": "Open the selected request to review its details."
+      }
+    ],
+    "verification": "Browser with training fixtures",
+    "original": "screenshots/original/admin-membership.png",
+    "annotated": "screenshots/annotated/admin-membership.jpg",
+    "cropped": "screenshots/cropped/admin-membership.png",
+    "platform": "Web",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      1000
+    ]
+  },
+  {
+    "id": "admin-role",
+    "source": "roles/role-permissions-view.png",
+    "role": "Administrator",
+    "chapter": 5,
+    "route": "/admin/access/roles",
+    "caption": "Role and permission assignments with training data.",
+    "crop": [
+      0.14,
+      0.1,
+      0.98,
+      0.83
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.48,
+        "y": 0.21,
+        "label": "Select the role to inspect existing assignments."
+      },
+      {
+        "number": 2,
+        "x": 0.88,
+        "y": 0.61,
+        "label": "Open the role permission editor when authorized."
+      }
+    ],
+    "verification": "Browser with training fixtures",
+    "original": "screenshots/original/admin-role.png",
+    "annotated": "screenshots/annotated/admin-role.jpg",
+    "cropped": "screenshots/cropped/admin-role.png",
+    "platform": "Web",
+    "viewport_css_pixels": [
+      1440,
+      1000
+    ],
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      1060
+    ]
+  },
+  {
+    "id": "research-dashboard",
+    "source": "roles/researcher-dashboard.png",
+    "role": "Researcher",
+    "chapter": 6,
+    "route": "/research/dashboard",
+    "caption": "Research dashboard with training counts.",
+    "crop": [
+      0.16,
+      0.14,
+      0.99,
+      0.56
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.61,
+        "y": 0.74,
+        "label": "Review Survey Missions within the active scope."
+      },
+      {
+        "number": 2,
+        "x": 0.87,
+        "y": 0.74,
+        "label": "Review Validation Progress before interpreting counts."
+      }
+    ],
+    "verification": "Browser with training fixtures",
+    "original": "screenshots/original/research-dashboard.png",
+    "annotated": "screenshots/annotated/research-dashboard.jpg",
+    "cropped": "screenshots/cropped/research-dashboard.png",
+    "platform": "Web",
+    "viewport_css_pixels": [
+      1440,
+      1000
+    ],
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      1000
+    ]
+  },
+  {
+    "id": "research-site",
+    "source": "geometry/site-confirm-1440.png",
+    "role": "Researcher",
+    "chapter": 6,
+    "route": "/research/sites/new",
+    "caption": "Survey site form and geometry review with training data.",
+    "crop": [
+      0.15,
+      0.03,
+      0.98,
+      0.75
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.24,
+        "y": 0.29,
+        "label": "Enter site details in the form."
+      },
+      {
+        "number": 2,
+        "x": 0.76,
+        "y": 0.5,
+        "label": "Check the plotted planning boundary."
+      }
+    ],
+    "verification": "Browser with training fixtures",
+    "original": "screenshots/original/research-site.png",
+    "annotated": "screenshots/annotated/research-site.jpg",
+    "cropped": "screenshots/cropped/research-site.png",
+    "platform": "Web",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      1520
+    ]
+  },
+  {
+    "id": "research-boundary",
+    "source": "geometry/site-boundary-1440.png",
+    "role": "Researcher",
+    "chapter": 6,
+    "route": "/research/sites/boundaries",
+    "caption": "Editing a training survey boundary.",
+    "crop": [
+      0.15,
+      0.05,
+      0.99,
+      0.88
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.23,
+        "y": 0.43,
+        "label": "Choose the site or boundary and enter its details."
+      },
+      {
+        "number": 2,
+        "x": 0.73,
+        "y": 0.48,
+        "label": "Review the polygon drawn on the map."
+      }
+    ],
+    "verification": "Browser with training fixtures",
+    "original": "screenshots/original/research-boundary.png",
+    "annotated": "screenshots/annotated/research-boundary.jpg",
+    "cropped": "screenshots/cropped/research-boundary.png",
+    "platform": "Web",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      1209
+    ]
+  },
+  {
+    "id": "research-manual",
+    "source": "flight-planning-browser/mission-manual-1440.png",
+    "role": "Researcher",
+    "chapter": 6,
+    "route": "/research/missions/new",
+    "caption": "Manual flight planning with training data.",
+    "crop": [
+      0.15,
+      0.07,
+      0.99,
+      0.94
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.38,
+        "y": 0.38,
+        "label": "Review the mode and the required flight fields."
+      },
+      {
+        "number": 2,
+        "x": 0.57,
+        "y": 0.75,
+        "label": "Use the mission map for survey context."
+      }
+    ],
+    "verification": "Browser with training fixtures",
+    "original": "screenshots/original/research-manual.png",
+    "annotated": "screenshots/annotated/research-manual.jpg",
+    "cropped": "screenshots/cropped/research-manual.png",
+    "platform": "Web",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      1443
+    ]
+  },
+  {
+    "id": "research-autonomous",
+    "source": "flight-planning-browser/mission-autonomous-1440.png",
+    "role": "Researcher",
+    "chapter": 6,
+    "route": "/research/missions/new",
+    "caption": "Autonomous flight planning with training geometry.",
+    "crop": [
+      0.16,
+      0.25,
+      0.99,
+      0.96
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.47,
+        "y": 0.2,
+        "label": "Enter flight and waypoint details for the autonomous plan."
+      },
+      {
+        "number": 2,
+        "x": 0.55,
+        "y": 0.64,
+        "label": "Review the ordered route on the map before saving."
+      }
+    ],
+    "verification": "Browser with training fixtures",
+    "original": "screenshots/original/research-autonomous.png",
+    "annotated": "screenshots/annotated/research-autonomous.jpg",
+    "cropped": "screenshots/cropped/research-autonomous.png",
+    "platform": "Web",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      1825
+    ]
+  },
+  {
+    "id": "ipad-sign-in",
+    "source": "entry-field/ipad-sign-in.png",
+    "role": "Drone Operator",
+    "chapter": 7,
+    "route": "/login",
+    "caption": "Field app sign-in in the Expo tablet browser runtime.",
+    "crop": [
+      0.18,
+      0.23,
+      0.82,
+      0.75
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.44,
+        "y": 0.64,
+        "label": "Enter Email address and Password."
+      },
+      {
+        "number": 2,
+        "x": 0.56,
+        "y": 0.91,
+        "label": "Tap Sign in."
+      }
+    ],
+    "verification": "Expo Web, portrait iPad viewport, training response",
+    "original": "screenshots/original/ipad-sign-in.png",
+    "annotated": "screenshots/annotated/ipad-sign-in.jpg",
+    "cropped": "screenshots/cropped/ipad-sign-in.png",
+    "platform": "Expo Web",
+    "viewport_css_pixels": [
+      820,
+      1180
+    ],
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1640,
+      2360
+    ]
+  },
+  {
+    "id": "ipad-work",
+    "source": "entry-field/ipad-work.png",
+    "role": "Drone Operator",
+    "chapter": 7,
+    "route": "/",
+    "caption": "Field work landing screen with the current assignment.",
+    "crop": [
+      0.02,
+      0.01,
+      0.98,
+      0.42
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.36,
+        "y": 0.37,
+        "label": "Read the current assignment and flight state."
+      },
+      {
+        "number": 2,
+        "x": 0.66,
+        "y": 0.61,
+        "label": "Use Open assigned flight to continue."
+      }
+    ],
+    "verification": "Expo Web, portrait iPad viewport, training response",
+    "original": "screenshots/original/ipad-work.png",
+    "annotated": "screenshots/annotated/ipad-work.jpg",
+    "cropped": "screenshots/cropped/ipad-work.png",
+    "platform": "Expo Web",
+    "viewport_css_pixels": [
+      820,
+      1180
+    ],
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1640,
+      2360
+    ]
+  },
+  {
+    "id": "ipad-assigned-mission",
+    "source": "entry-field/ipad-assigned-mission.png",
+    "role": "Drone Operator",
+    "chapter": 7,
+    "route": "/missions",
+    "caption": "Assigned mission and planned flight using training data.",
+    "crop": [
+      0.02,
+      0.018,
+      0.98,
+      0.58
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.42,
+        "y": 0.28,
+        "label": "Verify the mission and survey objective."
+      },
+      {
+        "number": 2,
+        "x": 0.59,
+        "y": 0.88,
+        "label": "Open the pre-flight checklist for the assigned flight."
+      }
+    ],
+    "verification": "Expo Web, portrait iPad viewport, training response",
+    "original": "screenshots/original/ipad-assigned-mission.png",
+    "annotated": "screenshots/annotated/ipad-assigned-mission.jpg",
+    "cropped": "screenshots/cropped/ipad-assigned-mission.png",
+    "platform": "Expo Web",
+    "viewport_css_pixels": [
+      820,
+      1180
+    ],
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1640,
+      2360
+    ]
+  },
+  {
+    "id": "ipad-preflight",
+    "source": "entry-field/ipad-preflight.png",
+    "role": "Drone Operator",
+    "chapter": 7,
+    "route": "/checklists",
+    "caption": "Pre-flight checklist and evidence controls.",
+    "crop": [
+      0.02,
+      0.03,
+      0.98,
+      0.82
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.46,
+        "y": 0.22,
+        "label": "Verify the mission and flight before recording the checklist."
+      },
+      {
+        "number": 2,
+        "x": 0.29,
+        "y": 0.61,
+        "label": "Record the result for each inspection item."
+      }
+    ],
+    "verification": "Expo Web, portrait iPad viewport, training response",
+    "original": "screenshots/original/ipad-preflight.png",
+    "annotated": "screenshots/annotated/ipad-preflight.jpg",
+    "cropped": "screenshots/cropped/ipad-preflight.png",
+    "platform": "Expo Web",
+    "viewport_css_pixels": [
+      820,
+      1180
+    ],
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1640,
+      2360
+    ]
+  },
+  {
+    "id": "ipad-uploads-locked",
+    "source": "entry-field/ipad-uploads-locked.png",
+    "role": "Drone Operator",
+    "chapter": 7,
+    "route": "/uploads",
+    "caption": "Upload readiness notice and capture metadata in the tablet browser.",
+    "crop": [
+      0.02,
+      0.02,
+      0.98,
+      0.88
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.38,
+        "y": 0.24,
+        "label": "Read the readiness notice before selecting a capture."
+      },
+      {
+        "number": 2,
+        "x": 0.46,
+        "y": 0.62,
+        "label": "Check the mission, flight and data type."
+      }
+    ],
+    "verification": "Expo Web, portrait iPad viewport, training response",
+    "original": "screenshots/original/ipad-uploads-locked.png",
+    "annotated": "screenshots/annotated/ipad-uploads-locked.jpg",
+    "cropped": "screenshots/cropped/ipad-uploads-locked.png",
+    "platform": "Expo Web",
+    "viewport_css_pixels": [
+      820,
+      1180
+    ],
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1640,
+      2360
+    ]
+  },
+  {
+    "id": "ipad-sync",
+    "source": "entry-field/ipad-sync.png",
+    "role": "Drone Operator",
+    "chapter": 7,
+    "route": "/sync",
+    "caption": "Field synchronization status and outbox.",
+    "crop": [
+      0.02,
+      0.02,
+      0.98,
+      0.77
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.45,
+        "y": 0.27,
+        "label": "Check the connection, queue and failures."
+      },
+      {
+        "number": 2,
+        "x": 0.28,
+        "y": 0.56,
+        "label": "Use the permitted sync or retry action."
+      }
+    ],
+    "verification": "Expo Web, portrait iPad viewport, training response",
+    "original": "screenshots/original/ipad-sync.png",
+    "annotated": "screenshots/annotated/ipad-sync.jpg",
+    "cropped": "screenshots/cropped/ipad-sync.png",
+    "platform": "Expo Web",
+    "viewport_css_pixels": [
+      820,
+      1180
+    ],
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1640,
+      2360
+    ]
+  },
+  {
+    "id": "ipad-settings",
+    "source": "entry-field/ipad-settings.png",
+    "role": "Drone Operator",
+    "chapter": 7,
+    "route": "/settings",
+    "caption": "Field session and local settings.",
+    "crop": [
+      0.02,
+      0.015,
+      0.98,
+      0.75
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.42,
+        "y": 0.23,
+        "label": "Verify the active role and local session."
+      },
+      {
+        "number": 2,
+        "x": 0.54,
+        "y": 0.896,
+        "label": "Use Logout Session when leaving the device."
+      }
+    ],
+    "verification": "Expo Web, portrait iPad viewport, training response",
+    "original": "screenshots/original/ipad-settings.png",
+    "annotated": "screenshots/annotated/ipad-settings.jpg",
+    "cropped": "screenshots/cropped/ipad-settings.png",
+    "platform": "Expo Web",
+    "viewport_css_pixels": [
+      820,
+      1180
+    ],
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1640,
+      2360
+    ]
+  },
+  {
+    "id": "operator-console",
+    "source": "scientific/live-operator-console.png",
+    "role": "Drone Operator",
+    "chapter": 8,
+    "route": "/operator/dashboard",
+    "caption": "Field Operations Console summary. This focused crop omits mission details.",
+    "crop": [
+      0.025,
+      0.012,
+      0.97,
+      0.258
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.14,
+        "y": 0.71,
+        "label": "Review the assigned mission and sortie summaries."
+      },
+      {
+        "number": 2,
+        "x": 0.82,
+        "y": 0.2,
+        "label": "Open Captured assets or Fleet & sensors from the console."
+      }
+    ],
+    "verification": "Chrome and authorized local development Laravel",
+    "original": "screenshots/original/operator-console.png",
+    "annotated": "screenshots/annotated/operator-console.jpg",
+    "cropped": "screenshots/cropped/operator-console.png",
+    "platform": "Web",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1696,
+      1012
+    ]
+  },
+  {
+    "id": "ai-image-canopy",
+    "source": "scientific/live-image-canopy.jpg",
+    "role": "Researcher",
+    "chapter": 9,
+    "route": "AI image analysis",
+    "caption": "Actual annotated AI image output from a documentation crop of aerial input.",
+    "crop": [
+      0,
+      0,
+      1,
+      1
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.2,
+        "y": 0.04,
+        "label": "Read the on-image inference summary as model output."
+      },
+      {
+        "number": 2,
+        "x": 0.57,
+        "y": 0.49,
+        "label": "Compare the annotated object candidate with the depicted canopy."
+      }
+    ],
+    "verification": "Authenticated loopback inference output",
+    "original": "screenshots/original/ai-image-canopy.jpg",
+    "annotated": "screenshots/annotated/ai-image-canopy.jpg",
+    "cropped": "screenshots/cropped/ai-image-canopy.png",
+    "platform": "AI service",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      455,
+      418
+    ]
+  },
+  {
+    "id": "ai-video",
+    "source": "scientific/track-6.png",
+    "role": "Researcher",
+    "chapter": 9,
+    "route": "AI annotated video artifact",
+    "caption": "Actual tracked video output, cropped to the count overlay and visible track label.",
+    "crop": [
+      0,
+      0,
+      1,
+      0.295
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.13,
+        "y": 0.04,
+        "label": "Distinguish currently visible from cumulative confirmed identities."
+      },
+      {
+        "number": 2,
+        "x": 0.69,
+        "y": 0.08,
+        "label": "Read the track identifier, confidence and taxonomic label."
+      }
+    ],
+    "verification": "Verified tracked inference artifact",
+    "original": "screenshots/original/ai-video.png",
+    "annotated": "screenshots/annotated/ai-video.jpg",
+    "cropped": "screenshots/cropped/ai-video.png",
+    "platform": "AI output",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1280,
+      720
+    ]
+  },
+  {
+    "id": "spatial-panorama",
+    "source": "spatial-workspace-browser/spatial-panorama-1440.png",
+    "role": "Researcher",
+    "chapter": 10,
+    "route": "/research/spatial-datasets/:sensorDatasetId",
+    "caption": "Reference E57 panorama and scan selection.",
+    "crop": [
+      0.15,
+      0.05,
+      0.99,
+      0.93
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.3,
+        "y": 0.28,
+        "label": "Select Panorama and choose the scan station."
+      },
+      {
+        "number": 2,
+        "x": 0.41,
+        "y": 0.62,
+        "label": "Review scan content and visible segment evidence."
+      }
+    ],
+    "verification": "Browser contract fixture serving actual reference E57 artifacts",
+    "original": "screenshots/original/spatial-panorama.png",
+    "annotated": "screenshots/annotated/spatial-panorama.jpg",
+    "cropped": "screenshots/cropped/spatial-panorama.png",
+    "platform": "Web",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      960
+    ]
+  },
+  {
+    "id": "spatial-tree",
+    "source": "spatial-workspace-browser/spatial-tree-1440.png",
+    "role": "Researcher",
+    "chapter": 10,
+    "route": "/research/spatial-datasets/:sensorDatasetId",
+    "caption": "Reference point cloud with the selected tree inspector.",
+    "crop": [
+      0.15,
+      0.08,
+      0.99,
+      0.87
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.36,
+        "y": 0.63,
+        "label": "Inspect the selected tree within the point cloud."
+      },
+      {
+        "number": 2,
+        "x": 0.8,
+        "y": 0.42,
+        "label": "Check measurement values and the scientific evidence panel."
+      }
+    ],
+    "verification": "Browser contract fixture serving actual reference E57 artifacts",
+    "original": "screenshots/original/spatial-tree.png",
+    "annotated": "screenshots/annotated/spatial-tree.jpg",
+    "cropped": "screenshots/cropped/spatial-tree.png",
+    "platform": "Web",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      960
+    ]
+  },
+  {
+    "id": "height-evidence",
+    "source": "spatial-workspace-browser/spatial-tree-1440.png",
+    "role": "Researcher",
+    "chapter": 11,
+    "route": "/research/spatial-datasets/:sensorDatasetId",
+    "caption": "Measurement columns for the selected E57 tree. The source provides the structural evidence and status.",
+    "crop": [
+      0.73,
+      0.29,
+      0.99,
+      0.84
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.3,
+        "y": 0.39,
+        "label": "Read the displayed height and its completeness."
+      },
+      {
+        "number": 2,
+        "x": 0.73,
+        "y": 0.38,
+        "label": "Read the fitted trunk section with its protocol context."
+      }
+    ],
+    "verification": "Browser contract fixture serving actual reference E57 artifacts",
+    "original": "screenshots/original/height-evidence.png",
+    "annotated": "screenshots/annotated/height-evidence.jpg",
+    "cropped": "screenshots/cropped/height-evidence.png",
+    "platform": "Web",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      960
+    ]
+  },
+  {
+    "id": "age-unavailable",
+    "source": "spatial-workspace-browser/spatial-tree-1440.png",
+    "role": "Researcher",
+    "chapter": 11,
+    "route": "/research/spatial-datasets/:sensorDatasetId",
+    "caption": "Spatial measurement panel with unavailable age for the reference tree.",
+    "crop": [
+      0.73,
+      0.29,
+      0.99,
+      0.84
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.74,
+        "y": 0.58,
+        "label": "Use the Age approximation tile and its reason. The reference viewer withholds unsupported ages."
+      }
+    ],
+    "verification": "Browser contract fixture serving actual reference E57 artifacts",
+    "original": "screenshots/original/age-unavailable.png",
+    "annotated": "screenshots/annotated/age-unavailable.jpg",
+    "cropped": "screenshots/cropped/age-unavailable.png",
+    "platform": "Web",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      960
+    ]
+  },
+  {
+    "id": "specialist-dashboard",
+    "source": "roles/specialist-dashboard.png",
+    "role": "Environmental Specialist",
+    "chapter": 12,
+    "route": "/environment/dashboard",
+    "caption": "Environmental Specialist dashboard with training workload.",
+    "crop": [
+      0,
+      0.125,
+      0.99,
+      0.55
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.1,
+        "y": 0.29,
+        "label": "Use Mission Approvals for pending planning decisions."
+      },
+      {
+        "number": 2,
+        "x": 0.85,
+        "y": 0.75,
+        "label": "Check validation progress and the number of open sessions."
+      }
+    ],
+    "verification": "Browser with training fixtures",
+    "original": "screenshots/original/specialist-dashboard.png",
+    "annotated": "screenshots/annotated/specialist-dashboard.jpg",
+    "cropped": "screenshots/cropped/specialist-dashboard.png",
+    "platform": "Web",
+    "viewport_css_pixels": [
+      1440,
+      1000
+    ],
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      1000
+    ]
+  },
+  {
+    "id": "specialist-review",
+    "source": "specialist-review-browser/specialist-review-1440.png",
+    "role": "Environmental Specialist",
+    "chapter": 12,
+    "route": "/environment/validation/:validationSessionId",
+    "caption": "Validation queue, original output and field review in a training session.",
+    "crop": [
+      0.14,
+      0.025,
+      0.99,
+      0.62
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.17,
+        "y": 0.33,
+        "label": "Select an observation from the session queue."
+      },
+      {
+        "number": 2,
+        "x": 0.62,
+        "y": 0.4,
+        "label": "Review the original model output before recording a decision."
+      },
+      {
+        "number": 3,
+        "x": 0.6,
+        "y": 0.83,
+        "label": "Associate the correct field record and record evidence."
+      }
+    ],
+    "verification": "Browser with training fixtures",
+    "original": "screenshots/original/specialist-review.png",
+    "annotated": "screenshots/annotated/specialist-review.jpg",
+    "cropped": "screenshots/cropped/specialist-review.png",
+    "platform": "Web",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      1778
+    ]
+  },
+  {
+    "id": "specialist-completed",
+    "source": "specialist-review-browser/specialist-completed-1440.png",
+    "role": "Environmental Specialist",
+    "chapter": 12,
+    "route": "/environment/validation/:validationSessionId",
+    "caption": "Completed training validation session and metrics.",
+    "crop": [
+      0.14,
+      0.05,
+      0.99,
+      0.91
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.43,
+        "y": 0.16,
+        "label": "Confirm session status."
+      },
+      {
+        "number": 2,
+        "x": 0.79,
+        "y": 0.74,
+        "label": "Review the accuracy evidence and sample context."
+      }
+    ],
+    "verification": "Browser with training fixtures",
+    "original": "screenshots/original/specialist-completed.png",
+    "annotated": "screenshots/annotated/specialist-completed.jpg",
+    "cropped": "screenshots/cropped/specialist-completed.png",
+    "platform": "Web",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      1579
+    ]
+  },
+  {
+    "id": "species-catalog",
+    "source": "species/live-species-catalog-1440.png",
+    "role": "Environmental Specialist",
+    "chapter": 13,
+    "route": "/environment/species",
+    "caption": "Live development Species Reference catalog.",
+    "crop": [
+      0.15,
+      0.07,
+      0.99,
+      0.84
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.3,
+        "y": 0.13,
+        "label": "Use search, status and scientific name sort."
+      },
+      {
+        "number": 2,
+        "x": 0.2,
+        "y": 0.59,
+        "label": "Open a catalog entry to inspect the profile."
+      }
+    ],
+    "verification": "Chrome and authorized local development Laravel",
+    "original": "screenshots/original/species-catalog.png",
+    "annotated": "screenshots/annotated/species-catalog.jpg",
+    "cropped": "screenshots/cropped/species-catalog.png",
+    "platform": "Web",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      1050
+    ]
+  },
+  {
+    "id": "species-profile",
+    "source": "species/live-nypa-1440.png",
+    "role": "Environmental Specialist",
+    "chapter": 13,
+    "route": "/environment/species/:speciesId",
+    "caption": "Nipa palm profile with photography and scientific references.",
+    "crop": [
+      0.15,
+      0.06,
+      0.99,
+      0.94
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.3,
+        "y": 0.55,
+        "label": "Review botanical source references."
+      },
+      {
+        "number": 2,
+        "x": 0.79,
+        "y": 0.53,
+        "label": "Review the image and its attribution."
+      }
+    ],
+    "verification": "Chrome and authorized local development Laravel",
+    "original": "screenshots/original/species-profile.png",
+    "annotated": "screenshots/annotated/species-profile.jpg",
+    "cropped": "screenshots/cropped/species-profile.png",
+    "platform": "Web",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      1050
+    ]
+  },
+  {
+    "id": "species-form",
+    "source": "species/live-species-create-1440.png",
+    "role": "Environmental Specialist",
+    "chapter": 13,
+    "route": "/environment/species",
+    "caption": "Species editor with a temporary training record.",
+    "crop": [
+      0.249,
+      0.045,
+      0.76,
+      0.95
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.42,
+        "y": 0.22,
+        "label": "Enter the scientific name and optional sourced fields."
+      },
+      {
+        "number": 2,
+        "x": 0.71,
+        "y": 0.91,
+        "label": "Save the species profile."
+      }
+    ],
+    "verification": "Chrome and authorized local development Laravel",
+    "original": "screenshots/original/species-form.png",
+    "annotated": "screenshots/annotated/species-form.jpg",
+    "cropped": "screenshots/cropped/species-form.png",
+    "platform": "Web",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      1050
+    ]
+  },
+  {
+    "id": "species-photo",
+    "source": "species/live-photo-management-1440.png",
+    "role": "Environmental Specialist",
+    "chapter": 13,
+    "route": "/environment/species/:speciesId",
+    "caption": "Photograph upload and individual license metadata.",
+    "crop": [
+      0.26,
+      0.01,
+      0.74,
+      0.96
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.35,
+        "y": 0.16,
+        "label": "Select the photograph and identify the plant structure."
+      },
+      {
+        "number": 2,
+        "x": 0.55,
+        "y": 0.68,
+        "label": "Enter the source, license and attribution."
+      }
+    ],
+    "verification": "Chrome and authorized local development Laravel",
+    "original": "screenshots/original/species-photo.png",
+    "annotated": "screenshots/annotated/species-photo.jpg",
+    "cropped": "screenshots/cropped/species-photo.png",
+    "platform": "Web",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      1050
+    ]
+  },
+  {
+    "id": "reports-editor",
+    "source": "reports/report-markdown-editors.png",
+    "role": "Researcher",
+    "chapter": 14,
+    "route": "/research/reports",
+    "caption": "Evidence report authoring with Markdown-capable controls and training content.",
+    "crop": [
+      0.15,
+      0.21,
+      0.98,
+      0.75
+    ],
+    "markers": [
+      {
+        "number": 1,
+        "x": 0.37,
+        "y": 0.32,
+        "label": "Review report content in the installed editor."
+      },
+      {
+        "number": 2,
+        "x": 0.74,
+        "y": 0.71,
+        "label": "Check the format and save the supported report fields."
+      }
+    ],
+    "verification": "Browser with training fixtures",
+    "original": "screenshots/original/reports-editor.png",
+    "annotated": "screenshots/annotated/reports-editor.jpg",
+    "cropped": "screenshots/cropped/reports-editor.png",
+    "platform": "Web",
+    "viewport_css_pixels": null,
+    "capture_date": "2026-12-13",
+    "source_pixels": [
+      1440,
+      3237
+    ]
+  }
+]

@@ -4,6 +4,8 @@
 
 Open **Dashboard** for review workload, **Mission Approvals** for planned missions and **Analysis** for scientific results. Check mission scope, source files and model confidence before accepting an interpretation. Use quality review or confidence actions when questionable material needs recapture or more evidence.
 
+{{figure:specialist-dashboard}}
+
 ## Create a validation session and choose evidence
 
 1. Open **Ground-Truth Validation**. Use the create-session action when the mission is eligible. Select the mission, applicable site or plot, validation date and method.

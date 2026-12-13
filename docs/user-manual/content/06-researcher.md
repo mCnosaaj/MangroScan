@@ -1,5 +1,11 @@
 # 6. Researcher Web application
 
+## Review the research workspace
+
+Use **Dashboard** to review survey missions, organization-scoped results, validation progress and active processing. Open a linked workspace for the evidence behind a summary. The grant and mission scope determine which actions appear.
+
+{{figure:research-dashboard}}
+
 ## Create a site and define the survey geometry
 
 1. Open **Survey Planning → Survey Sites** and use the new-site action.

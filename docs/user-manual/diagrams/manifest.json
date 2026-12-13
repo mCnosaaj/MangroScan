@@ -1,0 +1,62 @@
+[
+  {
+    "id": "system",
+    "caption": "MangroScan system and evidence flow.",
+    "annotated": "diagrams/system.png",
+    "alt": "Web and field app. Enter plans, assignments, captures and reviews. Then Laravel + PostgreSQL. Authorize actions and retain the institutional record. Then AI and spatial workers. Run the appropriate job against the linked evidence. Then Reviewed outputs. Inspect the provenance before reporting or sharing."
+  },
+  {
+    "id": "roles",
+    "caption": "Standard cross-role responsibilities.",
+    "annotated": "diagrams/roles.png",
+    "alt": "Administrator. Review institutional access, equipment and settings. Then Researcher. Plan surveys, flights and the research outputs. Then Drone Operator. Record field work and submit captures. Then Environmental Specialist. Review quality, validate evidence and assess results."
+  },
+  {
+    "id": "mission",
+    "caption": "End-to-end mission workflow.",
+    "annotated": "diagrams/mission.png",
+    "alt": "Access and site. Approve access. Define the site and geometry. Then Plan and review. Assign people, resources and flights. Record approval. Then Collect evidence. Check readiness, capture files and confirm receipt. Then Analyze and validate. Run supported jobs. Keep original and reviewed values. Then Report and close. Share the authorized output and complete the mission when eligible."
+  },
+  {
+    "id": "states",
+    "caption": "Mission state transitions.",
+    "annotated": "diagrams/states.png",
+    "alt": "Planned. Created and assigned. Approval is a separate record. Then Start after approval. Rejection instead records a cancelled mission. Then In progress. Actual start exists. Flight states advance independently. Then Completed. Every linked flight must be complete to finalize."
+  },
+  {
+    "id": "acquisition",
+    "caption": "Research data acquisition.",
+    "annotated": "diagrams/acquisition.png",
+    "alt": "Assigned flight. Confirm mission, pilot, aircraft and plan. Then Preflight check. Record readiness before takeoff. Then Capture and land. Record actual flight completion. Then Post-flight check. Confirm the requirements for upload. Then Media or E57 receipt. Check the file association and retained source."
+  },
+  {
+    "id": "inference",
+    "caption": "Aerial image and video inference.",
+    "annotated": "diagrams/inference.png",
+    "alt": "Media and quality. Identify the aerial source and eligible job. Then Configured model. Detect or segment supported candidates. Then Video association. Track and reconcile identities within one video. Then Inspection. Review annotations, source and limitations."
+  },
+  {
+    "id": "e57",
+    "caption": "E57 dataset processing.",
+    "annotated": "diagrams/e57.png",
+    "alt": "Original E57. Attach the scan to the intended flight. Then Worker and manifest. Read the file, verify artifacts and retain provenance. Then Reference outputs. Publish panoramas, point cloud and supported segments. Then Scientific review. Measure only where geometry, scale and evidence support it."
+  },
+  {
+    "id": "validation",
+    "caption": "Environmental specialist review.",
+    "annotated": "diagrams/validation.png",
+    "alt": "Validation session. Choose scope and eligible observation. Then Field evidence. Choose or record a genuine field observation. Then Decision and readback. Verify or correct with evidence. Preserve original output. Then Accuracy and closure. Review metrics and complete the session."
+  },
+  {
+    "id": "report",
+    "caption": "Report, export and sharing workflow.",
+    "annotated": "diagrams/report.png",
+    "alt": "Scope. Select mission evidence and validation state. Then Draft and review. Record methods, limitations and findings. Then Export. Check the job and download the eligible format. Then Share. Authorize the recipients and revoke access when necessary."
+  },
+  {
+    "id": "swimlane",
+    "caption": "Cross-role mission swimlane.",
+    "annotated": "diagrams/swimlane.png",
+    "alt": "Four swimlanes assign access, planning, capture and review actions across the documented roles."
+  }
+]
