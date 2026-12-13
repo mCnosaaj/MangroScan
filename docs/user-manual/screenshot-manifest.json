@@ -837,8 +837,8 @@
     "markers": [
       {
         "number": 1,
-        "x": 0.2,
-        "y": 0.04,
+        "x": 0.12,
+        "y": 0.12,
         "label": "Read the on-image inference summary as model output."
       },
       {
@@ -877,13 +877,13 @@
       {
         "number": 1,
         "x": 0.13,
-        "y": 0.04,
+        "y": 0.24,
         "label": "Distinguish currently visible from cumulative confirmed identities."
       },
       {
         "number": 2,
         "x": 0.69,
-        "y": 0.08,
+        "y": 0.25,
         "label": "Read the track identifier, confidence and taxonomic label."
       }
     ],
@@ -985,22 +985,22 @@
     "route": "/research/spatial-datasets/:sensorDatasetId",
     "caption": "Measurement columns for the selected E57 tree. The source provides the structural evidence and status.",
     "crop": [
-      0.73,
-      0.29,
-      0.99,
-      0.84
+      0.7,
+      0.273,
+      0.987,
+      0.77
     ],
     "markers": [
       {
         "number": 1,
-        "x": 0.3,
-        "y": 0.39,
+        "x": 0.36,
+        "y": 0.56,
         "label": "Read the displayed height and its completeness."
       },
       {
         "number": 2,
-        "x": 0.73,
-        "y": 0.38,
+        "x": 0.86,
+        "y": 0.56,
         "label": "Read the fitted trunk section with its protocol context."
       }
     ],
@@ -1024,16 +1024,16 @@
     "route": "/research/spatial-datasets/:sensorDatasetId",
     "caption": "Spatial measurement panel with unavailable age for the reference tree.",
     "crop": [
-      0.73,
-      0.29,
-      0.99,
-      0.84
+      0.7,
+      0.273,
+      0.987,
+      0.77
     ],
     "markers": [
       {
         "number": 1,
-        "x": 0.74,
-        "y": 0.58,
+        "x": 0.84,
+        "y": 0.721,
         "label": "Use the Age approximation tile and its reason. The reference viewer withholds unsupported ages."
       }
     ],

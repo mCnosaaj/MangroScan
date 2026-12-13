@@ -12,7 +12,7 @@ const permissions = ["missions.read", "flights.read", "sites.read", "drones.read
 const identity = { user, roles: ["Drone Operator"], permissions, access_token: "documentation-fixture", expires_at: "2099-01-01T00:00:00Z" };
 const mission = { mission_id: "training-mission", site_id: "training-site", mission_code: "MSN-TRAIN-01",
   mission_title: "Training shoreline survey", mission_objective: "Collect shoreline photographs and submit field records for review.",
-  planned_start_at: "2026-12-14T08:00:00Z", status: "approved" };
+  planned_start_at: "2026-12-14T08:00:00Z", status: "planned" };
 const flight = { flight_session_id: "training-flight", mission_id: mission.mission_id, drone_id: "training-aircraft",
   pilot_user_id: user.user_id, flight_code: "SRT-TRAIN-01", flight_mode: "manual", status: "planned", quality_status: "pending" };
 const aircraft = { drone_id: flight.drone_id, drone_name: "Training aircraft" };

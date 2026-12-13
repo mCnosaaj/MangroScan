@@ -2,3 +2,4 @@
 /screenshots/
 /rendered/
 /diagrams/*.png
+/scripts/__pycache__/
