@@ -23,13 +23,13 @@ export function resolveStorageUrl(path?: string | null): string {
     const apiBase = import.meta.env.VITE_API_BASE_URL;
     if (apiBase) {
       try {
-        const url = new URL(apiBase);
+        const url = new URL(apiBase, window.location.origin);
         return `${url.origin}/storage`;
       } catch {
         // ignore
       }
     }
-    return "http://127.0.0.1:8000/storage";
+    return `${window.location.origin}/storage`;
   };
 
   const baseUrl = getBaseStorageUrl();

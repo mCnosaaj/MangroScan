@@ -35,7 +35,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { aiApi, type ProcessingJobDetail } from "../../api/ai";
-import { mediaApi, type SensorDatasetDetailResource } from "../../api/media";
+import { mediaApi, normalizeStorageUrl, type MediaPreviewUrls, type SensorDatasetDetailResource } from "../../api/media";
 import { spatialApi } from "../../api/spatial";
 import { StartUploadModal } from "../../components/captured/StartUploadModal";
 import { Button } from "../../components/common/Button";
@@ -633,6 +633,7 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
   const [refreshingJob, setRefreshingJob] = useState(false);
   const [lastCheckedAt, setLastCheckedAt] = useState<Date | null>(null);
   const [previewMode, setPreviewMode] = useState<"original" | "annotated">("original");
+  const [previewUrls, setPreviewUrls] = useState<MediaPreviewUrls | null>(null);
   const [downloadingAnnotated, setDownloadingAnnotated] = useState(false);
   const [editingLocation, setEditingLocation] = useState(false);
   const [locationInput, setLocationInput] = useState("");
@@ -642,9 +643,9 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
   const storageOrigin = useMemo(() => {
     try {
       const apiBase = import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000/api/v1";
-      return new URL(apiBase).origin;
+      return new URL(apiBase, window.location.origin).origin;
     } catch {
-      return "http://127.0.0.1:8000";
+      return window.location.origin;
     }
   }, []);
 
@@ -666,10 +667,18 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
   const load = useCallback(() => {
     setError("");
     setJob(undefined);
+    setPreviewUrls(null);
     setLoadingJob(canReadJobs);
     return researcherMediaService.detail(mediaId)
       .then((assetDetail) => {
         setDetail(assetDetail);
+        void mediaApi.getPreviewUrls(mediaId)
+          .then((urls) => setPreviewUrls({
+            ...urls,
+            stream_url: urls.stream_url ? normalizeStorageUrl(urls.stream_url) : null,
+            annotated_url: urls.annotated_url ? normalizeStorageUrl(urls.annotated_url) : null,
+          }))
+          .catch(() => undefined);
         if (!canReadJobs) {
           setLoadingJob(false);
           return;
@@ -861,18 +870,12 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
   const displayedSummary = tracking ?? outputSummary;
   const framesProcessed = typeof displayedSummary?.frames_processed === "number" ? displayedSummary.frames_processed : null;
   const processingTimeMs = typeof displayedSummary?.processing_time_ms === "number" ? displayedSummary.processing_time_ms : null;
-  const annotatedArtifact = typeof displayedSummary?.annotated_artifact === "string" ? displayedSummary.annotated_artifact : null;
-
-  const annotatedMediaUrl = annotatedArtifact
-    ? (annotatedArtifact.startsWith("http")
-      ? annotatedArtifact
-      : `${storageOrigin}${annotatedArtifact.startsWith("/") ? "" : "/"}${annotatedArtifact}`)
-    : null;
+  const annotatedMediaUrl = previewUrls?.annotated_url ?? null;
 
   const jobDownloadUrl = !tracking && job?.job.processing_job_id
     ? `${storageOrigin}/api/v1/processing-jobs/${job.job.processing_job_id}/download-annotated`
     : null;
-  const annotatedStreamUrl = jobDownloadUrl ? `${jobDownloadUrl}?stream=1` : annotatedMediaUrl;
+  const annotatedStreamUrl = annotatedMediaUrl;
 
   const handleDownloadAnnotated = async () => {
     const downloadEndpoint = jobDownloadUrl ?? annotatedMediaUrl;
@@ -899,11 +902,7 @@ function CapturedAssetDetailPage({ mediaId }: { mediaId: string }) {
       document.body.removeChild(link);
       URL.revokeObjectURL(objectUrl);
     } catch {
-      if (jobDownloadUrl) {
-        const token = localStorage.getItem("token") || localStorage.getItem("auth_token") || "";
-        const directUrl = `${jobDownloadUrl}${token ? `?token=${encodeURIComponent(token)}` : ""}`;
-        window.location.assign(directUrl);
-      } else if (annotatedMediaUrl) {
+      if (annotatedMediaUrl && !jobDownloadUrl) {
         window.open(annotatedMediaUrl, "_blank");
       }
     } finally {
