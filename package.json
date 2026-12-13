@@ -42,11 +42,11 @@
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
     "@tanstack/react-query": "^5.105.0",
-    "@tiptap/extension-placeholder": "^3.30.3",
-    "@tiptap/markdown": "^3.30.3",
-    "@tiptap/pm": "^3.30.3",
-    "@tiptap/react": "^3.30.3",
-    "@tiptap/starter-kit": "^3.30.3",
+    "@tiptap/extension-placeholder": "^3.35.2",
+    "@tiptap/markdown": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/react": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
     "@types/three": "^0.187.0",
     "exceljs": "^4.4.0",
     "jspdf": "^4.2.1",
@@ -61,6 +61,10 @@
     "recharts": "^3.10.1",
     "rehype-sanitize": "^6.0.0",
     "three": "^0.187.0"
+  },
+  "overrides": {
+    "brace-expansion": "^2.1.7",
+    "unzipper": "^0.12.5"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
