@@ -6,6 +6,7 @@ node_modules
 dist
 ux-artifacts
 ux-build
+build-*
 tmp
 .env
 .env.*
