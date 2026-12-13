@@ -45,7 +45,7 @@ export default [
     },
   },
   {
-    files: ["scripts/**/*.mjs"],
+    files: ["scripts/**/*.mjs", "docs/user-manual/scripts/**/*.mjs"],
     languageOptions: {
       globals: {
         ...globals.browser,

@@ -63,7 +63,6 @@
     "three": "^0.187.0"
   },
   "overrides": {
-    "brace-expansion": "^2.1.7",
     "unzipper": "^0.12.5"
   },
   "devDependencies": {
